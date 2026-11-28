@@ -1,15 +1,9 @@
 use super::*;
 
-/// Marks generated HTML so tests can verify internal paste ownership.
-pub(crate) fn mark_test_owned_html(html: &str) {
-    let mark =
-        read_internal_payload(html)
-            .zip(payload_digest(html))
-            .map(|(payload, payload_digest)| OwnedPayloadMark {
-                owner_id: payload.owner_id,
-                payload_digest,
-            });
-    set_owned_payload(mark);
+/// Returns the owner written into Texcel clipboard HTML, which a test passes on as the owner
+/// the paste was decided for. No process-wide state is touched, so tests can run in parallel.
+pub(crate) fn test_payload_owner(html: &str) -> Option<String> {
+    read_internal_payload(html).map(|payload| payload.owner_id)
 }
 
 /// Reads the private paste data using the owner embedded in this test payload.
@@ -25,8 +19,9 @@ pub(crate) fn read_owned_test_cells(text: &str, html: &str) -> Vec<Vec<Clipboard
 #[test]
 // Verify that quoted TSV fields retain tabs and newlines inside their values.
 fn parses_quoted_tsv_cells_and_keeps_embedded_newlines() {
-    let parsed = parse_clipboard("alpha\t\"two\tparts\"\r\n\"line 1\nline 2\"\t3", None)
-        .expect("quoted TSV is valid");
+    let parsed =
+        parse_clipboard_with_owner("alpha\t\"two\tparts\"\r\n\"line 1\nline 2\"\t3", None, None)
+            .expect("quoted TSV is valid");
     assert_eq!(
         parsed.ranges[0][0][1].input,
         CellInput::Text("two\tparts".to_owned())
@@ -41,7 +36,8 @@ fn parses_quoted_tsv_cells_and_keeps_embedded_newlines() {
 #[test]
 // Verify that a single quoted field is parsed even without a delimiter.
 fn parses_a_single_quoted_field_without_a_delimiter() {
-    let parsed = parse_clipboard("\"say \"\"hello\"\"\"", None).expect("quoted field");
+    let parsed =
+        parse_clipboard_with_owner("\"say \"\"hello\"\"\"", None, None).expect("quoted field");
     assert_eq!(
         parsed.ranges[0][0][0].input,
         CellInput::Text("say \"hello\"".to_owned())
@@ -51,7 +47,7 @@ fn parses_a_single_quoted_field_without_a_delimiter() {
 #[test]
 // Verify that blank rows remain present in plain one-column clipboard data.
 fn plain_one_column_data_preserves_internal_blank_rows() {
-    let parsed = parse_clipboard("上\n\n下", None).expect("plain rows parse");
+    let parsed = parse_clipboard_with_owner("上\n\n下", None, None).expect("plain rows parse");
     assert_eq!(parsed.ranges[0].len(), 3);
     assert_eq!(
         parsed.ranges[0][0][0].input,
@@ -67,7 +63,7 @@ fn plain_one_column_data_preserves_internal_blank_rows() {
 #[test]
 // Verify that quoted multiline records stay aligned after plain one-column rows.
 fn one_column_quoted_records_keep_embedded_newlines_after_plain_rows() {
-    let parsed = parse_clipboard("a\n\"line 1\nline 2\"\nz", None)
+    let parsed = parse_clipboard_with_owner("a\n\"line 1\nline 2\"\nz", None, None)
         .expect("quoted record is parsed without a delimiter");
     assert_eq!(parsed.ranges[0].len(), 3);
     assert_eq!(
@@ -87,7 +83,8 @@ fn one_column_quoted_records_keep_embedded_newlines_after_plain_rows() {
 #[test]
 // Verify that delimiter detection ignores tabs inside quoted fields.
 fn delimiter_detection_ignores_tabs_inside_quoted_fields() {
-    let parsed = parse_clipboard("\"a\tb\",c", None).expect("CSV field can contain a tab");
+    let parsed =
+        parse_clipboard_with_owner("\"a\tb\",c", None, None).expect("CSV field can contain a tab");
     assert_eq!(parsed.ranges[0][0].len(), 2);
     assert_eq!(
         parsed.ranges[0][0][0].input,
@@ -194,7 +191,7 @@ fn internal_payload_requires_the_current_clipboard_owner_id() {
 #[test]
 // Verify that plain clipboard text cannot restore private cell metadata.
 fn plain_text_alone_has_no_internal_payload_to_restore() {
-    let plain_only = parse_clipboard("7", None).expect("plain fallback parses");
+    let plain_only = parse_clipboard_with_owner("7", None, None).expect("plain fallback parses");
     assert_eq!(plain_only.kind, ClipboardInputKind::Text);
     assert_eq!(
         plain_only.ranges[0][0][0].input,
@@ -207,7 +204,7 @@ fn plain_text_alone_has_no_internal_payload_to_restore() {
 fn parses_external_html_table_styles_and_escaped_text() {
     let html =
         "<table><tr><td style=\"background-color:#ffeeaa\"><b>あ &amp; い</b></td></tr></table>";
-    let parsed = parse_clipboard("あ & い", Some(html)).expect("html table");
+    let parsed = parse_clipboard_with_owner("あ & い", Some(html), None).expect("html table");
     let cell = &parsed.ranges[0][0][0];
     assert_eq!(cell.input, CellInput::Text("あ & い".to_owned()));
     assert_eq!(cell.style.fill_color.as_deref(), Some("FFFFEEAA"));
@@ -218,7 +215,8 @@ fn parses_external_html_table_styles_and_escaped_text() {
 // Verify that HTML headers and data cells keep their own style and rich text.
 fn html_header_and_data_cells_keep_separate_style_and_rich_state() {
     let html = "<table><tr><th style=\"background-color:#ffeeaa\"><b>header</b></th><td>data</td></tr></table>";
-    let parsed = parse_clipboard("header\tdata", Some(html)).expect("mixed HTML row");
+    let parsed =
+        parse_clipboard_with_owner("header\tdata", Some(html), None).expect("mixed HTML row");
     assert_eq!(parsed.kind, ClipboardInputKind::Html);
     assert_eq!(parsed.ranges[0][0].len(), 2);
     let header = &parsed.ranges[0][0][0];
@@ -234,8 +232,12 @@ fn html_header_and_data_cells_keep_separate_style_and_rich_state() {
 #[test]
 // Verify that malformed HTML cell closing falls back safely.
 fn mismatched_html_cell_close_falls_back_without_panicking() {
-    let parsed = parse_clipboard("fallback", Some("<table><tr><td>unsupported</th></table>"))
-        .expect("malformed HTML falls back to text");
+    let parsed = parse_clipboard_with_owner(
+        "fallback",
+        Some("<table><tr><td>unsupported</th></table>"),
+        None,
+    )
+    .expect("malformed HTML falls back to text");
     assert_eq!(parsed.kind, ClipboardInputKind::Text);
     assert_eq!(
         parsed.ranges[0][0][0].input,

@@ -14,7 +14,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
 
 use crate::calc::{CalculationSnapshot, rewrite_structure_formulas};
-use crate::clipboard::{PasteOptions, parse_clipboard, transpose};
+use crate::clipboard::{PasteOptions, parse_clipboard_with_owner, transpose};
 use crate::csv_adapter::{CsvCellChange, CsvEncoding, EncodingChoice};
 use crate::document::{
     CalcStatus, Cell, CellAddress, CellInput, CellRange, Document, ScrollPosition, StructureAxis,
@@ -113,6 +113,10 @@ pub enum MarkdownTableOperation {
 pub struct ClipboardPasteRequest {
     pub text: String,
     pub html: Option<String>,
+    /// Who wrote the HTML's Texcel data, decided from the clipboard when the paste was asked
+    /// for. The worker trusts that data only for this owner and never reads the clipboard's
+    /// current owner itself, which a later copy may already have changed.
+    pub owner_id: Option<String>,
     pub options: PasteOptions,
     pub selection: CellRange,
     pub rows: usize,

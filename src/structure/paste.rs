@@ -16,8 +16,12 @@ pub(crate) fn expand_clipboard_paste(
     markdown_target: bool,
     csv_target: bool,
 ) -> Result<ExpandedClipboardPaste, Message> {
-    let mut parsed =
-        parse_clipboard(&paste.text, paste.html.as_deref()).map_err(|error| error.0)?;
+    let mut parsed = parse_clipboard_with_owner(
+        &paste.text,
+        paste.html.as_deref(),
+        paste.owner_id.as_deref(),
+    )
+    .map_err(|error| error.0)?;
     let internal_source = parsed.kind == crate::clipboard::ClipboardInputKind::Internal;
     if parsed.ranges.len() != 1 {
         return Err(Message::new("status-paste-multiple-ranges"));

@@ -61,7 +61,7 @@ fn values_only_paste_uses_fresh_text_formula_values() {
             .input,
         CellInput::Text("'=1+1".to_owned())
     );
-    let external = crate::clipboard::parse_clipboard("'=1+1", None)
+    let external = crate::clipboard::parse_clipboard_with_owner("'=1+1", None, None)
         .expect("plain external text parses as a clipboard range");
     assert_eq!(external.kind, crate::clipboard::ClipboardInputKind::Text);
     let external_cell = &external.ranges[0][0][0];
@@ -145,6 +145,7 @@ fn values_only_paste_request(document: &Document, html: String) -> StructureRequ
         clipboard_paste: Some(ClipboardPasteRequest {
             cut_source: None,
             text: "=1+1".to_owned(),
+            owner_id: crate::clipboard::tests::test_payload_owner(&html),
             html: Some(html),
             options: VALUES_PASTE,
             selection: CellRange::single(target),
@@ -192,9 +193,12 @@ fn assert_values_only_literal_undo_redo(source: crate::clipboard::ClipboardCell,
         "=1+1",
     )
     .expect("the clipboard payload is valid");
-    crate::clipboard::tests::mark_test_owned_html(&html);
-    let parsed = crate::clipboard::parse_clipboard("=1+1", Some(&html))
-        .expect("owned clipboard data is restored");
+    let parsed = crate::clipboard::parse_clipboard_with_owner(
+        "=1+1",
+        Some(&html),
+        crate::clipboard::tests::test_payload_owner(&html).as_deref(),
+    )
+    .expect("owned clipboard data is restored");
     assert_eq!(parsed.kind, crate::clipboard::ClipboardInputKind::Internal);
     assert_eq!(
         parsed.ranges[0][0][0].input.source_text(),

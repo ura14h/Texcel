@@ -3022,6 +3022,7 @@ fn submit_test_paste(
             cut_source: None,
             text: text.to_owned(),
             html,
+            owner_id: None,
             options: PasteOptions::default(),
             selection,
             rows,

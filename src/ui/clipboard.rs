@@ -124,6 +124,7 @@ impl TexcelApp {
             ClipboardPasteRequest {
                 text,
                 html,
+                owner_id,
                 options: paste_options,
                 selection,
                 rows,

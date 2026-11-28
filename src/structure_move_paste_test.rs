@@ -25,15 +25,13 @@ fn owned_clipboard(input: &str, origin: CellAddress, text: &str) -> String {
     );
     copied.raw_markdown_source = true;
     let internal = vec![vec![copied]];
-    let html = crate::clipboard::create_html_clipboard(
+    crate::clipboard::create_html_clipboard(
         std::slice::from_ref(&internal),
         std::slice::from_ref(&internal),
         &[origin],
         text,
     )
-    .expect("clipboard data encodes");
-    crate::clipboard::tests::mark_test_owned_html(&html);
-    html
+    .expect("clipboard data encodes")
 }
 
 /// Builds a paste request for the document's only table.
@@ -68,6 +66,7 @@ fn paste_request(
         selection: CellRange::single(target),
         clipboard_paste: Some(ClipboardPasteRequest {
             text: text.to_owned(),
+            owner_id: crate::clipboard::tests::test_payload_owner(&html),
             html: Some(html),
             options: PasteOptions::default(),
             selection: CellRange::single(target),
@@ -188,4 +187,28 @@ fn external_formula_text_stays_a_working_formula_in_markdown() {
     let markdown = pasted_markdown(&request);
     // Escaping `*` would leave `=A2\*2`, which the engine cannot read.
     assert!(markdown.contains("| =A2*2 |"), "{markdown}");
+}
+
+#[test]
+// The worker trusts Texcel clipboard data only for the owner the paste request names, decided
+// when the paste was asked for; it never reads the clipboard's current owner, which a later
+// copy (or another test running in parallel) may have changed.
+fn paste_trusts_only_the_owner_named_in_its_request() {
+    let document = markdown_document("| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | =A2+$B$2 |\n");
+    let html = owned_clipboard("=A2+$B$2", CellAddress { row: 1, column: 2 }, "3");
+    let mut request = paste_request(
+        &document,
+        "3",
+        html,
+        CellAddress { row: 2, column: 2 },
+        None,
+    );
+    if let Some(paste) = request.clipboard_paste.as_mut() {
+        paste.owner_id = None;
+    }
+    let markdown = pasted_markdown(&request);
+    assert!(
+        !markdown.contains("=A3+$B$2"),
+        "without its owner the data pastes as the plain text: {markdown}"
+    );
 }

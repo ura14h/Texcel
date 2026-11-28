@@ -1357,6 +1357,7 @@ fn paste_fixture(text: &str, selection: CellRange) -> (Document, StructureReques
         selection,
         clipboard_paste: Some(ClipboardPasteRequest {
             cut_source: None,
+            owner_id: None,
             text: text.to_owned(),
             html: None,
             options: PasteOptions::default(),
@@ -1409,6 +1410,10 @@ fn csv_paste_request(
         clipboard_paste: Some(ClipboardPasteRequest {
             cut_source: None,
             text: text.to_owned(),
+            // Texcel data in these tests comes from this test, which owns it.
+            owner_id: html
+                .as_deref()
+                .and_then(crate::clipboard::tests::test_payload_owner),
             html,
             options: PasteOptions::default(),
             selection,
@@ -1450,6 +1455,7 @@ fn csv_source_with_non_one_table_id_keeps_edits_and_paste() {
     ));
     request.clipboard_paste = Some(ClipboardPasteRequest {
         cut_source: None,
+        owner_id: None,
         text: "pasted".to_owned(),
         html: None,
         options: PasteOptions::default(),
@@ -1632,7 +1638,6 @@ fn text_source_paste_keeps_markdown_modifier_and_drops_xlsx_only_styles() {
     let rich_range = std::slice::from_ref(&rich_matrix);
     let html = crate::clipboard::create_html_clipboard(rich_range, rich_range, &[], "strong")
         .expect("internal rich HTML is valid");
-    crate::clipboard::tests::mark_test_owned_html(&html);
 
     let first_selection = CellRange::single(CellAddress { row: 0, column: 0 });
     let first = csv_paste_request(&document, "strong", Some(html), first_selection);
@@ -1790,7 +1795,6 @@ fn text_source_paste_keeps_markdown_modifier_and_drops_xlsx_only_styles() {
         document.source.as_deref(),
         Some(SourceDocument::Csv(_))
     ));
-    crate::clipboard::tests::mark_test_owned_html("");
 }
 
 #[test]
@@ -1814,11 +1818,11 @@ fn markdown_paste_preserves_owned_source_and_escapes_html_text() {
     let owned_html =
         crate::clipboard::create_html_clipboard(internal_range, internal_range, &[], "**word**")
             .expect("internal Markdown payload encodes");
-    crate::clipboard::tests::mark_test_owned_html(&owned_html);
     let mut owned_request = snapshot_structure_request(&document);
     owned_request.clipboard_paste = Some(ClipboardPasteRequest {
         cut_source: None,
         text: "**word**".to_owned(),
+        owner_id: crate::clipboard::tests::test_payload_owner(&owned_html),
         html: Some(owned_html),
         options: PasteOptions::default(),
         selection,
@@ -1839,6 +1843,7 @@ fn markdown_paste_preserves_owned_source_and_escapes_html_text() {
     let mut external_request = snapshot_structure_request(&document);
     external_request.clipboard_paste = Some(ClipboardPasteRequest {
         cut_source: None,
+        owner_id: None,
         text: "<b>A</b>".to_owned(),
         html: Some("<table><tr><td>&lt;b&gt;A&lt;/b&gt;</td></tr></table>".to_owned()),
         options: PasteOptions::default(),
@@ -1867,6 +1872,7 @@ fn markdown_paste_preserves_owned_source_and_escapes_html_text() {
     let mut rich_request = snapshot_structure_request(&document);
     rich_request.clipboard_paste = Some(ClipboardPasteRequest {
         cut_source: None,
+        owner_id: None,
         text: "Styled".to_owned(),
         html: Some("<table><tr><td><strong>Styled</strong></td></tr></table>".to_owned()),
         options: PasteOptions::default(),
@@ -1901,6 +1907,7 @@ fn markdown_paste_preserves_owned_source_and_escapes_html_text() {
     let mut checked_request = snapshot_structure_request(&document);
     checked_request.clipboard_paste = Some(ClipboardPasteRequest {
         cut_source: None,
+        owner_id: None,
         text: "A（字）B safe".to_owned(),
         html: Some(
             "<table><tr><td>A<strong>（字）</strong>B <em>safe</em></td></tr></table>".to_owned(),
@@ -1941,7 +1948,6 @@ fn markdown_paste_preserves_owned_source_and_escapes_html_text() {
     assert_eq!(checked_plain, "A（字）B safe");
     assert!(checked_display.runs.iter().all(|run| !run.bold));
     assert!(checked_display.runs.iter().any(|run| run.italic));
-    crate::clipboard::tests::mark_test_owned_html("");
 }
 
 #[test]
@@ -1956,15 +1962,13 @@ fn markdown_owned_paste_promotes_csv_but_values_only_keeps_plain_literal_text() 
         let visible = vec![vec![crate::clipboard::ClipboardCell::from(&Cell::text(
             "=語",
         ))]];
-        let html = crate::clipboard::create_html_clipboard(
+        crate::clipboard::create_html_clipboard(
             std::slice::from_ref(&internal),
             std::slice::from_ref(&visible),
             &[],
             "=語",
         )
-        .expect("owned Markdown clipboard encodes");
-        crate::clipboard::tests::mark_test_owned_html(&html);
-        html
+        .expect("owned Markdown clipboard encodes")
     }
 
     let source = Arc::new(SourceDocument::Csv(Arc::new(
@@ -2000,7 +2004,6 @@ fn markdown_owned_paste_promotes_csv_but_values_only_keeps_plain_literal_text() 
             .source_text(),
         "'=**語**"
     );
-    crate::clipboard::tests::mark_test_owned_html("");
 
     let source = Arc::new(SourceDocument::Csv(Arc::new(
         crate::csv_adapter::CsvDocument::parse(b"old\n".to_vec(), EncodingChoice::Auto, ',')
@@ -2032,7 +2035,6 @@ fn markdown_owned_paste_promotes_csv_but_values_only_keeps_plain_literal_text() 
         prepared.status.as_ref().map(crate::i18n::Message::key),
         None
     );
-    crate::clipboard::tests::mark_test_owned_html("");
 }
 
 #[test]

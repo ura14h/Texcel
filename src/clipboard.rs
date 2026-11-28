@@ -271,15 +271,6 @@ pub fn read_system_html_if_matching(expected_text: &str) -> Option<String> {
         .filter(|html| html.len() <= MAX_CLIPBOARD_BYTES)
 }
 
-/// Reads an app payload only when both native clipboard representations still agree.
-pub fn parse_clipboard(
-    plain_text: &str,
-    html: Option<&str>,
-) -> Result<ParsedClipboard, ClipboardError> {
-    let owner_id = html.and_then(owned_html_owner_id);
-    parse_clipboard_with_owner(plain_text, html, owner_id.as_deref())
-}
-
 /// Parses clipboard data while checking its owner and formats.
 pub fn parse_clipboard_with_owner(
     plain_text: &str,
