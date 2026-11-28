@@ -22,8 +22,11 @@ pub(super) fn draw_search_hits(
     if !current {
         ui.multiply_opacity(0.5);
     }
+    // The list keeps the window's width; shrinking to the rows on screen would move its scroll
+    // bar sideways as it scrolls past longer or shorter rows.
     egui::ScrollArea::vertical()
         .id_salt(("search_hits", dialog.document_id))
+        .auto_shrink([false, true])
         .max_height(240.0)
         .show_rows(ui, ROW_HEIGHT, results.hits.len(), |ui, rows| {
             for index in rows {
@@ -73,6 +76,7 @@ pub(super) fn draw_replace_preview(
     let pattern = match_pattern(dialog);
     egui::ScrollArea::vertical()
         .id_salt(("replace_preview", dialog.document_id))
+        .auto_shrink([false, true])
         .max_height(240.0)
         .show_rows(ui, ROW_HEIGHT, preview.hits.len(), |ui, rows| {
             for index in rows {
@@ -87,7 +91,7 @@ pub(super) fn draw_replace_preview(
                         ui.visuals().strong_text_color(),
                     );
                 }
-                ui.add(egui::Label::new(job).truncate());
+                full_width_row(ui, job);
             }
         });
     if dialog.representation == crate::structure::SearchRepresentation::Display {
@@ -112,6 +116,25 @@ pub(super) fn draw_replace_preview(
         }
     });
     (apply, cancel)
+}
+
+/// Draws one list row across the whole list, its text from the left edge and cut to one line,
+/// so the list's width never follows the text of the rows on screen.
+fn full_width_row(ui: &mut egui::Ui, mut job: egui::text::LayoutJob) {
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
+    let text = job.text.clone();
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+    job.wrap.max_width = rect.width();
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
+    let top = rect.center().y - galley.size().y / 2.0;
+    ui.painter_at(rect).galley(
+        egui::pos2(rect.left(), top),
+        galley,
+        ui.visuals().text_color(),
+    );
 }
 
 /// The pattern the matches were found with, for marking them; none when it does not build.

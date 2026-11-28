@@ -290,3 +290,30 @@ fn replace_on_a_matching_cell_replaces_it_even_before_a_search() {
     assert_eq!(cell_text(&harness, document_id, D3), "a needle");
     assert_eq!(selection(&harness, document_id, table_id).1, D3);
 }
+
+#[test]
+// The Replace All list spans the window whatever its rows hold, so its scroll bar stays at the
+// window's right edge instead of following the width of the rows on screen.
+fn replace_all_list_spans_the_window_with_short_rows() {
+    let (mut harness, document_id, _, _directory) = find_harness();
+    open_search(&mut harness, SearchDialogKind::Replace);
+    harness.state_mut().run_search_step(SearchStep::ReplaceAll);
+    wait_for_search(&mut harness, document_id);
+    harness.step();
+    // The search window sits at the right; the name box and formula bar are at the top left.
+    let field_right = harness
+        .query_all(By::new().role(egui::Role::TextInput))
+        .map(|node| node.rect())
+        .filter(|rect| rect.left() > 400.0)
+        .map(|rect| rect.right())
+        .fold(f32::MIN, f32::max);
+    let row = harness
+        .query_all(By::new().label_contains("!B2  needle  →  pin"))
+        .next()
+        .expect("the change list shows B2")
+        .rect();
+    assert!(
+        (row.right() - field_right).abs() <= 1.0,
+        "the row ({row:?}) reaches the window's right edge ({field_right})"
+    );
+}
