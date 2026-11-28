@@ -357,3 +357,38 @@ fn windows_row_breaks_leave_line_breaks_inside_quoted_cells() {
     assert_eq!(parsed.len(), 2);
     assert_eq!(parsed[0][1].input, CellInput::Text("b\nc".to_owned()));
 }
+
+#[test]
+// Tests each use their own clipboard and ownership mark, so tests running at once never read
+// one another's copies, and running the tests leaves the developer's clipboard alone.
+fn each_test_thread_has_its_own_clipboard() {
+    let cell = vec![vec![ClipboardCell::from(&Cell::text("main"))]];
+    let html = create_html_clipboard(
+        std::slice::from_ref(&cell),
+        std::slice::from_ref(&cell),
+        &[],
+        "main",
+    )
+    .expect("clipboard data encodes");
+    write_system_clipboard(&html, "main").expect("the test clipboard takes the copy");
+    let seen_elsewhere = std::thread::spawn({
+        let html = html.clone();
+        move || {
+            let owner = owner_id_of_html(&html);
+            write_system_text("other").expect("the other test copies");
+            (owner, read_system_text().expect("the other test reads"))
+        }
+    })
+    .join()
+    .expect("the other test finishes");
+    assert_eq!(seen_elsewhere, (None, "other".to_owned()));
+    assert_eq!(read_system_text().expect("this test reads"), "main");
+    assert!(
+        owner_id_of_html(&html).is_some(),
+        "this test still owns its copy"
+    );
+    assert_eq!(
+        read_system_html_if_matching("main").as_deref(),
+        Some(html.as_str())
+    );
+}

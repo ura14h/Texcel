@@ -9,6 +9,7 @@ use crate::document::{
 
 pub const MAX_CLIPBOARD_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_CLIPBOARD_CELLS: usize = 250_000;
+mod native;
 mod ownership;
 use ownership::*;
 mod plain_text;
@@ -184,20 +185,7 @@ impl std::fmt::Display for ClipboardError {
 /// Writes HTML plus plain text through the single native clipboard adapter.
 pub fn write_system_clipboard(html: &str, text: &str) -> Result<(), ClipboardError> {
     set_owned_payload(None);
-    let text = native_line_endings(text);
-    let mut clipboard = arboard::Clipboard::new().map_err(|error| {
-        ClipboardError(
-            crate::i18n::Message::new("status-clipboard-open-failed").with_text("detail", error),
-        )
-    })?;
-    clipboard
-        .set_html(html.to_owned(), Some(text.into_owned()))
-        .map_err(|error| {
-            ClipboardError(
-                crate::i18n::Message::new("status-clipboard-copy-failed")
-                    .with_text("detail", error),
-            )
-        })?;
+    native::write_html(html, &native_line_endings(text))?;
     let mark =
         read_internal_payload(html)
             .zip(payload_digest(html))
@@ -212,17 +200,7 @@ pub fn write_system_clipboard(html: &str, text: &str) -> Result<(), ClipboardErr
 /// Writes text to the operating system clipboard.
 pub fn write_system_text(text: &str) -> Result<(), ClipboardError> {
     set_owned_payload(None);
-    let text = native_line_endings(text);
-    let mut clipboard = arboard::Clipboard::new().map_err(|error| {
-        ClipboardError(
-            crate::i18n::Message::new("status-clipboard-open-failed").with_text("detail", error),
-        )
-    })?;
-    clipboard.set_text(text.into_owned()).map_err(|error| {
-        ClipboardError(
-            crate::i18n::Message::new("status-clipboard-copy-failed").with_text("detail", error),
-        )
-    })?;
+    native::write_text(&native_line_endings(text))?;
     set_owned_payload(None);
     Ok(())
 }
@@ -239,16 +217,7 @@ pub fn owner_id_of_html(html: &str) -> Option<String> {
 
 /// Reads plain text for a one-time paste command.
 pub fn read_system_text() -> Result<String, ClipboardError> {
-    let mut clipboard = arboard::Clipboard::new().map_err(|error| {
-        ClipboardError(
-            crate::i18n::Message::new("status-clipboard-open-failed").with_text("detail", error),
-        )
-    })?;
-    let text = clipboard.get_text().map_err(|error| {
-        ClipboardError(
-            crate::i18n::Message::new("status-clipboard-read-failed").with_text("detail", error),
-        )
-    })?;
+    let text = native::read_text()?;
     if text.len() > MAX_CLIPBOARD_BYTES {
         return Err(ClipboardError(crate::i18n::Message::new(
             "status-paste-clipboard-limit-exceeded",
@@ -259,16 +228,10 @@ pub fn read_system_text() -> Result<String, ClipboardError> {
 
 /// Returns native HTML only when its plain-text representation matches the paste event.
 pub fn read_system_html_if_matching(expected_text: &str) -> Option<String> {
-    let mut clipboard = arboard::Clipboard::new().ok()?;
-    let actual_text = clipboard.get_text().ok()?;
-    if normalize_clipboard_text(&actual_text) != normalize_clipboard_text(expected_text) {
-        return None;
-    }
-    clipboard
-        .get()
-        .html()
-        .ok()
-        .filter(|html| html.len() <= MAX_CLIPBOARD_BYTES)
+    let (actual_text, html) = native::read_text_and_html()?;
+    (normalize_clipboard_text(&actual_text) == normalize_clipboard_text(expected_text)
+        && html.len() <= MAX_CLIPBOARD_BYTES)
+        .then_some(html)
 }
 
 /// Parses clipboard data while checking its owner and formats.

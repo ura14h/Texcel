@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(not(test))]
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -13,7 +14,17 @@ pub(super) const PAYLOAD_SUFFIX: &str = "-->";
 
 pub(super) static NEXT_OWNER_ID: AtomicU64 = AtomicU64::new(1);
 
+/// The mark of the clipboard data this process wrote last. The clipboard is one per process
+/// in the app; tests each have their own clipboard (see `native`), and so their own mark.
+#[cfg(not(test))]
 pub(super) static OWNED_PAYLOAD: OnceLock<Mutex<Option<OwnedPayloadMark>>> = OnceLock::new();
+
+#[cfg(test)]
+thread_local! {
+    /// The mark of the data the test on this thread wrote last to its own clipboard.
+    static OWNED_PAYLOAD: std::cell::RefCell<Option<OwnedPayloadMark>> =
+        const { std::cell::RefCell::new(None) };
+}
 
 #[derive(Clone, Debug)]
 pub(super) struct OwnedPayloadMark {
@@ -79,6 +90,7 @@ pub(super) fn valid_owner_id(owner_id: &str) -> bool {
 }
 
 /// Stores clipboard data and its ownership marker.
+#[cfg(not(test))]
 pub(super) fn set_owned_payload(mark: Option<OwnedPayloadMark>) {
     if let Ok(mut current) = OWNED_PAYLOAD.get_or_init(|| Mutex::new(None)).lock() {
         *current = mark;
@@ -86,12 +98,25 @@ pub(super) fn set_owned_payload(mark: Option<OwnedPayloadMark>) {
 }
 
 /// Returns the mark of the clipboard data this process wrote last.
+#[cfg(not(test))]
 pub(super) fn current_owned_payload() -> Option<OwnedPayloadMark> {
     OWNED_PAYLOAD
         .get_or_init(|| Mutex::new(None))
         .lock()
         .ok()
         .and_then(|current| current.clone())
+}
+
+/// Stores the mark of the data this test wrote to its own clipboard.
+#[cfg(test)]
+pub(super) fn set_owned_payload(mark: Option<OwnedPayloadMark>) {
+    OWNED_PAYLOAD.with_borrow_mut(|current| *current = mark);
+}
+
+/// Returns the mark of the data this test wrote to its own clipboard.
+#[cfg(test)]
+pub(super) fn current_owned_payload() -> Option<OwnedPayloadMark> {
+    OWNED_PAYLOAD.with_borrow(Clone::clone)
 }
 
 /// Returns the owner ID for the current HTML clipboard payload.
