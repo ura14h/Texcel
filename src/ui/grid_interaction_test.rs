@@ -1496,3 +1496,112 @@ fn header_edge_actions_cover_the_selected_whole_columns() {
         .header_action_columns(document_id, table_id, 0);
     assert_eq!(columns, (0..=last).collect::<Vec<_>>());
 }
+
+#[test]
+// Paints the selection outline after every cell. The outline reaches a little past the
+// selected cell, and a cell painted after it covered that part: on Windows rows whose edge
+// falls between two device pixels, the bottom line lost one pixel.
+fn selection_outline_is_painted_over_every_cell() {
+    let mut harness = grid_harness(6, 4);
+    {
+        let document = harness.state_mut().workspace.active_document_mut().unwrap();
+        let table_id = document.active_table;
+        document
+            .view_mut(table_id)
+            .unwrap()
+            .set_selection(CellRange::single(CellAddress { row: 1, column: 1 }));
+    }
+    harness.step();
+    harness.step();
+    let palette = GridThemePalette::from_visuals(&harness.ctx.global_style().visuals);
+    let shapes = &harness.output().shapes;
+    let first_outline = shapes
+        .iter()
+        .position(|clipped| {
+            matches!(&clipped.shape, egui::epaint::Shape::LineSegment { stroke, .. }
+                if stroke.color == palette.selection && stroke.width == 2.0)
+        })
+        .expect("the selected cell has an outline");
+    // Cells are filled within the sheet pane, the outline's clip; scroll bars lie outside it.
+    let pane = shapes[first_outline].clip_rect;
+    let last_cell_fill = shapes
+        .iter()
+        .rposition(|clipped| {
+            clipped.clip_rect == pane
+                && matches!(&clipped.shape, egui::epaint::Shape::Rect(rect)
+                    if rect.fill == palette.background)
+        })
+        .expect("cells are filled");
+    assert!(
+        first_outline > last_cell_fill,
+        "the outline ({first_outline}) comes after the last cell fill ({last_cell_fill})"
+    );
+}
+
+#[test]
+#[ignore = "renders with the GPU"]
+// At 125% display scaling every other row edge falls between two device pixels. The bottom
+// line of the selection outline on those rows used to be one pixel thinner than the top.
+fn selection_outline_keeps_its_thickness_on_every_row_at_125_percent() {
+    let mut harness = Harness::builder()
+        .with_size([900.0, 620.0])
+        .with_pixels_per_point(1.25)
+        .build_eframe(|creation| TexcelApp::new_with_settings_path(creation, None));
+    install_test_markdown_grid(harness.state_mut(), 12, 4, "Grid interaction");
+    harness.step();
+    for row in 1..9 {
+        {
+            let document = harness.state_mut().workspace.active_document_mut().unwrap();
+            let table_id = document.active_table;
+            document
+                .view_mut(table_id)
+                .unwrap()
+                .set_selection(CellRange::single(CellAddress { row, column: 1 }));
+        }
+        harness.step();
+        harness.step();
+        let palette = GridThemePalette::from_visuals(&harness.ctx.global_style().visuals);
+        let outline = palette.selection;
+        let top_left = harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::epaint::Shape::LineSegment { points, stroke }
+                    if stroke.color == outline && points[0].y == points[1].y =>
+                {
+                    Some(points[0])
+                }
+                _ => None,
+            })
+            .expect("the selected cell has an outline");
+        let image = harness.render().expect("the grid renders");
+        // Measure the outline lines down a pixel column through the middle of the cell.
+        let x = ((top_left.x + 40.0) * 1.25) as u32;
+        let mut lines = Vec::new();
+        let mut run = 0;
+        for y in 0..image.height() {
+            let pixel = image.get_pixel(x, y);
+            let near =
+                |channel: u8, target: u8| (i32::from(channel) - i32::from(target)).abs() < 60;
+            if near(pixel[0], outline.r())
+                && near(pixel[1], outline.g())
+                && near(pixel[2], outline.b())
+            {
+                run += 1;
+            } else if run > 0 {
+                lines.push(run);
+                run = 0;
+            }
+        }
+        assert_eq!(
+            lines.len(),
+            2,
+            "row {row}: a top and a bottom line: {lines:?}"
+        );
+        assert_eq!(
+            lines[0], lines[1],
+            "row {row}: both lines are equally thick: {lines:?}"
+        );
+    }
+}

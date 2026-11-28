@@ -27,15 +27,32 @@ pub(super) fn paint_cell_base(
     fill
 }
 
+/// One cell segment's share of the selection outline and fill handle, painted after every
+/// cell. Both reach a little past the cell, so a neighbouring cell painted later would cover
+/// that part, by one pixel on rows whose edge falls between two device pixels.
+#[derive(Clone, Copy)]
+pub(in crate::ui) struct SelectionOverlay {
+    /// The pane the segment is clipped to.
+    pub(in crate::ui) clip: Rect,
+    pub(in crate::ui) rect: Rect,
+    pub(in crate::ui) selected_edges: [bool; 4],
+    pub(in crate::ui) fill_handle: Option<Rect>,
+}
+
 /// Paints the selection outline and its small fill handle over one cell segment.
 /// The outline edges may belong to a fill-handle preview that extends past the selection.
-pub(super) fn paint_selection_overlay(
+pub(in crate::ui) fn paint_selection_overlay(
     painter: &egui::Painter,
-    rect: Rect,
-    selected_edges: [bool; 4],
-    fill_handle: Option<Rect>,
+    overlay: SelectionOverlay,
     palette: &GridThemePalette,
 ) {
+    let SelectionOverlay {
+        clip,
+        rect,
+        selected_edges,
+        fill_handle,
+    } = overlay;
+    let painter = painter.with_clip_rect(clip);
     if selected_edges.contains(&true) {
         let rect = rect.shrink(0.75);
         let stroke = Stroke::new(2.0, palette.selection);

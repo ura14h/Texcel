@@ -26,6 +26,7 @@ impl GridViewportFrame<'_> {
             self.row_count,
             self.column_count,
         );
+        let mut selection_overlays = Vec::new();
         for (row, column) in &self.render_cells {
             let cell_address = CellAddress {
                 row: *row,
@@ -175,7 +176,7 @@ impl GridViewportFrame<'_> {
                         )
                     })
                 };
-                draw_grid_cell_segment(
+                let overlay = draw_grid_cell_segment(
                     grid_ui,
                     &painter.with_clip_rect(zone.clip_rect),
                     SegmentGrid {
@@ -209,7 +210,13 @@ impl GridViewportFrame<'_> {
                     },
                     outcome,
                 );
+                selection_overlays.push(overlay);
             }
+        }
+        // Over all cells, so a neighbour painted later never hides part of the outline.
+        let palette = GridThemePalette::from_visuals(grid_ui.visuals());
+        for overlay in selection_overlays {
+            paint_selection_overlay(painter, overlay, &palette);
         }
     }
 }

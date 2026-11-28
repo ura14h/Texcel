@@ -5,6 +5,7 @@ mod context_menu;
 mod formula_reference_paint;
 #[path = "grid_segment_paint.rs"]
 mod grid_segment_paint;
+pub(in crate::ui) use grid_segment_paint::{SelectionOverlay, paint_selection_overlay};
 
 /// Grid-wide inputs one cell segment needs, borrowed from the frame for a single call.
 pub(super) struct SegmentGrid<'f> {
@@ -48,7 +49,7 @@ pub(super) fn draw_grid_cell_segment(
     context: SegmentGrid<'_>,
     segment: CellSegment<'_>,
     outcome: &mut GridOutcome,
-) {
+) -> SelectionOverlay {
     let SegmentGrid {
         grid,
         display,
@@ -404,13 +405,6 @@ pub(super) fn draw_grid_cell_segment(
         outcome.focused |= response.has_focus();
         super::grid_focus::lock_grid_navigation(grid_ui, &response);
     }
-    grid_segment_paint::paint_selection_overlay(
-        painter,
-        rect,
-        selected_edges,
-        fill_handle_rect,
-        &palette,
-    );
     formula_reference_paint::paint(painter, rect, cell_address, formula_reference_overlays);
     grid_segment_paint::paint_copy_marquee(
         painter,
@@ -419,5 +413,12 @@ pub(super) fn draw_grid_cell_segment(
         input.copy_marquee,
         &palette,
     );
+    // The selection outline is painted after every cell, so no later cell covers it.
+    SelectionOverlay {
+        clip: painter.clip_rect(),
+        rect,
+        selected_edges,
+        fill_handle: fill_handle_rect,
+    }
 }
 use super::commands::AppCommand;
