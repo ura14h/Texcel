@@ -27,7 +27,7 @@ pub(super) fn draw_search_hits(
     egui::ScrollArea::vertical()
         .id_salt(("search_hits", dialog.document_id))
         .auto_shrink([false, true])
-        .max_height(240.0)
+        .max_height(list_height(ui))
         .show_rows(ui, ROW_HEIGHT, results.hits.len(), |ui, rows| {
             for index in rows {
                 let hit = &results.hits[index];
@@ -73,11 +73,35 @@ pub(super) fn draw_replace_preview(
     table_names: &BTreeMap<u64, String>,
     language: Language,
 ) -> (bool, bool) {
+    // The notes and buttons come before the list, so the list takes whatever height is left
+    // and the buttons stay inside the window however many changes there are.
+    if dialog.representation == crate::structure::SearchRepresentation::Display {
+        ui.colored_label(
+            ui.visuals().error_fg_color,
+            text(language, "dialog-search-result-warning"),
+        );
+    }
+    if preview.truncated {
+        visual::caption(ui, &text(language, "dialog-replace-all-list-limit"));
+    }
+    let clicked = visual::dialog_actions(
+        ui,
+        &[
+            visual::DialogAction {
+                label: text(language, "dialog-replace-apply"),
+                enabled: preview.prepared.is_some(),
+            },
+            visual::DialogAction {
+                label: text(language, "action-cancel"),
+                enabled: true,
+            },
+        ],
+    );
     let pattern = match_pattern(dialog);
     egui::ScrollArea::vertical()
         .id_salt(("replace_preview", dialog.document_id))
         .auto_shrink([false, true])
-        .max_height(240.0)
+        .max_height(list_height(ui))
         .show_rows(ui, ROW_HEIGHT, preview.hits.len(), |ui, rows| {
             for index in rows {
                 let hit = &preview.hits[index];
@@ -94,28 +118,13 @@ pub(super) fn draw_replace_preview(
                 full_width_row(ui, job);
             }
         });
-    if dialog.representation == crate::structure::SearchRepresentation::Display {
-        ui.colored_label(
-            ui.visuals().error_fg_color,
-            text(language, "dialog-search-result-warning"),
-        );
-    }
-    if preview.truncated {
-        visual::caption(ui, &text(language, "dialog-replace-all-list-limit"));
-    }
-    let mut apply = false;
-    let mut cancel = false;
-    ui.horizontal(|ui| {
-        if ui.button(text(language, "action-cancel")).clicked() {
-            cancel = true;
-        }
-        let button = egui::Button::new(text(language, "dialog-replace-apply"))
-            .fill(ui.visuals().selection.bg_fill);
-        if ui.add_enabled(preview.prepared.is_some(), button).clicked() {
-            apply = true;
-        }
-    });
-    (apply, cancel)
+    (clicked == Some(0), clicked == Some(1))
+}
+
+/// Height of a list at the bottom of the window: what is left of the window's height, at most
+/// a comfortable size and at least a few rows.
+fn list_height(ui: &egui::Ui) -> f32 {
+    ui.available_height().clamp(ROW_HEIGHT * 3.0, 240.0)
 }
 
 /// Draws one list row across the whole list, its text from the left edge and cut to one line,

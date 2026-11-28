@@ -89,6 +89,40 @@ pub(super) fn dialog_footer<R>(
     )
 }
 
+/// One button of a dialog's action row.
+pub(super) struct DialogAction {
+    pub(super) label: String,
+    pub(super) enabled: bool,
+}
+
+/// Lays out a dialog's action row by the platform's rule, given the actions from the default
+/// action (first) to Cancel or the least likely one (last). The row is right-aligned; macOS
+/// puts the default action at the right end and the last action at the left, and Windows and
+/// Linux mirror that. The first action is drawn as the default. Returns the clicked index.
+pub(super) fn dialog_actions(ui: &mut Ui, actions: &[DialogAction]) -> Option<usize> {
+    let mut clicked = None;
+    dialog_footer(ui, |ui| {
+        // The footer fills from its right edge.
+        let order = (0..actions.len()).collect::<Vec<_>>();
+        let order = if cfg!(target_os = "macos") {
+            order
+        } else {
+            order.into_iter().rev().collect()
+        };
+        for index in order {
+            let action = &actions[index];
+            let mut button = super::egui::Button::new(action.label.clone());
+            if index == 0 {
+                button = button.fill(ui.visuals().selection.bg_fill);
+            }
+            if ui.add_enabled(action.enabled, button).clicked() {
+                clicked = Some(index);
+            }
+        }
+    });
+    clicked
+}
+
 /// Shows a fixed-size dialog action and marks its primary choice.
 pub(super) fn dialog_button(ui: &mut Ui, label: String, width: f32, primary: bool) -> bool {
     let button = super::egui::Button::new(label);

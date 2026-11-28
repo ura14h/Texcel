@@ -77,6 +77,8 @@ impl TexcelApp {
             .collapsible(false)
             .resizable(false)
             .default_width(460.0)
+            // Never taller than the window it is in; its lists take what height is left.
+            .max_height((content.height() - 32.0).max(240.0))
             .default_pos(egui::pos2(
                 (content.right() - 480.0).max(content.left() + 16.0),
                 content.top() + 96.0,
@@ -311,7 +313,8 @@ fn draw_search_options(ui: &mut egui::Ui, dialog: &mut SearchDialogState, langua
     }
 }
 
-/// Draws the step buttons; the last one is what Enter does.
+/// Draws the step buttons by the platform's button rule; Find Next, what Enter does, is the
+/// default action.
 fn draw_search_buttons(
     ui: &mut egui::Ui,
     dialog: &SearchDialogState,
@@ -320,30 +323,25 @@ fn draw_search_buttons(
     input: &mut SearchWindowInput,
 ) {
     let ready = !pending && !dialog.query.is_empty();
-    let buttons: &[(&str, SearchStep)] = match dialog.kind {
-        SearchDialogKind::Find => &[
-            ("dialog-find-all", SearchStep::List),
+    let steps: [(&str, SearchStep); 3] = match dialog.kind {
+        SearchDialogKind::Find => [
+            ("dialog-find-next", SearchStep::Next),
             ("dialog-find-previous", SearchStep::Previous),
-            ("dialog-find-next", SearchStep::Next),
+            ("dialog-find-all", SearchStep::List),
         ],
-        SearchDialogKind::Replace => &[
-            ("dialog-replace-all", SearchStep::ReplaceAll),
-            ("dialog-replace-one", SearchStep::ReplaceOne),
+        SearchDialogKind::Replace => [
             ("dialog-find-next", SearchStep::Next),
+            ("dialog-replace-one", SearchStep::ReplaceOne),
+            ("dialog-replace-all", SearchStep::ReplaceAll),
         ],
     };
-    ui.horizontal(|ui| {
-        search_label(ui, String::new());
-        for (key, step) in buttons {
-            let mut button = egui::Button::new(text(language, key));
-            if *step == SearchStep::Next {
-                button = button.fill(ui.visuals().selection.bg_fill);
-            }
-            if ui.add_enabled(ready, button).clicked() {
-                input.step = Some(*step);
-            }
-        }
+    let actions = steps.map(|(key, _)| visual::DialogAction {
+        label: text(language, key),
+        enabled: ready,
     });
+    if let Some(index) = visual::dialog_actions(ui, &actions) {
+        input.step = Some(steps[index].1);
+    }
 }
 
 /// Places a field label at the left edge of its row.

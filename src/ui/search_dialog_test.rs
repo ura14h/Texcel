@@ -317,3 +317,77 @@ fn replace_all_list_spans_the_window_with_short_rows() {
         "the row ({row:?}) reaches the window's right edge ({field_right})"
     );
 }
+
+#[test]
+// With many changes in a short window, the Replace All buttons stay on screen: the list takes
+// only the height left in the search window, which is never taller than its window.
+fn replace_all_buttons_stay_on_screen_in_a_short_window() {
+    let directory = scenario::ScenarioDirectory::new();
+    let path = directory.0.join("many.md");
+    let mut text = String::from("| h1 |\n| --- |\n");
+    for row in 0..40 {
+        text.push_str(&format!("| needle {row} |\n"));
+    }
+    std::fs::write(&path, text).expect("write the fixture");
+    let settings = directory.0.join("settings.json");
+    let mut harness = Harness::builder()
+        .with_size([900.0, 420.0])
+        .build_eframe(move |creation| TexcelApp::new_with_settings_path(creation, Some(settings)));
+    scenario::wait_until(&mut harness, |app| app.settings_loaded);
+    scenario::queue_open_and_wait(&mut harness, path);
+    let document_id = harness.state().workspace.active_document().unwrap().id;
+    open_search(&mut harness, SearchDialogKind::Replace);
+    harness.state_mut().run_search_step(SearchStep::ReplaceAll);
+    wait_for_search(&mut harness, document_id);
+    harness.step();
+    harness.step();
+    let screen = harness.ctx.content_rect();
+    for key in ["dialog-replace-apply", "action-cancel"] {
+        let label = crate::i18n::context_text(&harness.ctx, key);
+        let button = harness
+            .query_all(By::new().role(egui::Role::Button).label(&label))
+            .next()
+            .unwrap_or_else(|| panic!("{label} is shown"))
+            .rect();
+        assert!(
+            screen.contains_rect(button),
+            "{label} ({button:?}) lies on the screen ({screen:?})"
+        );
+    }
+}
+
+#[test]
+// The step buttons follow the platform's button rule: right-aligned, with the default action
+// (Find Next) at the right end on macOS and at the left of the row elsewhere.
+fn find_buttons_follow_the_platform_order() {
+    let (mut harness, _, _, _directory) = find_harness();
+    open_search(&mut harness, SearchDialogKind::Find);
+    let rect = |harness: &Harness<'_, TexcelApp>, key: &str| {
+        let label = crate::i18n::context_text(&harness.ctx, key);
+        harness
+            .query_all(By::new().role(egui::Role::Button).label(&label))
+            .next()
+            .unwrap_or_else(|| panic!("{label} is shown"))
+            .rect()
+    };
+    let next = rect(&harness, "dialog-find-next");
+    let previous = rect(&harness, "dialog-find-previous");
+    let all = rect(&harness, "dialog-find-all");
+    if cfg!(target_os = "macos") {
+        assert!(all.left() < previous.left() && previous.left() < next.left());
+    } else {
+        assert!(next.left() < previous.left() && previous.left() < all.left());
+    }
+    // Right-aligned: the row ends where the search field ends.
+    let field_right = harness
+        .query_all(By::new().role(egui::Role::TextInput))
+        .map(|node| node.rect())
+        .filter(|field| field.left() > 400.0)
+        .map(|field| field.right())
+        .fold(f32::MIN, f32::max);
+    let row_right = next.right().max(all.right());
+    assert!(
+        (row_right - field_right).abs() <= 1.0,
+        "the buttons end at the window's right edge: {row_right} vs {field_right}"
+    );
+}
