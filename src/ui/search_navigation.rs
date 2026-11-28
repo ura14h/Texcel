@@ -16,7 +16,7 @@ impl TexcelApp {
                     }
                 }
             }
-            SearchStep::ReplaceOne | SearchStep::ReplaceAll => {}
+            SearchStep::ReplaceOne | SearchStep::ReplaceCell | SearchStep::ReplaceAll => {}
         }
     }
 

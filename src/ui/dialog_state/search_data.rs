@@ -24,8 +24,11 @@ pub(in crate::ui) enum SearchStep {
     Previous,
     /// List every match.
     List,
-    /// Replace the matches in the active cell, then move to the next match.
+    /// Replace the matches in the active cell when it is a match, then move to the next match;
+    /// otherwise move to the next match. Decided on current results, searched first if needed.
     ReplaceOne,
+    /// Prepare and apply the replacement of the active cell alone (part of `ReplaceOne`).
+    ReplaceCell,
     /// Prepare every replacement for the user to confirm.
     ReplaceAll,
 }

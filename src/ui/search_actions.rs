@@ -93,15 +93,19 @@ impl TexcelApp {
                     self.submit_search(step);
                 }
             }
-            // Like Excel, Replace changes the active cell only when it is a match; otherwise
-            // it moves to the next match first.
+            // Like Excel, Replace changes the active cell when it is a match and otherwise moves
+            // to the next match. Whether it is one is read from current results, so without them
+            // the search runs first and this step is taken again on its result.
             SearchStep::ReplaceOne => {
-                if self.search_results_are_current() && self.active_cell_search_hit().is_some() {
+                if !self.search_results_are_current() {
                     self.submit_search(SearchStep::ReplaceOne);
+                } else if self.active_cell_search_hit().is_some() {
+                    self.submit_search(SearchStep::ReplaceCell);
                 } else {
-                    self.run_search_step(SearchStep::Next);
+                    self.finish_search_step(SearchStep::Next);
                 }
             }
+            SearchStep::ReplaceCell => self.submit_search(SearchStep::ReplaceCell),
             SearchStep::ReplaceAll => self.submit_search(SearchStep::ReplaceAll),
         }
     }
@@ -157,10 +161,10 @@ impl TexcelApp {
             self.set_search_message(Message::new("dialog-search-target-required"));
             return;
         };
-        let replacement = matches!(step, SearchStep::ReplaceOne | SearchStep::ReplaceAll)
+        let replacement = matches!(step, SearchStep::ReplaceCell | SearchStep::ReplaceAll)
             .then(|| dialog.replacement.clone());
         // Replace prepares the active cell alone, by the same path as Replace All.
-        let ranges = if step == SearchStep::ReplaceOne {
+        let ranges = if step == SearchStep::ReplaceCell {
             let table_id = document.active_table;
             let Some(active) = document.view(table_id).map(|view| view.active_cell()) else {
                 return;
@@ -241,15 +245,20 @@ impl TexcelApp {
         let results = self.search_results(pending.key, pending.replacement, prepared);
         let summary = search_summary(&results);
         match pending.step {
-            SearchStep::Next | SearchStep::Previous | SearchStep::List => {
+            SearchStep::Next | SearchStep::Previous | SearchStep::List | SearchStep::ReplaceOne => {
                 if let Some(dialog) = self.search_dialog.as_mut() {
                     dialog.results = Some(results);
                     dialog.current = None;
                     dialog.message = Some(summary);
                 }
-                self.finish_search_step(pending.step);
+                if pending.step == SearchStep::ReplaceOne {
+                    // The results are current now, so this decides on the active cell.
+                    self.run_search_step(SearchStep::ReplaceOne);
+                } else {
+                    self.finish_search_step(pending.step);
+                }
             }
-            SearchStep::ReplaceOne => {
+            SearchStep::ReplaceCell => {
                 // A cell whose replacement equals its text has nothing to change. After a
                 // replacement the document changed, so the next match is found by a new search.
                 if results.prepared.is_none() || self.apply_search_results(results) {

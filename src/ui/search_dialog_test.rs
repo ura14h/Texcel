@@ -259,3 +259,34 @@ fn replace_all_shows_the_changes_then_applies_them() {
         assert_eq!(cell_text(&harness, document_id, address), expected);
     }
 }
+
+#[test]
+// Replace pressed first, before any search, on a cell that matches replaces that cell and moves
+// on; without results it searches first, then decides on the active cell like it does later.
+fn replace_on_a_matching_cell_replaces_it_even_before_a_search() {
+    let (mut harness, document_id, table_id, _directory) = find_harness();
+    harness
+        .state_mut()
+        .workspace
+        .documents
+        .get_mut(&document_id)
+        .unwrap()
+        .view_mut(table_id)
+        .unwrap()
+        .set_selection(CellRange::single(B2));
+    open_search(&mut harness, SearchDialogKind::Replace);
+    assert!(
+        harness
+            .state()
+            .search_dialog
+            .as_ref()
+            .unwrap()
+            .results
+            .is_none()
+    );
+    harness.state_mut().run_search_step(SearchStep::ReplaceOne);
+    wait_for_search(&mut harness, document_id);
+    assert_eq!(cell_text(&harness, document_id, B2), "pin");
+    assert_eq!(cell_text(&harness, document_id, D3), "a needle");
+    assert_eq!(selection(&harness, document_id, table_id).1, D3);
+}
