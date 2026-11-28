@@ -112,6 +112,7 @@ impl NativeMenu {
             let hwnd = handle.hwnd.get();
             unsafe { menu.init_for_hwnd(hwnd) }
                 .map_err(|error| format!("could not attach the native menu: {error}"))?;
+            keep_shared_menu_on_destroy(hwnd);
             WINDOW_ACCELERATOR.store(menu.haccel(), Ordering::Release);
         }
         Ok(Self {
@@ -476,8 +477,58 @@ pub(crate) fn attach_windows_hwnd(menu: &Menu, hwnd: isize) -> Option<isize> {
             }
             Err(_) => return None,
         }
+        keep_shared_menu_on_destroy(hwnd);
     }
     Some(menu.haccel())
+}
+
+/// Subclass ID of the hook below, unique among the subclasses on Texcel's windows.
+#[cfg(target_os = "windows")]
+const SHARED_MENU_SUBCLASS_ID: usize = 0x5465_7863;
+
+/// Makes a window give the shared menu back before it is destroyed. Every document window
+/// shows the same menu handle, and Windows destroys a window's menu together with the window,
+/// so a closing window would otherwise destroy the menu of every other window (and new
+/// windows could no longer show one).
+#[cfg(target_os = "windows")]
+fn keep_shared_menu_on_destroy(hwnd: isize) {
+    use windows_sys::Win32::UI::Shell::SetWindowSubclass;
+    // SAFETY: `hwnd` is a live window of this thread; installing the same ID again replaces it.
+    unsafe {
+        SetWindowSubclass(
+            hwnd as _,
+            Some(detach_shared_menu),
+            SHARED_MENU_SUBCLASS_ID,
+            0,
+        )
+    };
+}
+
+/// Takes the shared menu off a window as it is destroyed, then removes itself.
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn detach_shared_menu(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    message: u32,
+    wparam: windows_sys::Win32::Foundation::WPARAM,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+    _subclass_id: usize,
+    _data: usize,
+) -> windows_sys::Win32::Foundation::LRESULT {
+    use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetMenu, WM_DESTROY, WM_NCDESTROY};
+    match message {
+        // SAFETY: the window is still valid while it handles WM_DESTROY.
+        WM_DESTROY => unsafe {
+            SetMenu(hwnd, std::ptr::null_mut());
+        },
+        // SAFETY: the last message a window gets; the subclass goes with it.
+        WM_NCDESTROY => unsafe {
+            RemoveWindowSubclass(hwnd, Some(detach_shared_menu), SHARED_MENU_SUBCLASS_ID);
+        },
+        _ => {}
+    }
+    // SAFETY: passes the message on to the window's own procedure.
+    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
 }
 
 /// Name of the window property that stores a Texcel window's role. A property lives and dies
