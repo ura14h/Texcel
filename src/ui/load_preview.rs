@@ -59,11 +59,15 @@ impl TexcelApp {
                             draw_preview_grid(ui, state, grid_height);
                         });
                     ui.separator();
-                    visual::dialog_footer(ui, |ui| {
-                        if ui.button(context_text(ui.ctx(), "action-cancel")).clicked() {
-                            cancel = true;
-                        }
-                    });
+                    let responses = visual::dialog_actions(
+                        ui,
+                        0.0,
+                        &[visual::DialogAction::cancel(context_text(
+                            ui.ctx(),
+                            "action-cancel",
+                        ))],
+                    );
+                    cancel |= responses[0].clicked();
                 });
             });
         if cancel {

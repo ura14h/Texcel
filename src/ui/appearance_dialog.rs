@@ -71,21 +71,17 @@ impl TexcelApp {
                         );
                     });
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    let close = ui.add_sized(
-                        [112.0, visual::BUTTON_HEIGHT],
-                        egui::Button::new(text(language, "action-close")),
-                    );
-                    close_requested |= close.clicked();
-                    // The reset choice sits at the left end, away from Close.
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        let reset = ui.add(
-                            egui::Button::new(text(language, "settings-reset-defaults"))
-                                .min_size(Vec2::new(0.0, visual::BUTTON_HEIGHT)),
-                        );
-                        reset_requested |= reset.clicked();
-                    });
-                });
+                // The reset choice sits at the left end, away from Close.
+                let responses = visual::dialog_actions(
+                    ui,
+                    112.0,
+                    &[
+                        visual::DialogAction::cancel(text(language, "action-close")),
+                        visual::DialogAction::start(text(language, "settings-reset-defaults")),
+                    ],
+                );
+                close_requested |= responses[0].clicked();
+                reset_requested |= responses[1].clicked();
             });
         });
 

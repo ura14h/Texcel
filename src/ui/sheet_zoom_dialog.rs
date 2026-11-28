@@ -95,21 +95,19 @@ impl TexcelApp {
                 );
                 visual::group_gap(ui);
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    let apply_label = context_text(ui.ctx(), "action-apply");
-                    let cancel_label = context_text(ui.ctx(), "action-cancel");
-                    // The footer is laid out right to left, so the first button is rightmost.
-                    #[cfg(target_os = "macos")]
-                    {
-                        apply |= visual::dialog_button(ui, apply_label, 112.0, true);
-                        cancel |= visual::dialog_button(ui, cancel_label, 112.0, false);
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        cancel |= visual::dialog_button(ui, cancel_label, 112.0, false);
-                        apply |= visual::dialog_button(ui, apply_label, 112.0, true);
-                    }
-                });
+                let responses = visual::dialog_actions(
+                    ui,
+                    112.0,
+                    &[
+                        visual::DialogAction::default_action(
+                            context_text(ui.ctx(), "action-apply"),
+                            true,
+                        ),
+                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel")),
+                    ],
+                );
+                apply |= responses[0].clicked();
+                cancel |= responses[1].clicked();
             });
         });
         if cancel || cancel_key {

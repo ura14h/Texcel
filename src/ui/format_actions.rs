@@ -71,39 +71,16 @@ impl TexcelApp {
                 }
                 selection = output.selection_bytes;
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    if cfg!(target_os = "macos") {
-                        let commit_button = egui::Button::new(commit_edit_label(ui.ctx()))
-                            .fill(ui.visuals().selection.bg_fill);
-                        if ui
-                            .add_sized([132.0, visual::BUTTON_HEIGHT], commit_button)
-                            .clicked()
-                        {
-                            commit = true;
-                        }
-                        if ui
-                            .button(context_text(ui.ctx(), "action-cancel-edit"))
-                            .clicked()
-                        {
-                            cancel = true;
-                        }
-                    } else {
-                        if ui
-                            .button(context_text(ui.ctx(), "action-cancel-edit"))
-                            .clicked()
-                        {
-                            cancel = true;
-                        }
-                        let commit_button = egui::Button::new(commit_edit_label(ui.ctx()))
-                            .fill(ui.visuals().selection.bg_fill);
-                        if ui
-                            .add_sized([132.0, visual::BUTTON_HEIGHT], commit_button)
-                            .clicked()
-                        {
-                            commit = true;
-                        }
-                    }
-                });
+                let responses = visual::dialog_actions(
+                    ui,
+                    132.0,
+                    &[
+                        visual::DialogAction::default_action(commit_edit_label(ui.ctx()), true),
+                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel-edit")),
+                    ],
+                );
+                commit |= responses[0].clicked();
+                cancel |= responses[1].clicked();
             });
         });
         if let (Some(table_id), Some(address), Some(selection)) =

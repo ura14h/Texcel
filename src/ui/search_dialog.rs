@@ -335,11 +335,15 @@ fn draw_search_buttons(
             ("dialog-replace-all", SearchStep::ReplaceAll),
         ],
     };
-    let actions = steps.map(|(key, _)| visual::DialogAction {
-        label: text(language, key),
-        enabled: ready,
+    let actions = steps.map(|(key, step)| {
+        if step == SearchStep::Next {
+            visual::DialogAction::default_action(text(language, key), ready)
+        } else {
+            visual::DialogAction::other(text(language, key), ready)
+        }
     });
-    if let Some(index) = visual::dialog_actions(ui, &actions) {
+    let responses = visual::dialog_actions(ui, 0.0, &actions);
+    if let Some(index) = responses.iter().position(egui::Response::clicked) {
         input.step = Some(steps[index].1);
     }
 }

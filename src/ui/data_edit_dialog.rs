@@ -341,30 +341,28 @@ impl TexcelApp {
                         }
                     });
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    let options_unchanged = dialog.range == initial.0
-                        && dialog.range_text == initial.1
-                        && dialog.delimiter == initial.2
-                        && dialog.destination_column == initial.3
-                        && dialog.overwrite == initial.4
-                        && dialog.sort_keys == initial.5;
-                    let preview_ready = dialog
-                        .preview
-                        .as_ref()
-                        .is_some_and(|preview| preview.prepared.is_some());
-                    match draw_data_edit_footer(
-                        ui,
-                        self.language,
-                        pending,
-                        options_unchanged,
-                        preview_ready,
-                    ) {
-                        DataEditFooterAction::Apply => apply = true,
-                        DataEditFooterAction::Preview => submit = true,
-                        DataEditFooterAction::Close => close = true,
-                        DataEditFooterAction::None => (),
-                    }
-                });
+                let options_unchanged = dialog.range == initial.0
+                    && dialog.range_text == initial.1
+                    && dialog.delimiter == initial.2
+                    && dialog.destination_column == initial.3
+                    && dialog.overwrite == initial.4
+                    && dialog.sort_keys == initial.5;
+                let preview_ready = dialog
+                    .preview
+                    .as_ref()
+                    .is_some_and(|preview| preview.prepared.is_some());
+                match draw_data_edit_footer(
+                    ui,
+                    self.language,
+                    pending,
+                    options_unchanged,
+                    preview_ready,
+                ) {
+                    DataEditFooterAction::Apply => apply = true,
+                    DataEditFooterAction::Preview => submit = true,
+                    DataEditFooterAction::Close => close = true,
+                    DataEditFooterAction::None => (),
+                }
             });
         });
         if modal_text_focus.is_some() {

@@ -29,14 +29,12 @@ impl TexcelApp {
                 });
                 visual::group_gap(ui);
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    close |= ui
-                        .add_sized(
-                            [112.0, visual::BUTTON_HEIGHT],
-                            egui::Button::new(text(language, "action-close")),
-                        )
-                        .clicked();
-                });
+                let responses = visual::dialog_actions(
+                    ui,
+                    112.0,
+                    &[visual::DialogAction::cancel(text(language, "action-close"))],
+                );
+                close |= responses[0].clicked();
             });
         });
         if close || close_key {

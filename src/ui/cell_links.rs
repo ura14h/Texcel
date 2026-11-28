@@ -129,62 +129,27 @@ impl TexcelApp {
                 );
                 visual::group_gap(ui);
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        if visual::dialog_button(
-                            ui,
+                let responses = visual::dialog_actions(
+                    ui,
+                    112.0,
+                    &[
+                        visual::DialogAction::default_action(
                             context_text(ui.ctx(), "action-apply"),
-                            112.0,
                             true,
-                        ) {
-                            action = Some(LinkAction::Save);
-                        }
-                        if visual::dialog_button(
-                            ui,
+                        ),
+                        visual::DialogAction::other(
                             context_text(ui.ctx(), "dialog-link-remove"),
-                            112.0,
-                            false,
-                        ) {
-                            action = Some(LinkAction::Remove);
-                        }
-                        if visual::dialog_button(
-                            ui,
-                            context_text(ui.ctx(), "action-cancel"),
-                            112.0,
-                            false,
-                        ) {
-                            action = Some(LinkAction::Cancel);
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if visual::dialog_button(
-                            ui,
-                            context_text(ui.ctx(), "action-cancel"),
-                            112.0,
-                            false,
-                        ) {
-                            action = Some(LinkAction::Cancel);
-                        }
-                        if visual::dialog_button(
-                            ui,
-                            context_text(ui.ctx(), "dialog-link-remove"),
-                            112.0,
-                            false,
-                        ) {
-                            action = Some(LinkAction::Remove);
-                        }
-                        if visual::dialog_button(
-                            ui,
-                            context_text(ui.ctx(), "action-apply"),
-                            112.0,
                             true,
-                        ) {
-                            action = Some(LinkAction::Save);
-                        }
-                    }
-                });
+                        ),
+                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel")),
+                    ],
+                );
+                match responses.iter().position(egui::Response::clicked) {
+                    Some(0) => action = Some(LinkAction::Save),
+                    Some(1) => action = Some(LinkAction::Remove),
+                    Some(2) => action = Some(LinkAction::Cancel),
+                    _ => {}
+                }
             });
         });
         if modal_text_focus.is_some() {

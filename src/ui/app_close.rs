@@ -75,68 +75,32 @@ impl TexcelApp {
                         }
                     });
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        if self.draw_app_close_button(
-                            ui,
-                            "save",
+                let responses = visual::dialog_actions(
+                    ui,
+                    132.0,
+                    &[
+                        visual::DialogAction::default_action(
                             context_text(ui.ctx(), "action-save-all-and-exit"),
                             can_save,
-                            true,
-                        ) {
-                            action = Some(AppCloseAction::Save);
-                        }
-                        if self.draw_app_close_button(
-                            ui,
-                            "discard",
+                        )
+                        .emphasized(true),
+                        visual::DialogAction::other(
                             context_text(ui.ctx(), "action-discard-all-and-exit"),
                             can_discard,
-                            false,
-                        ) {
-                            action = Some(AppCloseAction::Discard);
-                        }
-                        if self.draw_app_close_button(
-                            ui,
-                            "cancel",
-                            context_text(ui.ctx(), "action-cancel"),
-                            true,
-                            false,
-                        ) {
-                            action = Some(AppCloseAction::Cancel);
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if self.draw_app_close_button(
-                            ui,
-                            "cancel",
-                            context_text(ui.ctx(), "action-cancel"),
-                            true,
-                            false,
-                        ) {
-                            action = Some(AppCloseAction::Cancel);
-                        }
-                        if self.draw_app_close_button(
-                            ui,
-                            "discard",
-                            context_text(ui.ctx(), "action-discard-all-and-exit"),
-                            can_discard,
-                            false,
-                        ) {
-                            action = Some(AppCloseAction::Discard);
-                        }
-                        if self.draw_app_close_button(
-                            ui,
-                            "save",
-                            context_text(ui.ctx(), "action-save-all-and-exit"),
-                            can_save,
-                            true,
-                        ) {
-                            action = Some(AppCloseAction::Save);
-                        }
-                    }
-                });
+                        ),
+                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel")),
+                    ],
+                );
+                #[cfg(test)]
+                for (key, response) in ["save", "discard", "cancel"].into_iter().zip(&responses) {
+                    self.test_app_close_button_rects.insert(key, response.rect);
+                }
+                match responses.iter().position(egui::Response::clicked) {
+                    Some(0) => action = Some(AppCloseAction::Save),
+                    Some(1) => action = Some(AppCloseAction::Discard),
+                    Some(2) => action = Some(AppCloseAction::Cancel),
+                    _ => {}
+                }
             });
         });
         let cancel_key = !self.edit.composing
@@ -436,31 +400,5 @@ impl TexcelApp {
                 .window_states
                 .values()
                 .any(|window| window.edit.composing || window.modal_ime_composition.is_some())
-    }
-
-    /// Draws one app-close action and records its actual rectangle for scenarios.
-    fn draw_app_close_button(
-        &mut self,
-        ui: &mut egui::Ui,
-        _test_rect_key: &'static str,
-        label: String,
-        enabled: bool,
-        primary: bool,
-    ) -> bool {
-        let response = ui
-            .add_enabled_ui(enabled, |ui| {
-                let button = egui::Button::new(label);
-                let button = if primary {
-                    button.fill(ui.visuals().selection.bg_fill)
-                } else {
-                    button
-                };
-                ui.add_sized([132.0, visual::BUTTON_HEIGHT], button)
-            })
-            .inner;
-        #[cfg(test)]
-        self.test_app_close_button_rects
-            .insert(_test_rect_key, response.rect);
-        response.clicked()
     }
 }

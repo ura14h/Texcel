@@ -73,36 +73,19 @@ impl TexcelApp {
                         );
                     });
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        let copy_button = egui::Button::new(text(self.language, "action-copy"))
-                            .fill(ui.visuals().selection.bg_fill);
-                        if ui
-                            .add_sized([132.0, visual::BUTTON_HEIGHT], copy_button)
-                            .clicked()
-                        {
-                            copy = true;
-                        }
-                        if ui.button(text(self.language, "action-cancel")).clicked() {
-                            close = true;
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if ui.button(text(self.language, "action-cancel")).clicked() {
-                            close = true;
-                        }
-                        let copy_button = egui::Button::new(text(self.language, "action-copy"))
-                            .fill(ui.visuals().selection.bg_fill);
-                        if ui
-                            .add_sized([132.0, visual::BUTTON_HEIGHT], copy_button)
-                            .clicked()
-                        {
-                            copy = true;
-                        }
-                    }
-                });
+                let responses = visual::dialog_actions(
+                    ui,
+                    132.0,
+                    &[
+                        visual::DialogAction::default_action(
+                            text(self.language, "action-copy"),
+                            true,
+                        ),
+                        visual::DialogAction::cancel(text(self.language, "action-cancel")),
+                    ],
+                );
+                copy |= responses[0].clicked();
+                close |= responses[1].clicked();
             });
         });
         if copy_key {

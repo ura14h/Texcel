@@ -152,44 +152,19 @@ impl TexcelApp {
                         );
                     });
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        let choose =
-                            egui::Button::new(context_text(ui.ctx(), "export-choose-destination"))
-                                .fill(ui.visuals().selection.bg_fill);
-                        if ui
-                            .add_enabled_ui(!tables.is_empty(), |ui| {
-                                ui.add_sized([188.0, visual::BUTTON_HEIGHT], choose)
-                            })
-                            .inner
-                            .clicked()
-                        {
-                            choose_destination = true;
-                        }
-                        if ui.button(context_text(ui.ctx(), "action-cancel")).clicked() {
-                            close = true;
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if ui.button(context_text(ui.ctx(), "action-cancel")).clicked() {
-                            close = true;
-                        }
-                        let choose =
-                            egui::Button::new(context_text(ui.ctx(), "export-choose-destination"))
-                                .fill(ui.visuals().selection.bg_fill);
-                        if ui
-                            .add_enabled_ui(!tables.is_empty(), |ui| {
-                                ui.add_sized([188.0, visual::BUTTON_HEIGHT], choose)
-                            })
-                            .inner
-                            .clicked()
-                        {
-                            choose_destination = true;
-                        }
-                    }
-                });
+                let responses = visual::dialog_actions(
+                    ui,
+                    188.0,
+                    &[
+                        visual::DialogAction::default_action(
+                            context_text(ui.ctx(), "export-choose-destination"),
+                            !tables.is_empty(),
+                        ),
+                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel")),
+                    ],
+                );
+                choose_destination |= responses[0].clicked();
+                close |= responses[1].clicked();
             });
         });
         if start_key && !tables.is_empty() {
@@ -290,17 +265,15 @@ impl TexcelApp {
                         ui.label(context_text(ui.ctx(), "dialog-export-cancelling"));
                     }
                     ui.separator();
-                    visual::dialog_footer(ui, |ui| {
-                        if ui
-                            .add_enabled(
-                                !cancel_requested,
-                                egui::Button::new(context_text(ui.ctx(), "action-cancel")),
-                            )
-                            .clicked()
-                        {
-                            cancel = true;
-                        }
-                    });
+                    let responses = visual::dialog_actions(
+                        ui,
+                        0.0,
+                        &[
+                            visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel"))
+                                .enabled(!cancel_requested),
+                        ],
+                    );
+                    cancel |= responses[0].clicked();
                 });
             });
         if cancel {

@@ -77,7 +77,7 @@ pub(super) fn dialog_surface<R>(
 }
 
 /// Reserves one compact row for actions and keeps the group at the right edge.
-pub(super) fn dialog_footer<R>(
+fn dialog_footer<R>(
     ui: &mut Ui,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> super::egui::InnerResponse<R> {
@@ -89,49 +89,140 @@ pub(super) fn dialog_footer<R>(
     )
 }
 
+/// Where an action sits in a dialog's action row.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum DialogPlace {
+    /// The action Enter performs.
+    Default,
+    /// Other actions, between the default action and Cancel, nearest the default first.
+    Other,
+    /// The action that closes without doing anything, such as Cancel or Close.
+    Cancel,
+    /// Actions kept apart at the left end, such as resetting to defaults.
+    Start,
+}
+
 /// One button of a dialog's action row.
 pub(super) struct DialogAction {
     pub(super) label: String,
+    pub(super) place: DialogPlace,
     pub(super) enabled: bool,
+    /// Drawn in the default action's colour: the action ready to be taken.
+    pub(super) emphasized: bool,
 }
 
-/// Lays out a dialog's action row by the platform's rule, given the actions from the default
-/// action (first) to Cancel or the least likely one (last). The row is right-aligned; macOS
-/// puts the default action at the right end and the last action at the left, and Windows and
-/// Linux mirror that. The first action is drawn as the default. Returns the clicked index.
-pub(super) fn dialog_actions(ui: &mut Ui, actions: &[DialogAction]) -> Option<usize> {
-    let mut clicked = None;
+impl DialogAction {
+    /// The default action, emphasized while it can be taken.
+    pub(super) fn default_action(label: String, enabled: bool) -> Self {
+        Self {
+            label,
+            place: DialogPlace::Default,
+            enabled,
+            emphasized: enabled,
+        }
+    }
+
+    /// An action placed between the default action and Cancel.
+    pub(super) fn other(label: String, enabled: bool) -> Self {
+        Self {
+            label,
+            place: DialogPlace::Other,
+            enabled,
+            emphasized: false,
+        }
+    }
+
+    /// The action that closes without doing anything.
+    pub(super) fn cancel(label: String) -> Self {
+        Self {
+            label,
+            place: DialogPlace::Cancel,
+            enabled: true,
+            emphasized: false,
+        }
+    }
+
+    /// An action kept at the left end of the row.
+    pub(super) fn start(label: String) -> Self {
+        Self {
+            label,
+            place: DialogPlace::Start,
+            enabled: true,
+            emphasized: false,
+        }
+    }
+
+    /// Sets whether the action can be taken now.
+    pub(super) fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// Marks this action as the one ready to be taken.
+    pub(super) fn emphasized(mut self, emphasized: bool) -> Self {
+        self.emphasized = emphasized;
+        self
+    }
+}
+
+/// Lays out a dialog's action row by the platform's rule. The row is right-aligned. On
+/// Windows and Linux it reads, left to right, the default action, the other actions in the
+/// order given, then Cancel; macOS mirrors that, putting the default action at the right end.
+/// Start actions sit at the left end on both. Every button is at least `min_width` wide and as
+/// wide as its text needs. Returns each action's response in the order given.
+pub(super) fn dialog_actions(
+    ui: &mut Ui,
+    min_width: f32,
+    actions: &[DialogAction],
+) -> Vec<super::egui::Response> {
+    let rank = |place: DialogPlace| match place {
+        DialogPlace::Default => 0,
+        DialogPlace::Other => 1,
+        DialogPlace::Cancel => 2,
+        DialogPlace::Start => 3,
+    };
+    // Windows' left-to-right order of the right-aligned group.
+    let mut reading_order = (0..actions.len())
+        .filter(|index| actions[*index].place != DialogPlace::Start)
+        .collect::<Vec<_>>();
+    reading_order.sort_by_key(|index| rank(actions[*index].place));
+    // The footer fills from its right edge: macOS starts with the default action, the others
+    // with the action at the right end of their reading order.
+    if !cfg!(target_os = "macos") {
+        reading_order.reverse();
+    }
+    let mut responses = vec![None; actions.len()];
     dialog_footer(ui, |ui| {
-        // The footer fills from its right edge.
-        let order = (0..actions.len()).collect::<Vec<_>>();
-        let order = if cfg!(target_os = "macos") {
-            order
-        } else {
-            order.into_iter().rev().collect()
-        };
-        for index in order {
+        let mut add = |ui: &mut Ui, index: usize| {
             let action = &actions[index];
-            let mut button = super::egui::Button::new(action.label.clone());
-            if index == 0 {
+            let mut button = super::egui::Button::new(action.label.clone())
+                .min_size(Vec2::new(min_width, BUTTON_HEIGHT));
+            if action.emphasized {
                 button = button.fill(ui.visuals().selection.bg_fill);
             }
-            if ui.add_enabled(action.enabled, button).clicked() {
-                clicked = Some(index);
-            }
+            responses[index] = Some(ui.add_enabled(action.enabled, button));
+        };
+        for index in reading_order {
+            add(ui, index);
+        }
+        let start = (0..actions.len())
+            .filter(|index| actions[*index].place == DialogPlace::Start)
+            .collect::<Vec<_>>();
+        if !start.is_empty() {
+            ui.with_layout(
+                super::egui::Layout::left_to_right(super::egui::Align::Center),
+                |ui| {
+                    for index in start {
+                        add(ui, index);
+                    }
+                },
+            );
         }
     });
-    clicked
-}
-
-/// Shows a fixed-size dialog action and marks its primary choice.
-pub(super) fn dialog_button(ui: &mut Ui, label: String, width: f32, primary: bool) -> bool {
-    let button = super::egui::Button::new(label);
-    let button = if primary {
-        button.fill(ui.visuals().selection.bg_fill)
-    } else {
-        button
-    };
-    ui.add_sized([width, BUTTON_HEIGHT], button).clicked()
+    responses
+        .into_iter()
+        .map(|response| response.expect("every action is drawn"))
+        .collect()
 }
 
 /// Adds a small group break without inventing a decorative divider.
@@ -206,3 +297,7 @@ pub(super) fn caption(ui: &mut Ui, text: &str) {
             .color(ui.visuals().weak_text_color()),
     );
 }
+
+#[cfg(test)]
+#[path = "visual_test.rs"]
+mod tests;

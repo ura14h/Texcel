@@ -208,46 +208,19 @@ impl TexcelApp {
                         }
                     });
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        if csv_prompt_button(
-                            ui,
+                let responses = visual::dialog_actions(
+                    ui,
+                    132.0,
+                    &[
+                        visual::DialogAction::default_action(
                             context_text(ui.ctx(), "dialog-csv-load"),
-                            true,
                             !encoding_needs_selection,
-                        ) {
-                            apply = true;
-                        }
-                        if csv_prompt_button(
-                            ui,
-                            context_text(ui.ctx(), "action-cancel"),
-                            false,
-                            true,
-                        ) {
-                            cancel = true;
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if csv_prompt_button(
-                            ui,
-                            context_text(ui.ctx(), "action-cancel"),
-                            false,
-                            true,
-                        ) {
-                            cancel = true;
-                        }
-                        if csv_prompt_button(
-                            ui,
-                            context_text(ui.ctx(), "dialog-csv-load"),
-                            true,
-                            !encoding_needs_selection,
-                        ) {
-                            apply = true;
-                        }
-                    }
-                });
+                        ),
+                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel")),
+                    ],
+                );
+                apply |= responses[0].clicked();
+                cancel |= responses[1].clicked();
             });
         });
         if modal_text_focus.is_some() {
@@ -303,19 +276,4 @@ impl TexcelApp {
             pending.prompt = Some(CsvLoadPrompt::Settings(settings));
         }
     }
-}
-
-/// Keeps CSV prompt actions aligned and highlights the load choice.
-fn csv_prompt_button(ui: &mut egui::Ui, label: String, primary: bool, enabled: bool) -> bool {
-    let button = egui::Button::new(label);
-    let button = if primary {
-        button.fill(ui.visuals().selection.bg_fill)
-    } else {
-        button
-    };
-    ui.add_enabled_ui(enabled, |ui| {
-        ui.add_sized([132.0, visual::BUTTON_HEIGHT], button)
-    })
-    .inner
-    .clicked()
 }

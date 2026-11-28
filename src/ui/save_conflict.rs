@@ -79,23 +79,26 @@ impl TexcelApp {
                 );
                 ui.separator();
                 // The footer lays out right to left; each OS keeps its usual button order.
-                visual::dialog_footer(ui, |ui| {
-                    let buttons = [
-                        (SaveConflictChoice::Overwrite, "action-overwrite", true),
-                        (SaveConflictChoice::SaveAs, "action-save-as", false),
-                        (SaveConflictChoice::Cancel, "action-cancel", false),
-                    ];
-                    let ordered: Vec<_> = if cfg!(target_os = "macos") {
-                        buttons.to_vec()
-                    } else {
-                        buttons.iter().rev().copied().collect()
-                    };
-                    for (value, key, primary) in ordered {
-                        if visual::dialog_button(ui, text(self.language, key), 144.0, primary) {
-                            choice = Some(value);
-                        }
-                    }
-                });
+                let choices = [
+                    SaveConflictChoice::Overwrite,
+                    SaveConflictChoice::SaveAs,
+                    SaveConflictChoice::Cancel,
+                ];
+                let responses = visual::dialog_actions(
+                    ui,
+                    144.0,
+                    &[
+                        visual::DialogAction::default_action(
+                            text(self.language, "action-overwrite"),
+                            true,
+                        ),
+                        visual::DialogAction::other(text(self.language, "action-save-as"), true),
+                        visual::DialogAction::cancel(text(self.language, "action-cancel")),
+                    ],
+                );
+                if let Some(index) = responses.iter().position(egui::Response::clicked) {
+                    choice = Some(choices[index]);
+                }
             });
         });
         if escape_key {

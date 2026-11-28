@@ -84,19 +84,18 @@ pub(super) fn draw_replace_preview(
     if preview.truncated {
         visual::caption(ui, &text(language, "dialog-replace-all-list-limit"));
     }
-    let clicked = visual::dialog_actions(
+    let responses = visual::dialog_actions(
         ui,
+        0.0,
         &[
-            visual::DialogAction {
-                label: text(language, "dialog-replace-apply"),
-                enabled: preview.prepared.is_some(),
-            },
-            visual::DialogAction {
-                label: text(language, "action-cancel"),
-                enabled: true,
-            },
+            visual::DialogAction::default_action(
+                text(language, "dialog-replace-apply"),
+                preview.prepared.is_some(),
+            ),
+            visual::DialogAction::cancel(text(language, "action-cancel")),
         ],
     );
+    let clicked = responses.iter().position(egui::Response::clicked);
     let pattern = match_pattern(dialog);
     egui::ScrollArea::vertical()
         .id_salt(("replace_preview", dialog.document_id))

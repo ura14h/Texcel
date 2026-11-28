@@ -69,28 +69,19 @@ impl TexcelApp {
                 }
                 visual::group_gap(ui);
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        if layout_action_button(ui, context_text(ui.ctx(), "action-apply"), true) {
-                            apply = true;
-                        }
-                        if layout_action_button(ui, context_text(ui.ctx(), "action-cancel"), false)
-                        {
-                            cancel = true;
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if layout_action_button(ui, context_text(ui.ctx(), "action-cancel"), false)
-                        {
-                            cancel = true;
-                        }
-                        if layout_action_button(ui, context_text(ui.ctx(), "action-apply"), true) {
-                            apply = true;
-                        }
-                    }
-                });
+                let responses = visual::dialog_actions(
+                    ui,
+                    112.0,
+                    &[
+                        visual::DialogAction::default_action(
+                            context_text(ui.ctx(), "action-apply"),
+                            true,
+                        ),
+                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel")),
+                    ],
+                );
+                apply |= responses[0].clicked();
+                cancel |= responses[1].clicked();
             });
         });
         if modal_text_focus.is_some() {
@@ -280,16 +271,4 @@ pub(super) fn round_column_width(value: f64) -> f64 {
 pub(super) fn format_column_width(value: f64) -> String {
     let text = format!("{:.2}", round_column_width(value));
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
-}
-
-/// Keeps the size dialog's fixed footer aligned with other modal actions.
-fn layout_action_button(ui: &mut egui::Ui, label: String, primary: bool) -> bool {
-    let button = egui::Button::new(label);
-    let button = if primary {
-        button.fill(ui.visuals().selection.bg_fill)
-    } else {
-        button
-    };
-    ui.add_sized([112.0, visual::BUTTON_HEIGHT], button)
-        .clicked()
 }

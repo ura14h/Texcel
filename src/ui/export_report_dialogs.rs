@@ -160,65 +160,35 @@ impl TexcelApp {
                 } else {
                     context_text(ui.ctx(), "export-continue-save")
                 };
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        if continue_report_button(
-                            ui,
-                            continue_label.clone(),
-                            can_continue,
-                            can_continue,
-                        ) {
-                            continue_export = true;
-                        }
-                        if stale
-                            && ui
-                                .button(context_text(ui.ctx(), "report-refresh"))
-                                .clicked()
-                        {
-                            refresh = true;
-                        }
-                        if report_action_button(
-                            ui,
-                            context_text(ui.ctx(), "report-save"),
-                            !self
-                                .pending_export_report_saves
-                                .contains_key(&export.document_id),
-                            false,
-                        ) {
-                            save_report = true;
-                        }
-                        if ui.button(context_text(ui.ctx(), "action-cancel")).clicked() {
-                            close = true;
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if ui.button(context_text(ui.ctx(), "action-cancel")).clicked() {
-                            close = true;
-                        }
-                        if report_action_button(
-                            ui,
-                            context_text(ui.ctx(), "report-save"),
-                            !self
-                                .pending_export_report_saves
-                                .contains_key(&export.document_id),
-                            false,
-                        ) {
-                            save_report = true;
-                        }
-                        if stale
-                            && ui
-                                .button(context_text(ui.ctx(), "report-refresh"))
-                                .clicked()
-                        {
-                            refresh = true;
-                        }
-                        if continue_report_button(ui, continue_label, can_continue, can_continue) {
-                            continue_export = true;
-                        }
-                    }
-                });
+                let mut actions = vec![visual::DialogAction::default_action(
+                    continue_label.clone(),
+                    can_continue,
+                )];
+                if stale {
+                    actions.push(visual::DialogAction::other(
+                        context_text(ui.ctx(), "report-refresh"),
+                        true,
+                    ));
+                }
+                actions.push(visual::DialogAction::other(
+                    context_text(ui.ctx(), "report-save"),
+                    !self
+                        .pending_export_report_saves
+                        .contains_key(&export.document_id),
+                ));
+                actions.push(visual::DialogAction::cancel(context_text(
+                    ui.ctx(),
+                    "action-cancel",
+                )));
+                let mut responses = visual::dialog_actions(ui, 144.0, &actions).into_iter();
+                let mut next_clicked =
+                    || responses.next().is_some_and(|response| response.clicked());
+                continue_export |= next_clicked();
+                if stale {
+                    refresh |= next_clicked();
+                }
+                save_report |= next_clicked();
+                close |= next_clicked();
             });
         });
         if cancel_key {
@@ -315,36 +285,19 @@ impl TexcelApp {
                     language,
                 );
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        if report_action_button(
-                            ui,
+                let responses = visual::dialog_actions(
+                    ui,
+                    144.0,
+                    &[
+                        visual::DialogAction::other(
                             context_text(ui.ctx(), "report-save"),
                             !self.pending_report_saves.contains_key(&document_id),
-                            false,
-                        ) {
-                            save = true;
-                        }
-                        if ui.button(context_text(ui.ctx(), "action-close")).clicked() {
-                            close = true;
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if ui.button(context_text(ui.ctx(), "action-close")).clicked() {
-                            close = true;
-                        }
-                        if report_action_button(
-                            ui,
-                            context_text(ui.ctx(), "report-save"),
-                            !self.pending_report_saves.contains_key(&document_id),
-                            false,
-                        ) {
-                            save = true;
-                        }
-                    }
-                });
+                        ),
+                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-close")),
+                    ],
+                );
+                save |= responses[0].clicked();
+                close |= responses[1].clicked();
             });
         });
         if save_key && !self.pending_report_saves.contains_key(&document_id) {
@@ -360,24 +313,4 @@ impl TexcelApp {
             self.activate_next_import_report();
         }
     }
-}
-
-/// Highlights the ready report action and keeps its width consistent.
-fn continue_report_button(ui: &mut egui::Ui, label: String, enabled: bool, primary: bool) -> bool {
-    report_action_button(ui, label, enabled, primary)
-}
-
-/// Keeps report actions aligned with the common dialog footer.
-fn report_action_button(ui: &mut egui::Ui, label: String, enabled: bool, primary: bool) -> bool {
-    let button = egui::Button::new(label);
-    let button = if primary {
-        button.fill(ui.visuals().selection.bg_fill)
-    } else {
-        button
-    };
-    ui.add_enabled_ui(enabled, |ui| {
-        ui.add_sized([144.0, visual::BUTTON_HEIGHT], button)
-    })
-    .inner
-    .clicked()
 }

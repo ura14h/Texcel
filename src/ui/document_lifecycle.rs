@@ -241,62 +241,28 @@ impl TexcelApp {
                         .resolve(self.language),
                 );
                 ui.separator();
-                visual::dialog_footer(ui, |ui| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        if self.close_dialog_button(
-                            ui,
-                            "save",
+                let responses = visual::dialog_actions(
+                    ui,
+                    144.0,
+                    &[
+                        visual::DialogAction::default_action(
                             text(self.language, "action-save-close"),
                             true,
-                        ) {
-                            save = true;
-                        }
-                        if self.close_dialog_button(
-                            ui,
-                            "discard",
+                        ),
+                        visual::DialogAction::other(
                             text(self.language, "action-discard-changes"),
-                            false,
-                        ) {
-                            discard = true;
-                        }
-                        if self.close_dialog_button(
-                            ui,
-                            "cancel",
-                            text(self.language, "action-cancel"),
-                            false,
-                        ) {
-                            cancel = true;
-                        }
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        if self.close_dialog_button(
-                            ui,
-                            "cancel",
-                            text(self.language, "action-cancel"),
-                            false,
-                        ) {
-                            cancel = true;
-                        }
-                        if self.close_dialog_button(
-                            ui,
-                            "discard",
-                            text(self.language, "action-discard-changes"),
-                            false,
-                        ) {
-                            discard = true;
-                        }
-                        if self.close_dialog_button(
-                            ui,
-                            "save",
-                            text(self.language, "action-save-close"),
                             true,
-                        ) {
-                            save = true;
-                        }
-                    }
-                });
+                        ),
+                        visual::DialogAction::cancel(text(self.language, "action-cancel")),
+                    ],
+                );
+                #[cfg(test)]
+                for (key, response) in ["save", "discard", "cancel"].into_iter().zip(&responses) {
+                    self.test_close_button_rects.insert(key, response.rect);
+                }
+                save |= responses[0].clicked();
+                discard |= responses[1].clicked();
+                cancel |= responses[2].clicked();
             });
         });
         if cancel || cancel_key {
@@ -306,25 +272,5 @@ impl TexcelApp {
         } else if save || save_key {
             self.save_and_close_document(document_id);
         }
-    }
-
-    /// Draws one close choice and exposes its real rectangle to scenarios.
-    fn close_dialog_button(
-        &mut self,
-        ui: &mut egui::Ui,
-        _choice: &'static str,
-        label: String,
-        primary: bool,
-    ) -> bool {
-        let button = egui::Button::new(label);
-        let button = if primary {
-            button.fill(ui.visuals().selection.bg_fill)
-        } else {
-            button
-        };
-        let response = ui.add_sized([144.0, visual::BUTTON_HEIGHT], button);
-        #[cfg(test)]
-        self.test_close_button_rects.insert(_choice, response.rect);
-        response.clicked()
     }
 }
