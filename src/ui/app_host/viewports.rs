@@ -80,6 +80,11 @@ impl HostRuntime {
         for viewport in &retired {
             self.window_creation.retire(*viewport);
         }
+        if !retired.is_empty() {
+            // A retired window is hidden this pass and destroyed by the next one, which stops
+            // registering it.
+            ctx.request_repaint();
+        }
         ViewportPlan {
             children,
             help,

@@ -379,11 +379,11 @@ fn draw_document_viewport(
         host.settle_root_window(&ctx);
         host.note_focused_window(&ctx, viewport);
         host.deliver_pending_document_focus(&ctx);
+        // A window whose document closed is not closed from here: a child window's own
+        // Close only comes back as another close request. The root's pass, which settling
+        // has just asked for, stops registering it and so destroys it.
         if host.app.app_exit_ready {
             host.request_close_all_windows(&ctx);
-        }
-        if !host.app.workspace.documents.contains_key(&document_id) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     });
 }

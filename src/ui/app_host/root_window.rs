@@ -13,6 +13,11 @@ impl HostRuntime {
     /// others are open, moves one of them into the root window.
     pub(super) fn settle_root_window(&mut self, ctx: &egui::Context) {
         self.sync_document_viewports();
+        if !self.retired_viewports.is_empty() {
+            // Child windows are registered and dropped in the root's pass, so a window whose
+            // document closed (often from its own pass) waits for the root to run.
+            ctx.request_repaint_of(self.root_viewport);
+        }
         if self.root_document.is_some() {
             return;
         }

@@ -691,3 +691,58 @@ fn opening_in_the_window_host_fits_every_table() {
         });
     }
 }
+
+#[test]
+/// Closing a child window wakes the root, whose pass is the one that drops the window, and
+/// sends the child no Close of its own: on Windows that Close only came back as another
+/// close request, and the empty window stayed until the root happened to repaint.
+fn closing_a_child_window_wakes_the_root_to_drop_it() {
+    let directory = crate::ui::tests::TestDirectory::new();
+    let (mut harness, paths) = host_with_three_documents(&directory.0);
+    let document_ids = host_document_ids(&harness, &paths);
+    let (root, child) = with_host(harness.state().id, |host| {
+        let root_document = host.root_document.expect("the root shows a document");
+        let child = document_ids
+            .into_iter()
+            .find(|document_id| *document_id != root_document)
+            .expect("another document has a child window");
+        (host.root_viewport, child)
+    });
+    let viewport = with_host(harness.state().id, |host| host.document_viewports[&child]);
+
+    let output = close_host_window_frame(&mut harness, child);
+    assert!(
+        !with_host(harness.state().id, |host| host
+            .app
+            .workspace
+            .documents
+            .contains_key(&child)),
+        "the clean document closes in its own window's pass"
+    );
+    assert!(
+        harness.ctx.has_requested_repaint_for(&root),
+        "the root is asked to run and drop the window"
+    );
+    let closes_itself = output
+        .viewport_output
+        .get(&viewport)
+        .is_some_and(|out| out.commands.contains(&egui::ViewportCommand::Close));
+    assert!(!closes_itself, "the child sends itself no Close");
+
+    // The root's passes then hide the window and stop registering it.
+    harness.run_steps(3);
+    with_host(harness.state().id, |host| {
+        assert!(
+            !host
+                .document_viewports
+                .values()
+                .any(|known| *known == viewport)
+        );
+        assert!(
+            !host
+                .child_viewports()
+                .iter()
+                .any(|window| window.viewport == viewport)
+        );
+    });
+}

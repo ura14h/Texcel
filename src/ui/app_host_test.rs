@@ -151,6 +151,16 @@ fn close_host_window(
     harness: &mut Harness<'_, TexcelAppHost>,
     document_id: DocumentId,
 ) -> egui::FullOutput {
+    let output = close_host_window_frame(harness, document_id);
+    harness.step();
+    output
+}
+
+/// Runs only the child window's frame that receives the native close, without a root pass.
+fn close_host_window_frame(
+    harness: &mut Harness<'_, TexcelAppHost>,
+    document_id: DocumentId,
+) -> egui::FullOutput {
     let host_id = harness.state().id;
     let viewport = with_host(host_id, |host| host.document_viewports[&document_id]);
     let ctx = harness.ctx.clone();
@@ -173,7 +183,6 @@ fn close_host_window(
         draw_document_viewport(host_id, viewport, document_id, ui);
     });
     output.textures_delta.clear();
-    harness.step();
     output
 }
 
