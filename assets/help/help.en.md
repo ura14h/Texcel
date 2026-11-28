@@ -91,7 +91,7 @@ Ctrl+Z undoes and Ctrl+Shift+Z redoes (Ctrl+Y also redoes on Windows). Each docu
 
 ## Search and data tools
 
-- Edit > Search… (Ctrl+F) and Replace… (Ctrl+H, or Cmd+Shift+H on macOS) search and replace.
+- Edit > Search… (Ctrl+F) opens the Find window and Replace… (Ctrl+H, or Cmd+Shift+H on macOS) the Replace window; the sheet stays usable while they are open. Enter moves to the next matching cell and Shift+Enter to the previous one; click a row of Find All to go to that cell. Replace replaces the current cell and moves on; Replace All shows the changes before applying them.
 - The Data menu sorts, trims spaces, splits and joins columns, transposes, and finds or removes duplicate rows. Each of these can be undone in one step.
 
 ## Functions

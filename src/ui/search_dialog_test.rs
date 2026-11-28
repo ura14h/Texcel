@@ -1,0 +1,261 @@
+use super::*;
+use crate::ui::scenario_tests as scenario;
+use egui_kittest::{
+    Harness,
+    kittest::{By, Queryable},
+};
+use std::time::{Duration, Instant};
+
+const B2: CellAddress = CellAddress { row: 1, column: 1 };
+const D3: CellAddress = CellAddress { row: 2, column: 3 };
+const A5: CellAddress = CellAddress { row: 4, column: 0 };
+
+/// A Markdown table with "needle" in B2, D3 ("a needle"), and A5, opened through the normal
+/// loader, with A1 selected.
+fn find_harness() -> (
+    Harness<'static, TexcelApp>,
+    DocumentId,
+    TableId,
+    scenario::ScenarioDirectory,
+) {
+    let directory = scenario::ScenarioDirectory::new();
+    let path = directory.0.join("find.md");
+    std::fs::write(
+        &path,
+        "| h1 | h2 | h3 | h4 |\n| --- | --- | --- | --- |\n\
+         | x | needle | x | x |\n| x | x | x | a needle |\n| x | x | x | x |\n\
+         | needle | x | x | x |\n",
+    )
+    .expect("write the fixture");
+    let mut harness = scenario::scenario_harness(directory.0.join("settings.json"));
+    scenario::queue_open_and_wait(&mut harness, path);
+    let (document_id, table_id) = {
+        let document = harness.state().workspace.active_document().unwrap();
+        (document.id, document.active_table)
+    };
+    harness
+        .state_mut()
+        .workspace
+        .documents
+        .get_mut(&document_id)
+        .unwrap()
+        .view_mut(table_id)
+        .unwrap()
+        .set_selection(CellRange::single(CellAddress::default()));
+    harness.step();
+    (harness, document_id, table_id, directory)
+}
+
+/// Opens a search window for "needle" and lets it take the keyboard.
+fn open_search(harness: &mut Harness<'_, TexcelApp>, kind: SearchDialogKind) {
+    harness.state_mut().start_search_dialog(kind);
+    let dialog = harness.state_mut().search_dialog.as_mut().unwrap();
+    dialog.query = "needle".to_owned();
+    dialog.replacement = "pin".to_owned();
+    harness.step();
+    harness.step();
+}
+
+/// Sends one key with modifiers through a normal frame.
+fn press(harness: &mut Harness<'_, TexcelApp>, key: Key, modifiers: egui::Modifiers) {
+    harness.event(egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers,
+    });
+    harness.step();
+}
+
+/// Steps until the document's search finished.
+fn wait_for_search(harness: &mut Harness<'_, TexcelApp>, document_id: DocumentId) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while harness.state().pending_searches.contains_key(&document_id) {
+        assert!(Instant::now() < deadline, "the search finishes");
+        harness.step();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    harness.step();
+}
+
+/// Returns the table's selection and active cell.
+fn selection(
+    harness: &Harness<'_, TexcelApp>,
+    document_id: DocumentId,
+    table_id: TableId,
+) -> (CellRange, CellAddress) {
+    let view = harness.state().workspace.documents[&document_id]
+        .view(table_id)
+        .unwrap();
+    (view.selection, view.active_cell())
+}
+
+/// Returns one cell's text.
+fn cell_text(
+    harness: &Harness<'_, TexcelApp>,
+    document_id: DocumentId,
+    address: CellAddress,
+) -> String {
+    harness.state().workspace.documents[&document_id].tables[0]
+        .cell(address)
+        .map(|cell| cell.input.source_text())
+        .unwrap_or_default()
+}
+
+#[test]
+// Enter moves to the next match after the active cell and Shift+Enter to the previous one,
+// wrapping round. One search serves every step until the document changes.
+fn enter_moves_between_matches_in_order_and_wraps() {
+    let (mut harness, document_id, table_id, _directory) = find_harness();
+    open_search(&mut harness, SearchDialogKind::Find);
+    press(&mut harness, Key::Enter, egui::Modifiers::NONE);
+    wait_for_search(&mut harness, document_id);
+    assert_eq!(selection(&harness, document_id, table_id).1, B2);
+
+    for expected in [D3, A5, B2] {
+        press(&mut harness, Key::Enter, egui::Modifiers::NONE);
+        assert!(
+            harness.state().pending_searches.is_empty(),
+            "the results are reused"
+        );
+        assert_eq!(selection(&harness, document_id, table_id).1, expected);
+    }
+    press(&mut harness, Key::Enter, egui::Modifiers::SHIFT);
+    assert_eq!(selection(&harness, document_id, table_id).1, A5);
+    assert!(
+        harness.state().search_dialog.is_some(),
+        "the window stays open"
+    );
+}
+
+#[test]
+// Find All lists every match as Table!cell with its text; clicking a row moves there.
+fn find_all_lists_the_matches_and_a_row_moves_there() {
+    let (mut harness, document_id, table_id, _directory) = find_harness();
+    open_search(&mut harness, SearchDialogKind::Find);
+    harness.state_mut().run_search_step(SearchStep::List);
+    wait_for_search(&mut harness, document_id);
+    harness.step();
+    let row = harness
+        .query_all(By::new().label_contains("!D3"))
+        .next()
+        .expect("the list shows D3")
+        .rect();
+    assert!(
+        harness
+            .query_all(By::new().label_contains("!D3  a needle"))
+            .next()
+            .is_some(),
+        "the row shows the cell's text after its name"
+    );
+    scenario::click_point(&mut harness, row.center());
+    harness.step();
+    assert_eq!(selection(&harness, document_id, table_id).1, D3);
+}
+
+#[test]
+// The window is modeless: a click on the sheet selects there while the window stays open.
+fn the_sheet_stays_usable_while_the_window_is_open() {
+    let (mut harness, document_id, table_id, _directory) = find_harness();
+    open_search(&mut harness, SearchDialogKind::Find);
+    assert!(!harness.state().modal_input_blocked());
+    scenario::click_cell(&mut harness, "C4");
+    assert_eq!(
+        selection(&harness, document_id, table_id).1,
+        CellAddress { row: 3, column: 2 }
+    );
+    assert!(harness.state().search_dialog.is_some());
+}
+
+#[test]
+// With several cells selected the search covers them, and moving between matches moves only
+// the active cell, so the selection and the results stay as they were.
+fn selection_scope_moves_only_the_active_cell() {
+    let (mut harness, document_id, table_id, _directory) = find_harness();
+    let range = CellRange {
+        anchor: CellAddress::default(),
+        head: CellAddress { row: 4, column: 3 },
+    };
+    harness
+        .state_mut()
+        .workspace
+        .documents
+        .get_mut(&document_id)
+        .unwrap()
+        .view_mut(table_id)
+        .unwrap()
+        .set_selection(range);
+    open_search(&mut harness, SearchDialogKind::Find);
+    assert_eq!(
+        harness.state().search_dialog.as_ref().unwrap().scope,
+        SearchScope::Selection
+    );
+    press(&mut harness, Key::Enter, egui::Modifiers::NONE);
+    wait_for_search(&mut harness, document_id);
+    assert_eq!(selection(&harness, document_id, table_id), (range, B2));
+    press(&mut harness, Key::Enter, egui::Modifiers::NONE);
+    assert!(harness.state().pending_searches.is_empty());
+    assert_eq!(selection(&harness, document_id, table_id), (range, D3));
+}
+
+#[test]
+// Replace moves to a match first; on a match it replaces that cell alone, moves on, and can
+// be undone.
+fn replace_changes_the_active_match_then_moves_on() {
+    let (mut harness, document_id, table_id, _directory) = find_harness();
+    open_search(&mut harness, SearchDialogKind::Replace);
+    harness.state_mut().run_search_step(SearchStep::ReplaceOne);
+    wait_for_search(&mut harness, document_id);
+    assert_eq!(selection(&harness, document_id, table_id).1, B2);
+    assert_eq!(cell_text(&harness, document_id, B2), "needle");
+
+    harness.state_mut().run_search_step(SearchStep::ReplaceOne);
+    wait_for_search(&mut harness, document_id);
+    wait_for_search(&mut harness, document_id);
+    assert_eq!(cell_text(&harness, document_id, B2), "pin");
+    assert_eq!(cell_text(&harness, document_id, D3), "a needle");
+    assert_eq!(selection(&harness, document_id, table_id).1, D3);
+
+    harness.state_mut().apply_undo(false);
+    harness.step();
+    assert_eq!(cell_text(&harness, document_id, B2), "needle");
+}
+
+#[test]
+// Replace All shows the changes and replaces nothing until they are applied.
+fn replace_all_shows_the_changes_then_applies_them() {
+    let (mut harness, document_id, _, _directory) = find_harness();
+    open_search(&mut harness, SearchDialogKind::Replace);
+    harness.state_mut().run_search_step(SearchStep::ReplaceAll);
+    wait_for_search(&mut harness, document_id);
+    assert!(
+        harness
+            .state()
+            .search_dialog
+            .as_ref()
+            .unwrap()
+            .replace_preview
+            .is_some()
+    );
+    assert_eq!(cell_text(&harness, document_id, D3), "a needle");
+    assert!(
+        harness
+            .query_all(By::new().label_contains("!D3  a needle  →  a pin"))
+            .next()
+            .is_some(),
+        "the preview shows each change"
+    );
+
+    let apply = crate::i18n::context_text(&harness.ctx, "dialog-replace-apply");
+    let button = harness
+        .query_all(By::new().role(egui::Role::Button).label(&apply))
+        .next()
+        .expect("the apply button is shown")
+        .rect();
+    scenario::click_point(&mut harness, button.center());
+    harness.step();
+    for (address, expected) in [(B2, "pin"), (D3, "a pin"), (A5, "pin")] {
+        assert_eq!(cell_text(&harness, document_id, address), expected);
+    }
+}

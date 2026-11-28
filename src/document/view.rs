@@ -84,6 +84,25 @@ impl TableViewState {
         self.additional_selections.clear();
     }
 
+    /// Moves the input cell to `address` without changing which cells are selected; the
+    /// selected range holding it becomes the active one. Returns false, changing nothing, when
+    /// no selected range holds it.
+    pub fn move_active_cell_within_selection(&mut self, address: CellAddress) -> bool {
+        let holds = |range: &CellRange| {
+            let (start, end) = range.normalized();
+            (start.row..=end.row).contains(&address.row)
+                && (start.column..=end.column).contains(&address.column)
+        };
+        if !holds(&self.selection) {
+            let Some(index) = self.additional_selections.iter().position(holds) else {
+                return false;
+            };
+            std::mem::swap(&mut self.selection, &mut self.additional_selections[index]);
+        }
+        self.active_cell = Some(address);
+        true
+    }
+
     /// Returns the input cell, falling back to the first cell of restored ranges.
     pub fn active_cell(&self) -> CellAddress {
         self.active_cell.unwrap_or(self.selection.anchor)

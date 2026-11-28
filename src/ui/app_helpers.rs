@@ -125,10 +125,32 @@ pub(super) fn search_scope_ranges(
     document.tables.iter().find(|table| table.id == table_id)?;
     let view = document.view(table_id)?;
     Some(match scope {
-        SearchScope::Selection => view
-            .selected_ranges()
-            .map(|range| (table_id, range))
-            .collect(),
+        // Sorted, so which selected range is the active one does not change the scope.
+        SearchScope::Selection => {
+            let mut ranges = view
+                .selected_ranges()
+                .map(|range| {
+                    let (start, end) = range.normalized();
+                    (
+                        table_id,
+                        CellRange {
+                            anchor: start,
+                            head: end,
+                        },
+                    )
+                })
+                .collect::<Vec<_>>();
+            ranges.sort_by_key(|(_, range)| {
+                (
+                    range.anchor.row,
+                    range.anchor.column,
+                    range.head.row,
+                    range.head.column,
+                )
+            });
+            ranges.dedup();
+            ranges
+        }
         SearchScope::Table => vec![(
             table_id,
             CellRange {
@@ -152,26 +174,30 @@ pub(super) fn search_scope_ranges(
     })
 }
 
-/// Captures the query and document version for a search job.
+/// Captures what a search covers and its conditions. The whole-document scope does not
+/// depend on the table shown, so moving to a match in another table keeps the results.
 pub(super) fn search_job_key(
     document: &Document,
     state: &SearchDialogState,
 ) -> Option<SearchJobKey> {
     let view = document.view(state.table_id)?;
+    let whole_document = state.scope == SearchScope::Document;
     Some(SearchJobKey {
         document_id: document.id,
         document_revision: document.revision,
         calculation_revision: document.calculation_revision,
-        table_id: state.table_id,
-        view_layout_revision: view.layout.revision(),
+        table_id: if whole_document { 0 } else { state.table_id },
+        view_layout_revision: if whole_document {
+            0
+        } else {
+            view.layout.revision()
+        },
         query: state.query.clone(),
-        replacement: state.replacement.clone(),
         scope: state.scope,
         representation: state.representation,
         case_sensitive: state.case_sensitive,
         regular_expression: state.regular_expression,
         whole_cell: state.whole_cell,
-        replace_mode: state.replace_mode,
         ranges: search_scope_ranges(document, state.table_id, state.scope)?,
     })
 }

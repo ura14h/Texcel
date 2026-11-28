@@ -2383,9 +2383,10 @@ fn install_search_test_cell(app: &mut TexcelApp) -> (DocumentId, u64, CellRange)
     (document.id, table_id, selection)
 }
 
-// Create a search dialog state for the active test document.
+// Create a Replace window state for the active test document.
 fn search_test_dialog(document_id: DocumentId, table_id: u64, query: &str) -> SearchDialogState {
     SearchDialogState {
+        kind: SearchDialogKind::Replace,
         document_id,
         table_id,
         query: query.to_owned(),
@@ -2395,10 +2396,11 @@ fn search_test_dialog(document_id: DocumentId, table_id: u64, query: &str) -> Se
         case_sensitive: true,
         regular_expression: false,
         whole_cell: true,
-        replace_mode: true,
         message: None,
-        preview: None,
-        preview_key: None,
+        results: None,
+        list_visible: false,
+        current: None,
+        replace_preview: None,
         focus_query: false,
     }
 }
@@ -2409,9 +2411,8 @@ fn pending_search_response_is_discarded_after_query_changes() {
     let ctx = egui::Context::default();
     let mut app = new_app(&ctx);
     let (document_id, table_id, _) = install_search_test_cell(&mut app);
-    let state = search_test_dialog(document_id, table_id, "needle");
     app.search_dialog = Some(search_test_dialog(document_id, table_id, "needle"));
-    app.submit_search(&state);
+    app.run_search_step(SearchStep::Next);
     assert!(app.pending_searches.contains_key(&document_id));
 
     app.search_dialog.as_mut().unwrap().query = "changed".to_owned();
@@ -2422,8 +2423,7 @@ fn pending_search_response_is_discarded_after_query_changes() {
         .search_dialog
         .as_ref()
         .expect("search dialog remains open");
-    assert!(dialog.preview.is_none());
-    assert!(dialog.preview_key.is_none());
+    assert!(dialog.results.is_none());
     assert!(dialog.message.as_ref().is_some_and(|message| {
         message
             .resolve(crate::i18n::Language::Japanese)
@@ -2439,14 +2439,13 @@ fn pending_search_response_is_discarded_after_query_changes() {
 }
 
 #[test]
-// Verify that a search preview cannot apply after its selection changes.
-fn search_preview_cannot_apply_after_selection_changes() {
+// Verify that a Replace All preview cannot apply after the searched selection changes.
+fn replace_all_preview_cannot_apply_after_selection_changes() {
     let ctx = egui::Context::default();
     let mut app = new_app(&ctx);
     let (document_id, table_id, _) = install_search_test_cell(&mut app);
-    let state = search_test_dialog(document_id, table_id, "needle");
     app.search_dialog = Some(search_test_dialog(document_id, table_id, "needle"));
-    app.submit_search(&state);
+    app.run_search_step(SearchStep::ReplaceAll);
     wait_for_condition(&mut app, |app| {
         !app.pending_searches.contains_key(&document_id)
     });
@@ -2454,9 +2453,12 @@ fn search_preview_cannot_apply_after_selection_changes() {
     let preview = app
         .search_dialog
         .as_mut()
-        .and_then(|dialog| dialog.preview.take())
+        .and_then(|dialog| dialog.replace_preview.take())
         .expect("matching search result is shown as a preview");
-    let prepared = preview.prepared.expect("replacement has a prepared root");
+    assert!(
+        preview.prepared.is_some(),
+        "replacement has a prepared root"
+    );
     app.workspace
         .documents
         .get_mut(&document_id)
@@ -2464,12 +2466,7 @@ fn search_preview_cannot_apply_after_selection_changes() {
         .view_mut(table_id)
         .unwrap()
         .selection = CellRange::single(CellAddress { row: 0, column: 1 });
-    app.apply_search_prepared(
-        document_id,
-        prepared,
-        preview.document_revision,
-        preview.calculation_revision,
-    );
+    assert!(!app.apply_search_results(preview));
 
     assert_eq!(
         app.workspace.documents[&document_id].tables[0]
@@ -2482,7 +2479,7 @@ fn search_preview_cannot_apply_after_selection_changes() {
         .search_dialog
         .as_ref()
         .expect("dialog reports the stale preview");
-    assert!(dialog.preview.is_none());
+    assert!(dialog.replace_preview.is_none());
     assert!(dialog.message.as_ref().is_some_and(|message| {
         message
             .resolve(crate::i18n::Language::Japanese)

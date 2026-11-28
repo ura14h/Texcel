@@ -756,7 +756,9 @@ fn startup_and_search_close_restore_grid_keyboard_focus() {
     let initial_focus = harness.ctx.memory(|memory| memory.focused());
     assert!(initial_focus.is_some());
 
-    harness.state_mut().start_search_dialog();
+    harness
+        .state_mut()
+        .start_search_dialog(SearchDialogKind::Find);
     harness.step();
     let search_field = Id::unique(egui::IdSalt::new(("search_query", document_id)));
     assert_eq!(
@@ -764,8 +766,8 @@ fn startup_and_search_close_restore_grid_keyboard_focus() {
         Some(search_field)
     );
 
-    // The harness tree omits egui's separate dialog viewport, so close its state between frames.
-    harness.state_mut().search_dialog = None;
+    // Escape and the window's close button both close it this way.
+    harness.state_mut().close_search_dialog();
     harness.step();
     assert!(harness.state().search_dialog.is_none());
     harness.step();

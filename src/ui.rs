@@ -396,6 +396,8 @@ mod save;
 mod save_conflict;
 mod search_actions;
 mod search_dialog;
+mod search_list;
+mod search_navigation;
 mod selection;
 mod sheet_zoom_dialog;
 mod structure_ops;

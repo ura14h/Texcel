@@ -1766,7 +1766,7 @@ fn table_tab_switch_commits_the_old_editor_before_the_next_input() {
 
 #[test]
 /// Keeps Enter and Escape with a search field until its IME sends a terminal event.
-fn modal_search_ime_keeps_shortcuts_out_of_the_dialog_on_the_next_frame() {
+fn search_window_ime_keeps_shortcuts_out_of_the_window_on_the_next_frame() {
     let directory = ScenarioDirectory::new();
     let mut harness = scenario_harness(directory.0.join("settings.json"));
     let command = command_modifiers(&harness.ctx);
@@ -1828,7 +1828,8 @@ fn modal_search_ime_keeps_shortcuts_out_of_the_dialog_on_the_next_frame() {
         pointer_close.state().modal_ime_composition,
         Some(grid_editor)
     );
-    click_button_after_layout(&mut pointer_close, "Close");
+    // The search window is modeless: its title bar's close button closes it.
+    click_button_after_layout(&mut pointer_close, "Close window");
     assert!(pointer_close.state().search_dialog.is_none());
     pointer_close.step();
     assert!(pointer_close.state().grid_focused);

@@ -274,7 +274,9 @@ The View menu has these commands. None of them change the file. Text wrapping, f
 
 ## 10. Search and data tools
 
-- Edit > Search… (Ctrl/Cmd+F) and Replace… (Ctrl+H, Cmd+Shift+H on macOS) search the selection, the table, or the document. You can search the source or the displayed results. Replacements are shown for confirmation before they are applied.
+- Edit > Search… (Ctrl/Cmd+F) opens the Find window and Replace… (Ctrl+H, Cmd+Shift+H on macOS) the Replace window. The sheet stays usable while they are open. Choose what to search (the selection, the table, or the document) and whether to search the source or the displayed results.
+  - Find: Find Next (Enter) and Find Previous (Shift+Enter) move to the matching cells in turn. Find All lists the matching cells; click one to go to it.
+  - Replace: Replace replaces the current cell when it matches, then moves to the next match. Replace All lists the changes; Apply Replacements makes them. Replacements can be undone.
 - Data > Sort the whole table by multiple columns… sorts by several columns.
 - Data > Organize trims spaces, splits or joins columns, and transposes.
 - Data > Duplicates finds or removes duplicate rows.

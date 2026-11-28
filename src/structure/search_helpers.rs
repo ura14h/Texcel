@@ -5,18 +5,34 @@ use crate::i18n::Message;
 
 // Build the search expression from literal or regular expression options.
 pub(crate) fn search_pattern(request: &SearchRequest) -> Result<regex::Regex, Message> {
-    let pattern = if request.regular_expression {
-        request.query.clone()
+    search_pattern_for(
+        &request.query,
+        request.regular_expression,
+        request.whole_cell,
+        request.case_sensitive,
+    )
+}
+
+/// Builds the expression a search matches with; the search window uses it too, to mark
+/// the matched text in its list.
+pub(crate) fn search_pattern_for(
+    query: &str,
+    regular_expression: bool,
+    whole_cell: bool,
+    case_sensitive: bool,
+) -> Result<regex::Regex, Message> {
+    let pattern = if regular_expression {
+        query.to_owned()
     } else {
-        regex::escape(&request.query)
+        regex::escape(query)
     };
-    let pattern = if request.whole_cell {
+    let pattern = if whole_cell {
         format!("^(?:{pattern})$")
     } else {
         pattern
     };
     regex::RegexBuilder::new(&pattern)
-        .case_insensitive(!request.case_sensitive)
+        .case_insensitive(!case_sensitive)
         .size_limit(10 * 1024 * 1024)
         .dfa_size_limit(10 * 1024 * 1024)
         .nest_limit(128)

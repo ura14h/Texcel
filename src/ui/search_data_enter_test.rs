@@ -31,28 +31,6 @@ fn wait_for_preview(harness: &mut Harness<'_, TexcelApp>, ready: impl Fn(&Texcel
     );
 }
 
-// Creates one document with a selected A1 cell for dialog operations.
-fn dialog_harness(value: &str) -> (Harness<'static, TexcelApp>, DocumentId, TableId) {
-    let mut harness = Harness::builder()
-        .with_size([900.0, 620.0])
-        .build_eframe(|creation| TexcelApp::new_with_settings_path(creation, None));
-    let (document_id, table_id) = {
-        let document = harness.state().workspace.active_document().unwrap();
-        (document.id, document.active_table().unwrap().id)
-    };
-    let document = harness
-        .state_mut()
-        .workspace
-        .documents
-        .get_mut(&document_id)
-        .unwrap();
-    document
-        .set_cell(table_id, CellAddress::default(), Some(Cell::text(value)))
-        .expect("A1 exists in the starter document");
-    document.view_mut(table_id).unwrap().selection = CellRange::single(CellAddress::default());
-    (harness, document_id, table_id)
-}
-
 // Loads a real Markdown table with room for a split preview destination.
 fn split_dialog_harness() -> (Harness<'static, TexcelApp>, DocumentId, TableId) {
     let directory = crate::ui::tests::TestDirectory::new();
@@ -89,82 +67,6 @@ fn split_dialog_harness() -> (Harness<'static, TexcelApp>, DocumentId, TableId) 
         .unwrap()
         .set_selection(CellRange::single(CellAddress { row: 1, column: 0 }));
     (harness, document_id, table_id)
-}
-
-// Verify Enter previews first, applies the current result, and rejects changed search conditions.
-#[test]
-fn search_enter_previews_then_applies_and_rejects_stale_conditions() {
-    let (mut harness, document_id, table_id) = dialog_harness("needle");
-    let app = harness.state_mut();
-    app.start_search_dialog();
-    let dialog = app.search_dialog.as_mut().unwrap();
-    dialog.query = "needle".to_owned();
-    dialog.replacement = "replaced".to_owned();
-    dialog.replace_mode = true;
-    dialog.case_sensitive = true;
-    dialog.whole_cell = true;
-    harness.step();
-
-    press_enter(&mut harness);
-    assert!(harness.state().pending_searches.contains_key(&document_id));
-    wait_for_preview(&mut harness, |app| {
-        app.search_dialog
-            .as_ref()
-            .and_then(|dialog| dialog.preview.as_ref())
-            .is_some_and(|preview| preview.prepared.is_some())
-    });
-    assert_eq!(
-        harness.state().workspace.documents[&document_id].tables[0]
-            .cell(CellAddress::default())
-            .unwrap()
-            .input,
-        CellInput::Text("needle".to_owned()),
-        "previewing must not edit the cell"
-    );
-
-    press_enter(&mut harness);
-    assert_eq!(
-        harness.state().workspace.documents[&document_id]
-            .tables
-            .iter()
-            .find(|table| table.id == table_id)
-            .unwrap()
-            .cell(CellAddress::default())
-            .unwrap()
-            .input,
-        CellInput::Text("replaced".to_owned()),
-        "Enter applies the ready preview"
-    );
-
-    harness.state_mut().start_search_dialog();
-    let dialog = harness.state_mut().search_dialog.as_mut().unwrap();
-    dialog.query = "replaced".to_owned();
-    dialog.replacement = "stale".to_owned();
-    dialog.replace_mode = true;
-    dialog.case_sensitive = true;
-    dialog.whole_cell = true;
-    harness.step();
-    press_enter(&mut harness);
-    wait_for_preview(&mut harness, |app| {
-        app.search_dialog
-            .as_ref()
-            .and_then(|dialog| dialog.preview.as_ref())
-            .is_some_and(|preview| preview.prepared.is_some())
-    });
-    harness.state_mut().search_dialog.as_mut().unwrap().query = "changed".to_owned();
-    press_enter(&mut harness);
-    assert_eq!(
-        harness.state().workspace.documents[&document_id]
-            .tables
-            .iter()
-            .find(|table| table.id == table_id)
-            .unwrap()
-            .cell(CellAddress::default())
-            .unwrap()
-            .input,
-        CellInput::Text("replaced".to_owned()),
-        "a preview for the old query must not be applied"
-    );
 }
 
 // Verify Enter previews and applies a data edit through the same modal command path.

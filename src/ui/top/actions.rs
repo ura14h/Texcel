@@ -103,16 +103,13 @@ impl TexcelApp {
                 if self.edit.is_editing() {
                     self.commit_edit(None);
                 }
-                self.start_search_dialog();
+                self.start_search_dialog(SearchDialogKind::Find);
             }
             if state.open_replace_dialog && !state.document_edit_locked {
                 if self.edit.is_editing() {
                     self.commit_edit(None);
                 }
-                self.start_search_dialog();
-                if let Some(dialog) = self.search_dialog.as_mut() {
-                    dialog.replace_mode = true;
-                }
+                self.start_search_dialog(SearchDialogKind::Replace);
             }
             if let Some(kind) = state.open_data_edit_dialog {
                 if self.edit.is_editing() {

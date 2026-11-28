@@ -95,18 +95,7 @@ impl TexcelApp {
                             && pending.token == job_token
                         {
                             self.pending_searches.remove(&document_id);
-                            let current = self.search_job_key_is_current(&pending.key);
-                            if let Some(dialog) = self.search_dialog.as_mut()
-                                && dialog.document_id == document_id
-                            {
-                                dialog.preview = None;
-                                dialog.preview_key = None;
-                                dialog.message = Some(if current {
-                                    message.clone()
-                                } else {
-                                    Message::new("status-search-stale")
-                                });
-                            }
+                            self.set_search_message(message.clone());
                         }
                     }
                     FileOperation::DataEdit => {
@@ -230,18 +219,7 @@ impl TexcelApp {
                             && pending.token == job_token
                         {
                             self.pending_searches.remove(&document_id);
-                            let current = self.search_job_key_is_current(&pending.key);
-                            if let Some(dialog) = self.search_dialog.as_mut()
-                                && dialog.document_id == document_id
-                            {
-                                dialog.preview = None;
-                                dialog.preview_key = None;
-                                dialog.message = Some(Message::new(if current {
-                                    "dialog-search-cancelled"
-                                } else {
-                                    "dialog-search-stale"
-                                }));
-                            }
+                            self.set_search_message(Message::new("dialog-search-cancelled"));
                         }
                     }
                     FileOperation::DataEdit => {

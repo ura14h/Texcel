@@ -85,8 +85,9 @@ fn search_shortcut_uses_the_existing_search_action() {
 }
 
 #[test]
-// Keeps a modal search field from leaking a click through to the grid.
-fn search_modal_blocks_background_menu_clicks_without_losing_text() {
+// Opening the menu bar while the modeless search window has focus keeps its text and leaves
+// the document and the grid as they were.
+fn search_window_keeps_its_text_when_the_menu_bar_is_clicked() {
     let mut harness = Harness::builder()
         .with_size([900.0, 620.0])
         .build_eframe(|creation| TexcelApp::new_with_settings_path(creation, None));
@@ -138,7 +139,7 @@ fn search_modal_blocks_background_menu_clicks_without_losing_text() {
     assert_eq!(
         harness.state().search_dialog.as_ref().unwrap().query,
         "scratch",
-        "the modal keeps its text when the background menu is blocked"
+        "the search window keeps its text when the menu bar is clicked"
     );
     assert_eq!(
         harness.state().workspace.documents[&document_id].revision,

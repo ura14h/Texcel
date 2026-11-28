@@ -59,7 +59,7 @@ fn test_app() -> (TexcelApp, egui::Context) {
 // Verify native edits use the live modal text owner and shared deferred command path.
 fn modal_text_commands_require_the_current_dialog_field() {
     let (mut app, context) = test_app();
-    app.start_search_dialog();
+    app.start_search_dialog(SearchDialogKind::Find);
     let document_id = app.workspace.active_document.expect("a document is active");
     let field_id = egui::Id::unique(egui::IdSalt::new(("search_query", document_id)));
     app.last_modal_text_input_focus = Some(field_id);

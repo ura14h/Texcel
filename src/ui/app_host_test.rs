@@ -10,6 +10,8 @@ mod app_exit;
 mod minimap_windows;
 #[path = "app_host_test/multiple_documents_test.rs"]
 mod multiple_documents;
+#[path = "app_host_test/search_windows_test.rs"]
+mod search_windows;
 
 /// Builds three real input files for the shared-window host.
 fn host_with_three_documents(directory: &Path) -> (Harness<'static, TexcelAppHost>, [PathBuf; 3]) {

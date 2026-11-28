@@ -21,33 +21,7 @@ impl TexcelApp {
                     .pending_searches
                     .remove(&document_id)
                     .expect("matching search token remains pending");
-                if prepared.document_revision != pending.key.document_revision
-                    || prepared.calculation_revision != pending.key.calculation_revision
-                    || !self.search_job_key_is_current(&pending.key)
-                {
-                    if let Some(dialog) = self.search_dialog.as_mut()
-                        && dialog.document_id == document_id
-                    {
-                        dialog.preview = None;
-                        dialog.preview_key = None;
-                        dialog.message = Some(Message::new("dialog-search-stale"));
-                    }
-                    return true;
-                }
-                let summary = search_summary_message(
-                    prepared.total_matches,
-                    prepared.matched_cells,
-                    prepared.hits_truncated,
-                    prepared.skipped_non_fresh,
-                );
-                if let Some(dialog) = self.search_dialog.as_mut()
-                    && dialog.document_id == document_id
-                {
-                    dialog.preview_key = Some(pending.key.clone());
-                    dialog.preview = Some(prepared);
-                    dialog.message = Some(summary.clone());
-                }
-                self.status = Some(summary);
+                self.receive_search_result(pending, prepared);
             }
             FileResultKind::DataEditPrepared(prepared) => {
                 if !self
@@ -119,27 +93,4 @@ impl TexcelApp {
         }
         false
     }
-}
-
-/// Builds a search summary that can be translated after the worker finishes.
-fn search_summary_message(
-    matches: usize,
-    cells: usize,
-    truncated: bool,
-    skipped: usize,
-) -> Message {
-    let tail = match (truncated, skipped > 0) {
-        (true, true) => {
-            Message::new("dialog-search-summary-tail-both").with_number("count", skipped as i64)
-        }
-        (true, false) => Message::new("dialog-search-summary-truncated"),
-        (false, true) => {
-            Message::new("dialog-search-summary-skipped").with_number("count", skipped as i64)
-        }
-        (false, false) => Message::new("dialog-empty-tail"),
-    };
-    Message::new("dialog-search-summary")
-        .with_number("matches", matches as i64)
-        .with_number("cells", cells as i64)
-        .with_message("tail", tail)
 }

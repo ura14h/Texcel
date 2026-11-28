@@ -350,6 +350,7 @@ pub(super) use paste::apply_bulk_cell_changes_for_table_with_raw_markdown_source
 pub(crate) use paste::expand_clipboard_paste;
 pub(crate) use prepare::prepare_structure;
 pub(crate) use search::prepare_search;
+pub(crate) use search_helpers::search_pattern_for;
 pub(super) use search_helpers::{continue_search_skip, search_pattern};
 pub(super) use selection::check_cancelled;
 pub(super) use selection::selection_for_operation;

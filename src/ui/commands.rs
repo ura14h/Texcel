@@ -212,9 +212,6 @@ impl TexcelApp {
 
     /// Identifies which current dialog owns its active text widget.
     pub(super) fn modal_text_session(&self) -> Option<(u8, u64, u64)> {
-        if let Some(dialog) = &self.search_dialog {
-            return Some((1, dialog.document_id, dialog.table_id));
-        }
         if let Some(dialog) = &self.layout_dialog {
             return Some((2, dialog.document_id, dialog.table_id));
         }
