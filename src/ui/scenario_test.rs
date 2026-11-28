@@ -249,8 +249,11 @@ pub(super) fn click_point(harness: &mut Harness<'_, TexcelApp>, point: Pos2) {
     );
 }
 
-/// Selects a real cell before the edit shortcut is sent.
+/// Selects a real cell before the edit shortcut is sent. A file still opening has its columns
+/// fitted by the worker; that result moves the cells, so the click waits for it and aims at
+/// where the cell is drawn once the layout is settled.
 pub(super) fn click_cell(harness: &mut Harness<'_, TexcelApp>, label: &str) {
+    wait_until(harness, |app| app.opening_fits.is_empty());
     let address = super::parse_cell_address(label);
     let point = harness
         .query_all(By::new().role(egui::Role::GridCell))

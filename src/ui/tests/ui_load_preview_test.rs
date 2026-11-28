@@ -818,18 +818,10 @@ fn bom_sample_edits_and_reopens_all_three_tables() {
         .state_mut()
         .start_path_load(path.clone())
         .expect("the Markdown sample opens through the product loader");
-    for _ in 0..80 {
-        super::scenario_tests::send_batch(&mut harness, []);
-        if harness
-            .state()
-            .workspace
-            .documents
-            .contains_key(&document_id)
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    // Opening ends once the columns are fitted; until then the worker's widths move cells.
+    super::scenario_tests::wait_until(&mut harness, |app| {
+        app.workspace.documents.contains_key(&document_id) && app.opening_fits.is_empty()
+    });
     let document = &harness.state().workspace.documents[&document_id];
     assert_eq!(
         document
