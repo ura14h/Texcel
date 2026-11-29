@@ -11,6 +11,25 @@ fn live_viewports(harness: &Harness<'_, TexcelAppHost>) -> BTreeSet<egui::Viewpo
     })
 }
 
+/// Steps the host until the root has registered every document window, as a person sees
+/// them all before switching to one of them.
+fn wait_for_registered_windows(harness: &mut Harness<'_, TexcelAppHost>) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !with_host(harness.state().id, |host| {
+        host.document_viewports
+            .values()
+            .all(|viewport| host.app.registered_windows.contains(viewport))
+    }) {
+        assert!(
+            Instant::now() < deadline,
+            "every document window is registered"
+        );
+        harness.step();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    harness.step();
+}
+
 #[test]
 // Switching the theme in a child window repaints the other document windows. A closed
 // window's last pass and the Help window leave no window state behind, so the repaint never
@@ -19,6 +38,7 @@ fn live_viewports(harness: &Harness<'_, TexcelAppHost>) -> BTreeSet<egui::Viewpo
 fn switching_the_theme_in_a_child_window_names_only_document_windows() {
     let directory = crate::ui::tests::TestDirectory::new();
     let (mut harness, paths) = host_with_three_documents(&directory.0);
+    wait_for_registered_windows(&mut harness);
     let ids = host_document_ids(&harness, &paths);
     let host_id = harness.state().id;
     let (child, closing, closing_document) = with_host(host_id, |host| {
@@ -91,6 +111,7 @@ fn switching_the_theme_in_a_child_window_names_only_document_windows() {
 fn a_new_document_from_a_child_window_is_focused_once_registered() {
     let directory = crate::ui::tests::TestDirectory::new();
     let (mut harness, paths) = host_with_three_documents(&directory.0);
+    wait_for_registered_windows(&mut harness);
     let ids = host_document_ids(&harness, &paths);
     let host_id = harness.state().id;
     let (child, child_document) = with_host(host_id, |host| {
