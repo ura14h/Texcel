@@ -26,8 +26,8 @@ pub(super) fn draw_search_hits(
     // bar sideways as it scrolls past longer or shorter rows.
     egui::ScrollArea::vertical()
         .id_salt(("search_hits", dialog.document_id))
-        .auto_shrink([false, true])
-        .max_height(list_height(ui))
+        .auto_shrink([false, false])
+        .max_height(list_height(ui, 0.0))
         .show_rows(ui, ROW_HEIGHT, results.hits.len(), |ui, rows| {
             for index in rows {
                 let hit = &results.hits[index];
@@ -64,8 +64,8 @@ pub(super) fn draw_search_hits(
     chosen
 }
 
-/// Draws the changes Replace All will make, with its Apply and Cancel buttons. Returns which
-/// of the two was clicked.
+/// Draws the changes Replace All will make, with its Apply and Cancel buttons below them.
+/// Returns which of the two was clicked.
 pub(super) fn draw_replace_preview(
     ui: &mut egui::Ui,
     preview: &SearchResults,
@@ -73,8 +73,6 @@ pub(super) fn draw_replace_preview(
     table_names: &BTreeMap<u64, String>,
     language: Language,
 ) -> (bool, bool) {
-    // The notes and buttons come before the list, so the list takes whatever height is left
-    // and the buttons stay inside the window however many changes there are.
     if dialog.representation == crate::structure::SearchRepresentation::Display {
         ui.colored_label(
             ui.visuals().error_fg_color,
@@ -84,23 +82,13 @@ pub(super) fn draw_replace_preview(
     if preview.truncated {
         visual::caption(ui, &text(language, "dialog-replace-all-list-limit"));
     }
-    let responses = visual::dialog_actions(
-        ui,
-        0.0,
-        &[
-            visual::DialogAction::default_action(
-                text(language, "dialog-replace-apply"),
-                preview.prepared.is_some(),
-            ),
-            visual::DialogAction::cancel(text(language, "action-cancel")),
-        ],
-    );
-    let clicked = responses.iter().position(egui::Response::clicked);
     let pattern = match_pattern(dialog);
+    // The list leaves exactly the button row below it, so the buttons stay in the window.
+    let button_row = visual::BUTTON_HEIGHT + ui.spacing().item_spacing.y;
     egui::ScrollArea::vertical()
         .id_salt(("replace_preview", dialog.document_id))
-        .auto_shrink([false, true])
-        .max_height(list_height(ui))
+        .auto_shrink([false, false])
+        .max_height(list_height(ui, button_row))
         .show_rows(ui, ROW_HEIGHT, preview.hits.len(), |ui, rows| {
             for index in rows {
                 let hit = &preview.hits[index];
@@ -117,13 +105,26 @@ pub(super) fn draw_replace_preview(
                 full_width_row(ui, job);
             }
         });
+    let responses = visual::dialog_actions(
+        ui,
+        0.0,
+        &[
+            visual::DialogAction::default_action(
+                text(language, "dialog-replace-apply"),
+                preview.prepared.is_some(),
+            ),
+            visual::DialogAction::cancel(text(language, "action-cancel")),
+        ],
+    );
+    let clicked = responses.iter().position(egui::Response::clicked);
     (clicked == Some(0), clicked == Some(1))
 }
 
-/// Height of a list at the bottom of the window: what is left of the window's height, at most
-/// a comfortable size and at least a few rows.
-fn list_height(ui: &egui::Ui) -> f32 {
-    ui.available_height().clamp(ROW_HEIGHT * 3.0, 240.0)
+/// Height of a list followed by `below` points of content: the rest of the search window,
+/// whose height the user sets by dragging its edge and egui keeps on the screen. At least a
+/// few rows show.
+fn list_height(ui: &egui::Ui, below: f32) -> f32 {
+    (ui.available_height() - below).max(ROW_HEIGHT * 3.0)
 }
 
 /// Draws one list row across the whole list, its text from the left edge and cut to one line,

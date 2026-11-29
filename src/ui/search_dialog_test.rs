@@ -391,3 +391,97 @@ fn find_buttons_follow_the_platform_order() {
         "the buttons end at the window's right edge: {row_right} vs {field_right}"
     );
 }
+
+/// Opens the Replace window over a table of 40 matches and prepares Replace All.
+fn replace_all_preview_harness(
+    height: f32,
+) -> (Harness<'static, TexcelApp>, scenario::ScenarioDirectory) {
+    let directory = scenario::ScenarioDirectory::new();
+    let path = directory.0.join("many.md");
+    let mut text = String::from("| h1 |\n| --- |\n");
+    for row in 0..40 {
+        text.push_str(&format!("| needle {row} |\n"));
+    }
+    std::fs::write(&path, text).expect("write the fixture");
+    let settings = directory.0.join("settings.json");
+    let mut harness = Harness::builder()
+        .with_size([900.0, height])
+        .build_eframe(move |creation| TexcelApp::new_with_settings_path(creation, Some(settings)));
+    scenario::wait_until(&mut harness, |app| app.settings_loaded);
+    scenario::queue_open_and_wait(&mut harness, path);
+    let document_id = harness.state().workspace.active_document().unwrap().id;
+    open_search(&mut harness, SearchDialogKind::Replace);
+    harness.state_mut().run_search_step(SearchStep::ReplaceAll);
+    wait_for_search(&mut harness, document_id);
+    harness.step();
+    harness.step();
+    (harness, directory)
+}
+
+/// Returns where the button with the translated label is drawn.
+fn button_rect(harness: &Harness<'_, TexcelApp>, key: &str) -> Rect {
+    let label = crate::i18n::context_text(&harness.ctx, key);
+    harness
+        .query_all(By::new().role(egui::Role::Button).label(&label))
+        .next()
+        .unwrap_or_else(|| panic!("{label} is shown"))
+        .rect()
+}
+
+#[test]
+// The Replace All buttons come after the list of changes, like other dialogs' buttons.
+fn replace_all_buttons_sit_below_the_list() {
+    let (harness, _directory) = replace_all_preview_harness(620.0);
+    let first_row = harness
+        .query_all(By::new().label_contains("!A2  needle 0"))
+        .next()
+        .expect("the list shows the first change")
+        .rect();
+    let apply = button_rect(&harness, "dialog-replace-apply");
+    assert!(
+        apply.top() > first_row.bottom(),
+        "the buttons ({apply:?}) are below the list ({first_row:?})"
+    );
+}
+
+#[test]
+// While it shows a list, the window can be made taller by dragging its lower edge: the list
+// takes the added height and the buttons stay below it.
+fn dragging_the_lower_edge_makes_the_list_taller() {
+    let (mut harness, _directory) = replace_all_preview_harness(760.0);
+    let before = button_rect(&harness, "dialog-replace-apply");
+    let window = harness
+        .query_all(By::new().role(egui::Role::Window))
+        .map(|node| node.rect())
+        .find(|rect| rect.left() > 300.0)
+        .expect("the Replace window is shown");
+    let edge = egui::pos2(window.center().x, window.bottom() - 1.0);
+    let to = edge + egui::vec2(0.0, 80.0);
+    scenario::send_batch(&mut harness, [egui::Event::PointerMoved(edge)]);
+    scenario::send_batch(
+        &mut harness,
+        [egui::Event::PointerButton {
+            pos: edge,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    scenario::send_batch(&mut harness, [egui::Event::PointerMoved(to)]);
+    scenario::send_batch(
+        &mut harness,
+        [egui::Event::PointerButton {
+            pos: to,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    harness.step();
+    harness.step();
+    let after = button_rect(&harness, "dialog-replace-apply");
+    assert!(
+        after.top() > before.top() + 40.0,
+        "the buttons moved down with the edge: {before:?} -> {after:?}"
+    );
+}

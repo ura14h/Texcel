@@ -61,6 +61,12 @@ impl TexcelApp {
         let mut input = SearchWindowInput::default();
         let mut open = true;
         let content = ctx.content_rect();
+        // With a list shown, the window can be made taller to show more of it; without one
+        // it follows its content, so it shrinks back when the list goes away.
+        let list_shown = match dialog.kind {
+            SearchDialogKind::Find => dialog.list_visible && dialog.results.is_some(),
+            SearchDialogKind::Replace => dialog.replace_preview.is_some(),
+        };
         let title = text(
             language,
             match dialog.kind {
@@ -75,10 +81,11 @@ impl TexcelApp {
             ))))
             .open(&mut open)
             .collapsible(false)
-            .resizable(false)
+            .resizable([false, list_shown])
             .default_width(460.0)
-            // Never taller than the window it is in; its lists take what height is left.
-            .max_height((content.height() - 32.0).max(240.0))
+            // The height a list first gets; egui keeps the window on the screen and remembers
+            // the height the user drags it to.
+            .default_height(560.0)
             .default_pos(egui::pos2(
                 (content.right() - 480.0).max(content.left() + 16.0),
                 content.top() + 96.0,
