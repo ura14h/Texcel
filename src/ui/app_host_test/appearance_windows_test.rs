@@ -166,3 +166,67 @@ fn a_new_document_from_a_child_window_is_focused_once_registered() {
         );
     });
 }
+
+#[test]
+// A file opened from the startup window gets a child window, which waits for its first column
+// fit before it is registered. When the root takes the document over first, that window never
+// existed, so the root does not register it just to close it: eframe would create a hidden
+// window only to destroy it.
+fn a_window_taken_over_before_it_existed_is_not_created_to_close() {
+    let directory = crate::ui::tests::TestDirectory::new();
+    let samples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("samples");
+    let settings_path = directory.0.join("settings.json");
+    let mut harness = Harness::builder()
+        .with_size([1000.0, 700.0])
+        .allow_missing_glyphs()
+        .build_eframe(move |creation| {
+            creation.egui_ctx.set_embed_viewports(false);
+            let app = TexcelApp::new_with_settings_path(creation, Some(settings_path));
+            TexcelAppHost::new(app, creation.egui_ctx.viewport_id())
+        });
+    harness.step();
+    let path = fs::canonicalize(samples.join("tables.md")).expect("the sample exists");
+    let host_id = harness.state().id;
+    with_host(host_id, |host| host.app.queue_open_paths([path.clone()]));
+    let mut named = Vec::new();
+    let mut child = None;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        harness.step();
+        named.push(
+            harness
+                .output()
+                .viewport_output
+                .keys()
+                .copied()
+                .collect::<BTreeSet<_>>(),
+        );
+        let (document, root_document) = with_host(host_id, |host| {
+            let document = host
+                .app
+                .file_backings
+                .iter()
+                .find_map(|(id, backing)| (backing.path == path).then_some(*id));
+            if let Some(document) = document
+                && child.is_none()
+                && let Some(viewport) = host.document_viewports.get(&document)
+                && *viewport != host.root_viewport
+            {
+                child = Some(*viewport);
+            }
+            (document, host.root_document)
+        });
+        if document.is_some() && document == root_document {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the root takes the file over");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    harness.run_steps(4);
+    let child = child.expect("the file first got a child window");
+    assert!(
+        !named.iter().any(|names| names.contains(&child))
+            && !harness.output().viewport_output.contains_key(&child),
+        "the child window that never existed is never registered"
+    );
+}

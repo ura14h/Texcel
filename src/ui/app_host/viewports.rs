@@ -49,6 +49,12 @@ impl HostRuntime {
         if opening.is_some() {
             wanted.insert(opening_progress::opening_viewport_id());
         }
+        // Only a window that exists, or is being created, needs a pass to close it. A window
+        // retired before it was ever registered has none: registering it would make eframe
+        // create a hidden window just to destroy it.
+        let window_creation = &self.window_creation;
+        self.retired_viewports
+            .retain(|viewport| window_creation.has_window(*viewport));
         self.forget_unwanted_viewports(&wanted);
         let mut waiting = false;
         let children: Vec<ChildWindow> = children
@@ -167,6 +173,11 @@ impl WindowCreation {
         }
         self.creating = Some(viewport);
         Admission::Create
+    }
+
+    /// Tells whether a viewport has a native window, made or being made.
+    pub(super) fn has_window(&self, viewport: egui::ViewportId) -> bool {
+        self.created.contains(&viewport) || self.creating == Some(viewport)
     }
 
     /// Forgets a closed window.
