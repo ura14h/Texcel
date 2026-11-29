@@ -143,11 +143,6 @@ impl TexcelApp {
             }
             self.edit.anchor_byte = self.edit.cursor_byte;
             self.edit.mark_buffer_changed();
-            if self.edit.target == Some(crate::document::EditTarget::DetailPanel) {
-                self.edit
-                    .switch_target(crate::document::EditTarget::FormulaBar);
-                self.long_text_panel_open = false;
-            }
         } else {
             self.begin_selected_replacing(format!("={call}"));
             if !self.edit.is_editing() {

@@ -136,59 +136,6 @@ fn sheet_controls_stay_inside_a_narrow_window() {
     }
 }
 
-/// Reserves the detail button width while the formula editor is open.
-#[test]
-fn detail_button_stays_visible_while_editing_long_source() {
-    let mut harness = Harness::builder()
-        .with_size([760.0, 500.0])
-        .build_eframe(|creation| TexcelApp::new_with_settings_path(creation, None));
-    let (document_id, table_id) = {
-        let app = harness.state_mut();
-        let document = app.workspace.active_document().unwrap();
-        (document.id, document.active_table().unwrap().id)
-    };
-    let ctx = harness.ctx.clone();
-    {
-        let app = harness.state_mut();
-        let document = app.workspace.documents.get_mut(&document_id).unwrap();
-        let address = CellAddress { row: 0, column: 0 };
-        document
-            .set_cell(
-                table_id,
-                address,
-                Some(Cell::text("long-text-".repeat(300))),
-            )
-            .unwrap();
-        document
-            .view_mut(table_id)
-            .unwrap()
-            .set_selection(CellRange::single(address));
-        app.ui_font_points = 21.0;
-        app.apply_appearance(&ctx);
-    }
-    harness.step();
-    let preview = harness
-        .query_all(
-            By::new()
-                .role(egui::Role::Button)
-                .label_contains("long-text"),
-        )
-        .next()
-        .expect("the source preview can start editing");
-    preview.click();
-    harness.step();
-    assert_eq!(
-        harness.state().edit.target,
-        Some(crate::document::EditTarget::FormulaBar)
-    );
-
-    let detail = harness
-        .query_all(By::new().role(egui::Role::Button).label_contains("長文"))
-        .next()
-        .expect("the detail control remains visible while editing");
-    assert!(detail.rect().max.x <= harness.ctx.content_rect().max.x);
-}
-
 /// Prevents a blocked formula preview from starting an edit session.
 #[test]
 fn blocked_formula_preview_cannot_start_editing() {

@@ -833,29 +833,6 @@ fn shift_click_extends_the_current_formula_reference() {
     assert_eq!(harness.state().edit.buffer, "=B2:C3");
 }
 
-// Verifies reference picking cannot use a stale detail-panel byte selection.
-#[test]
-fn detail_panel_text_is_not_a_formula_reference_target() {
-    let mut harness = reference_harness();
-    harness
-        .state_mut()
-        .begin_selected_replacing("=B1\n".to_owned());
-    harness.state_mut().edit.cursor_byte = 3;
-    harness.state_mut().edit.anchor_byte = 3;
-    harness.step();
-    let app = harness.state_mut();
-    app.edit
-        .switch_target(crate::document::EditTarget::DetailPanel);
-    app.edit.buffer = "=あ".to_owned();
-    app.edit.mark_buffer_changed();
-    assert!(!app.formula_reference_edit_is_current());
-    assert!(!app.insert_formula_reference(
-        CellRange::single(CellAddress { row: 1, column: 1 }),
-        &egui::Context::default(),
-    ));
-    assert_eq!(app.edit.buffer, "=あ");
-}
-
 // Verifies disabling reference mode cancels the active drag before it changes selection.
 #[test]
 fn f2_cancels_a_formula_reference_drag() {

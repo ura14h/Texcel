@@ -83,8 +83,6 @@ impl TexcelApp {
             startup_placeholder: None,
             formula_references: FormulaReferenceState::default(),
             pending_edit_input: None,
-            long_text_panel_open: false,
-            long_text_panel_dismissed_session: None,
             theme: ThemeChoice::System,
             language_choice: LanguageChoice::System,
             language,

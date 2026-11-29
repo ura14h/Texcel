@@ -36,8 +36,6 @@ pub struct TexcelApp {
     pub(super) startup_placeholder: Option<(DocumentId, u64)>,
     pub(super) formula_references: FormulaReferenceState,
     pub(super) pending_edit_input: Option<ordered_edit_input::PendingEditInput>,
-    pub(super) long_text_panel_open: bool,
-    pub(super) long_text_panel_dismissed_session: Option<u64>,
     pub(super) theme: ThemeChoice,
     pub(super) language_choice: LanguageChoice,
     pub(super) language: Language,

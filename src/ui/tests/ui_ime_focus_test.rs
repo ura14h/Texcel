@@ -6,13 +6,11 @@ fn repeated_preedit_does_not_interrupt_shared_editor_composition() {
     for target in [
         crate::document::EditTarget::Cell,
         crate::document::EditTarget::FormulaBar,
-        crate::document::EditTarget::DetailPanel,
     ] {
         let ctx = egui::Context::default();
         let mut app = new_app(&ctx);
         let (document_id, _, _) = edit_blank_cell(&mut app);
         app.edit.switch_target(target);
-        app.long_text_panel_open = target == crate::document::EditTarget::DetailPanel;
         let editor = editor_id(document_id, app.edit.session_id);
         ctx.memory_mut(|memory| memory.request_focus(editor));
         let mut frame = eframe::Frame::_new_kittest();

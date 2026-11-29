@@ -19,15 +19,6 @@ pub(super) fn cell_input_source(input: &CellInput) -> std::borrow::Cow<'_, str> 
     }
 }
 
-/// Checks whether the cell input needs the detail editor.
-pub(super) fn cell_input_needs_detail(input: &CellInput) -> bool {
-    let text = match input {
-        CellInput::Text(text) | CellInput::Formula(text) | CellInput::Error(text) => text.as_str(),
-        CellInput::Empty | CellInput::Number(_) | CellInput::Boolean(_) => return false,
-    };
-    text.len() > INLINE_EDIT_TEXT_BYTES || text.contains('\n')
-}
-
 /// Builds display text for the selected cell view.
 pub(crate) fn cell_view_text<'a>(
     cell: &'a Cell,
@@ -213,7 +204,7 @@ pub(super) fn show_bounded_edit_text(
         };
     }
 
-    handle_bounded_edit_events(ctx, id, edit, &initial_range, widget);
+    handle_bounded_edit_events(ctx, id, edit, &initial_range);
     let range = edit_session_window_range(edit);
     let external_anchor = edit.anchor_byte < range.start || edit.anchor_byte > range.end;
     let mut window = edit.buffer[range.clone()].to_owned();
@@ -299,12 +290,10 @@ pub(super) fn handle_bounded_edit_events(
     id: Id,
     edit: &mut EditSession,
     window: &std::ops::Range<usize>,
-    widget: CellEditWidget,
 ) {
     if edit.composing || !ctx.memory(|memory| memory.has_focus(id)) {
         return;
     }
-    let multiline = matches!(widget, CellEditWidget::Multiline { .. });
     let events = ctx.input(|input| input.events.clone());
     let mut retained = Vec::with_capacity(events.len());
     let mut defer_remaining = false;
@@ -410,16 +399,6 @@ pub(super) fn handle_bounded_edit_events(
                         edit.anchor_byte = cursor;
                     }
                     edit.cursor_byte = cursor;
-                    true
-                } else if selection_outside_window
-                    && multiline
-                    && (*key == Key::Enter || *key == Key::Tab)
-                {
-                    let inserted = if *key == Key::Enter { "\n" } else { "\t" };
-                    edit.buffer.replace_range(selection.clone(), inserted);
-                    edit.cursor_byte = selection.start + inserted.len();
-                    edit.anchor_byte = edit.cursor_byte;
-                    buffer_changed = true;
                     true
                 } else {
                     false

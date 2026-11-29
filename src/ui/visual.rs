@@ -249,21 +249,6 @@ pub(super) fn dialog_key_pressed_in_modal(
     ctx.input_mut(|input| input.consume_key(super::egui::Modifiers::NONE, key))
 }
 
-/// Lets a focused modal editor handle its platform command shortcut.
-pub(super) fn dialog_command_key_pressed_in_modal(
-    ctx: &Context,
-    modal_id: super::egui::Id,
-    key: super::egui::Key,
-    composing: bool,
-) -> bool {
-    if !modal_can_handle_key(ctx, modal_id, composing)
-        || !ctx.input(|input| input.modifiers.command)
-    {
-        return false;
-    }
-    ctx.input_mut(|input| input.consume_key(input.modifiers, key))
-}
-
 /// Confirms that a modal editor is the one receiving keys this frame.
 fn modal_can_handle_key(ctx: &Context, modal_id: super::egui::Id, composing: bool) -> bool {
     let expected = super::egui::LayerId::new(super::egui::Order::Foreground, modal_id);

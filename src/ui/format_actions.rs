@@ -1,100 +1,6 @@
 use super::*;
 
 impl TexcelApp {
-    // Show the full content of the selected cell in a separate panel.
-    pub(super) fn draw_long_text_panel(&mut self, ctx: &egui::Context) {
-        if !self.long_text_panel_open
-            || self.edit.target != Some(crate::document::EditTarget::DetailPanel)
-            || !self.edit.is_editing()
-        {
-            return;
-        }
-        let Some(document_id) = self.edit_document_id else {
-            self.long_text_panel_open = false;
-            return;
-        };
-        let session_id = self.edit.session_id;
-        let editor = editor_id(document_id, session_id);
-        let mut cancel = false;
-        let mut selection = None;
-        let ctx = ctx.clone();
-        let modal_id = Id::unique(("texcel_long_text_panel", document_id, session_id));
-        let cancel_key = !self.app_close_dialog_open
-            && self.dialog_key_pressed_in_modal(&ctx, modal_id, Key::Escape, self.edit.composing);
-        let mut commit = !self.app_close_dialog_open
-            && self.dialog_command_key_pressed_in_modal(
-                &ctx,
-                modal_id,
-                Key::Enter,
-                self.edit.composing,
-            );
-        egui::Modal::new(modal_id).show(&ctx, |ui| {
-            let width = (ctx.content_rect().width() - 40.0).clamp(360.0, 820.0);
-            ui.set_min_width(width.min(620.0));
-            ui.set_max_width(width);
-            ui.set_max_height((ctx.content_rect().height() - 40.0).max(300.0));
-            visual::dialog_surface(ui, |ui| {
-                visual::prepare_dialog_body(ui);
-                visual::dialog_title(ui, &context_text(ui.ctx(), "formula-detail-title"));
-                visual::caption(ui, &context_text(ui.ctx(), "formula-detail-help"));
-                let mut output = None;
-                egui::ScrollArea::both()
-                    .id_salt(("cell_detail_editor", document_id, session_id))
-                    .auto_shrink([false, true])
-                    .max_height((ui.available_height() - 2.0 * visual::BUTTON_HEIGHT).max(160.0))
-                    .show(ui, |ui| {
-                        let width = ui.available_width();
-                        output = Some(show_bounded_edit_text(
-                            ui,
-                            &ctx,
-                            editor,
-                            &mut self.edit,
-                            CellEditWidget::Multiline {
-                                width,
-                                rows: 14,
-                                lock_focus: true,
-                            },
-                        ));
-                    });
-                let Some(output) = output else {
-                    return;
-                };
-                if self.request_editor_focus {
-                    // Requesting focus again would interrupt an IME composition.
-                    if !output.response.has_focus() {
-                        output.response.request_focus();
-                    }
-                    self.request_editor_focus = false;
-                }
-                if output.response.has_focus() {
-                    self.active_modal_text_input_focus = Some(editor);
-                }
-                selection = output.selection_bytes;
-                ui.separator();
-                let responses = visual::dialog_actions(
-                    ui,
-                    132.0,
-                    &[
-                        visual::DialogAction::default_action(commit_edit_label(ui.ctx()), true),
-                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-cancel-edit")),
-                    ],
-                );
-                commit |= responses[0].clicked();
-                cancel |= responses[1].clicked();
-            });
-        });
-        if let (Some(table_id), Some(address), Some(selection)) =
-            (self.edit.table_id, self.edit.address, selection)
-        {
-            self.capture_text_selection(document_id, table_id, address, Some(selection));
-        }
-        if cancel || cancel_key {
-            self.cancel_edit();
-        } else if commit {
-            self.commit_edit(None);
-        }
-    }
-
     // Apply a row or column visibility, size, or freeze action.
     pub(super) fn apply_layout_action(&mut self, action: LayoutAction, ctx: &egui::Context) {
         if self.edit.is_editing() {
@@ -236,13 +142,4 @@ impl TexcelApp {
             focus_input: true,
         });
     }
-}
-
-/// Shows the platform's real shortcut beside the edit action.
-fn commit_edit_label(ctx: &egui::Context) -> String {
-    let shortcut = ctx.format_shortcut(&egui::KeyboardShortcut::new(
-        egui::Modifiers::COMMAND,
-        egui::Key::Enter,
-    ));
-    format!("{} ({shortcut})", context_text(ctx, "action-commit-edit"))
 }

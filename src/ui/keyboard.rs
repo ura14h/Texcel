@@ -14,11 +14,6 @@ impl TexcelApp {
         {
             self.axis_space_text_pending = None;
         }
-        if self.edit.is_editing()
-            && self.edit.target == Some(crate::document::EditTarget::DetailPanel)
-        {
-            return;
-        }
         if navigation_blocked || self.edit.composing || self.suppress_grid_keyboard {
             if self.axis_space_text_pending.is_some() && ctx.input(|input| !input.events.is_empty())
             {

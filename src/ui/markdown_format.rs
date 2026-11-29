@@ -25,7 +25,6 @@ impl TexcelApp {
         };
         if self.edit.target != Some(crate::document::EditTarget::Cell)
             && self.edit.target != Some(crate::document::EditTarget::FormulaBar)
-            && self.edit.target != Some(crate::document::EditTarget::DetailPanel)
         {
             return;
         }

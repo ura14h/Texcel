@@ -196,7 +196,6 @@ impl TexcelApp {
             || active_close_pending
             || window_focus_lost;
         self.draw_grid(root, grid_interaction_blocked);
-        self.draw_long_text_panel(&ctx);
         self.process_keyboard(&ctx, grid_interaction_blocked || navigation_blocked);
         self.finish_ordered_edit_input_frame();
         #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -271,9 +270,6 @@ impl TexcelApp {
             || self.export_dialog.is_some()
             || self.active_export_confirmation.is_some()
             || self.active_import_report.is_some()
-            || self.long_text_panel_open
-                && self.edit.target == Some(crate::document::EditTarget::DetailPanel)
-                && self.edit.is_editing()
             || self.app_close_dialog_open
             || self.pending_csv_opens.iter().any(|(document_id, pending)| {
                 pending.prompt.is_some()
@@ -337,23 +333,6 @@ impl TexcelApp {
         )
     }
 
-    /// Keeps a command shortcut inside the detail editor's active modal.
-    pub(super) fn dialog_command_key_pressed_in_modal(
-        &self,
-        ctx: &egui::Context,
-        modal_id: egui::Id,
-        key: egui::Key,
-        composing: bool,
-    ) -> bool {
-        self.dialog_owns_shortcuts(modal_id)
-            && visual::dialog_command_key_pressed_in_modal(
-                ctx,
-                modal_id,
-                key,
-                composing || self.modal_ime_owner_is_focused(ctx),
-            )
-    }
-
     /// Keeps modal shortcuts with the TextEdit that owns the unfinished preedit.
     fn modal_ime_owner_is_focused(&self, ctx: &egui::Context) -> bool {
         self.modal_ime_composition.is_some_and(|editor_id| {
@@ -382,9 +361,6 @@ impl TexcelApp {
             || self.paste_special_dialog.is_some()
             || self.copy_options_dialog.is_some()
             || self.data_edit_dialog.is_some()
-            || (self.long_text_panel_open
-                && self.edit.target == Some(crate::document::EditTarget::DetailPanel)
-                && self.edit.is_editing())
             || self.pending_close_document.is_some()
             || self.app_close_dialog_open
             || self.app_exit_transaction

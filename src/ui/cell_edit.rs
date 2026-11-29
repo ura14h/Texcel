@@ -139,8 +139,6 @@ impl TexcelApp {
             self.status = Some(Message::new("status-cell-edit-paused-during-bulk"));
             return;
         }
-        self.long_text_panel_open = target == crate::document::EditTarget::DetailPanel;
-        self.long_text_panel_dismissed_session = None;
         self.edit.begin(table_id, address, original, target);
         self.edit_document_id = Some(document_id);
     }
@@ -165,7 +163,6 @@ impl TexcelApp {
             self.status = Some(Message::new("status-cell-edit-paused-during-bulk"));
             return;
         }
-        self.long_text_panel_open = false;
         let Some(table_id) = self.edit.table_id else {
             self.edit.reset();
             self.edit_document_id = None;
@@ -379,7 +376,6 @@ impl TexcelApp {
     pub(super) fn cancel_edit(&mut self) {
         self.cancel_formula_reference_drag();
         self.clear_pending_edit_input();
-        self.long_text_panel_open = false;
         self.edit.reset();
         self.edit_document_id = None;
         self.request_editor_focus = false;

@@ -184,9 +184,7 @@ pub(super) fn draw_grid_cell_segment(
             && edit.table_id == Some(table_id)
             && edit.address == Some(cell_address);
         let previewing_edit = editing_same_cell
-            && (edit.target == Some(crate::document::EditTarget::FormulaBar)
-                || edit.target == Some(crate::document::EditTarget::DetailPanel)
-                || !input.allow_edit);
+            && (edit.target == Some(crate::document::EditTarget::FormulaBar) || !input.allow_edit);
         let text = if previewing_edit {
             std::borrow::Cow::Borrowed(edit.buffer.as_str())
         } else {

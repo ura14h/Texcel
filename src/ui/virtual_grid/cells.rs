@@ -100,13 +100,7 @@ impl GridViewportFrame<'_> {
                 let edit_preview = self.state.edit.is_editing()
                     && self.state.edit.table_id == Some(self.table_id)
                     && self.state.edit.address == Some(cell_address)
-                    && matches!(
-                        self.state.edit.target,
-                        Some(
-                            crate::document::EditTarget::FormulaBar
-                                | crate::document::EditTarget::DetailPanel
-                        )
-                    );
+                    && self.state.edit.target == Some(crate::document::EditTarget::FormulaBar);
                 let language = crate::i18n::context_language(grid_ui.ctx());
                 let column_header = self
                     .header_row

@@ -50,16 +50,6 @@ pub(super) fn show_cell_edit_widget(
             })
             .inner
         }
-        CellEditWidget::Multiline {
-            width,
-            rows,
-            lock_focus,
-        } => egui::TextEdit::multiline(text)
-            .id(id)
-            .desired_width(width)
-            .desired_rows(rows)
-            .lock_focus(lock_focus)
-            .show(ui),
     }
 }
 

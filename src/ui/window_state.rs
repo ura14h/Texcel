@@ -35,8 +35,6 @@ define_window_state! {
     late_ime_editor: Option<Id>,
     formula_references: FormulaReferenceState,
     pending_edit_input: Option<ordered_edit_input::PendingEditInput>,
-    long_text_panel_open: bool,
-    long_text_panel_dismissed_session: Option<u64>,
     settings_window_open: bool,
     about_dialog_open: bool,
     minimap_open: bool,

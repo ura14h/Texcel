@@ -7,7 +7,6 @@ use super::*;
 pub enum EditTarget {
     Cell,
     FormulaBar,
-    DetailPanel,
 }
 
 // Describes what arrow keys do in the active edit session.

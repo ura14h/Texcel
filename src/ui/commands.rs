@@ -235,24 +235,6 @@ impl TexcelApp {
                     .map(|table| (8, document.id, table.id))
             });
         }
-        if self.long_text_panel_open
-            && self.edit.target == Some(crate::document::EditTarget::DetailPanel)
-            && self.edit.is_editing()
-            && !self.settings_window_open
-            && !self.about_dialog_open
-            && self.active_import_report.is_none()
-            && self.active_export_confirmation.is_none()
-            && self.export_dialog.is_none()
-            && !self.app_close_dialog_open
-            && !self.app_close_discard_pending
-            && self.pending_close_document.is_none()
-            && self.recovery_restore_pending.is_empty()
-            && self.save_conflict_dialog.is_none()
-        {
-            return self
-                .edit_document_id
-                .map(|document_id| (9, document_id, self.edit.session_id));
-        }
         None
     }
 }

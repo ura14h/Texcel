@@ -143,19 +143,8 @@ pub(super) struct TextSelection {
 
 #[derive(Clone, Copy)]
 pub(super) enum CellEditWidget {
-    Singleline {
-        width: f32,
-        frame_none: bool,
-    },
-    FormulaBarSingleline {
-        width: f32,
-        height: f32,
-    },
-    Multiline {
-        width: f32,
-        rows: usize,
-        lock_focus: bool,
-    },
+    Singleline { width: f32, frame_none: bool },
+    FormulaBarSingleline { width: f32, height: f32 },
 }
 
 pub(super) struct BoundedEditOutput {

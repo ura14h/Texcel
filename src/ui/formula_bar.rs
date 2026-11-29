@@ -4,37 +4,29 @@ use super::*;
 impl TexcelApp {
     /// Keeps the selected cell address beside its editable source text.
     pub(super) fn draw_formula_bar(&mut self, ui: &mut egui::Ui, navigation_blocked: bool) {
-        let Some((
-            document_id,
-            table_id,
-            address,
-            selection,
-            has_multiple_ranges,
-            source_preview,
-            source_is_long,
-        )) = self.workspace.active_document().and_then(|document| {
-            let table = document.active_table()?;
-            let view = document.view(table.id)?;
-            let address = view.active_cell();
-            let input = table.cell(address).map(|cell| &cell.input);
-            let source = input.map_or_else(|| std::borrow::Cow::Borrowed(""), cell_input_source);
-            Some((
-                document.id,
-                table.id,
-                address,
-                view.selection,
-                !view.additional_selections.is_empty(),
-                text_preview(&source, 120).to_owned(),
-                input.is_some_and(cell_input_needs_detail),
-            ))
-        })
+        let Some((document_id, table_id, address, selection, has_multiple_ranges, source_preview)) =
+            self.workspace.active_document().and_then(|document| {
+                let table = document.active_table()?;
+                let view = document.view(table.id)?;
+                let address = view.active_cell();
+                let input = table.cell(address).map(|cell| &cell.input);
+                let source =
+                    input.map_or_else(|| std::borrow::Cow::Borrowed(""), cell_input_source);
+                Some((
+                    document.id,
+                    table.id,
+                    address,
+                    view.selection,
+                    !view.additional_selections.is_empty(),
+                    text_preview(&source, 120).to_owned(),
+                ))
+            })
         else {
             return;
         };
         let is_editing_bar = self.edit.target == Some(crate::document::EditTarget::FormulaBar);
         let is_editing_cell = self.edit.target == Some(crate::document::EditTarget::Cell);
-        let is_editing_detail = self.edit.target == Some(crate::document::EditTarget::DetailPanel);
-        if is_editing_bar || is_editing_detail {
+        if is_editing_bar {
             self.grid_focused = false;
         }
         let edit_preview = if self.edit.is_editing() {
@@ -45,35 +37,14 @@ impl TexcelApp {
         // The bar is one line: line breaks show as markers, as in its editor, so a multi-line
         // value neither spills over the bar nor puts the caret on a line that is not drawn.
         let display_preview = line_break_markers(&edit_preview);
-        let long_text_available = source_is_long
-            || self.edit.buffer.len() > INLINE_EDIT_TEXT_BYTES
-            || self.edit.buffer.contains('\n');
         let mut navigation_request = None;
         let mut begin_formula_edit = false;
-        let mut begin_detail_edit = false;
         let mut switch_to_formula_bar = false;
         let mut formula_click_cursor = None;
         let mut bar_action = None;
         let mut text_menu_command = None;
         let name_box_id = name_box_id(document_id);
         let edit_ctx = ui.ctx().clone();
-        let detail_label = if is_editing_detail {
-            text(self.language, "formula-detail-editing")
-        } else {
-            text(self.language, "formula-detail-open")
-        };
-        // Measure the trailing control so the editor never pushes it offscreen.
-        let detail_button_width = long_text_available.then(|| {
-            let font_id = ui.style().text_styles[&egui::TextStyle::Button].clone();
-            let text_color = ui.visuals().text_color();
-            let text_width = ui.fonts_mut(|fonts| {
-                fonts
-                    .layout_no_wrap(detail_label.to_owned(), font_id, text_color)
-                    .size()
-                    .x
-            });
-            (text_width + ui.spacing().button_padding.x * 2.0).max(ui.spacing().interact_size.x)
-        });
         egui::Frame::new()
             .fill(ui.visuals().extreme_bg_color)
             .inner_margin(egui::Margin::same(CHROME_EDGE_INSET))
@@ -168,11 +139,7 @@ impl TexcelApp {
                             navigation_blocked,
                             has_multiple_ranges,
                         );
-                        let edit_width = (ui.available_width()
-                            - detail_button_width
-                                .map_or(0.0, |width| width + ui.spacing().item_spacing.x))
-                        .max(0.0);
-                        let detail_button_width = detail_button_width.unwrap_or_default();
+                        let edit_width = ui.available_width().max(0.0);
                         if is_editing_bar {
                             // A right-click opens the edit menu without moving the caret or selection.
                             let selection_before = (self.edit.anchor_byte, self.edit.cursor_byte);
@@ -220,14 +187,6 @@ impl TexcelApp {
                                 }
                                 self.request_editor_focus = false;
                             }
-                        } else if is_editing_detail {
-                            ui.add_sized(
-                                [edit_width, CHROME_CONTROL_HEIGHT],
-                                egui::Label::new(
-                                    egui::RichText::new(display_preview.as_str()).monospace(),
-                                )
-                                .truncate(),
-                            );
                         } else {
                             let preview_width = edit_width;
                             // Disable the painted preview itself when editing is blocked.
@@ -286,19 +245,6 @@ impl TexcelApp {
                                 }
                             }
                         }
-                        if long_text_available
-                            && ui
-                                .add_enabled_ui(!navigation_blocked && !has_multiple_ranges, |ui| {
-                                    ui.add_sized(
-                                        [detail_button_width, CHROME_CONTROL_HEIGHT],
-                                        egui::Button::new(detail_label),
-                                    )
-                                })
-                                .inner
-                                .clicked()
-                        {
-                            begin_detail_edit = true;
-                        }
                     },
                 );
             });
@@ -331,7 +277,7 @@ impl TexcelApp {
             self.request_editor_focus = true;
             self.grid_focused = false;
         }
-        if (begin_formula_edit || begin_detail_edit)
+        if begin_formula_edit
             && let original = self
                 .workspace
                 .documents
@@ -341,29 +287,22 @@ impl TexcelApp {
                 .map_or_else(|| CellInput::Empty, |cell| cell.input.clone())
         {
             if self.edit.is_editing() {
-                if begin_detail_edit {
-                    self.edit
-                        .switch_target(crate::document::EditTarget::DetailPanel);
-                    self.long_text_panel_open = true;
-                } else {
-                    self.edit
-                        .switch_target(crate::document::EditTarget::FormulaBar);
-                }
+                self.edit
+                    .switch_target(crate::document::EditTarget::FormulaBar);
             } else {
-                let target = if begin_detail_edit {
-                    crate::document::EditTarget::DetailPanel
-                } else {
-                    crate::document::EditTarget::FormulaBar
-                };
-                self.begin_edit_session(document_id, table_id, address, original, target);
+                self.begin_edit_session(
+                    document_id,
+                    table_id,
+                    address,
+                    original,
+                    crate::document::EditTarget::FormulaBar,
+                );
             }
-            if begin_formula_edit
-                && let Some((pointer, rect, preview)) = formula_click_cursor.as_ref()
-            {
+            if let Some((pointer, rect, preview)) = formula_click_cursor.as_ref() {
                 self.place_formula_bar_caret(ui, *pointer, *rect, preview, &edit_ctx);
             }
             self.request_editor_focus = true;
-            self.grid_focused = begin_detail_edit;
+            self.grid_focused = false;
         }
         if let Some(request) = navigation_request {
             if let Some(range) = parse_name_box_range(&request, MAX_ROWS, MAX_COLUMNS) {
