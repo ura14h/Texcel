@@ -92,43 +92,47 @@ impl TexcelApp {
             ))
             .constrain(true)
             .show(ctx, |ui| {
-                draw_search_fields(ui, &mut dialog, language, ime_owns_keys, &mut input);
-                draw_search_options(ui, &mut dialog, language);
-                ui.add_space(visual::SPACE_8);
-                draw_search_buttons(ui, &dialog, language, pending, &mut input);
-                if let Some(message) = dialog.message.as_ref() {
-                    ui.label(message.resolve(language));
-                }
-                // The match list belongs to Find; Replace shows its changes instead.
-                if dialog.kind == SearchDialogKind::Find
-                    && dialog.list_visible
-                    && let Some(results) = dialog.results.as_ref()
-                {
-                    ui.separator();
-                    if let Some(index) = super::search_list::draw_search_hits(
-                        ui,
-                        results,
-                        &dialog,
-                        &table_names,
-                        results_current,
-                    ) {
-                        input.move_to = Some(index);
+                // The same inset as the other dialogs: egui's six-point window frame plus the
+                // shared dialog surface.
+                visual::dialog_surface(ui, |ui| {
+                    draw_search_fields(ui, &mut dialog, language, ime_owns_keys, &mut input);
+                    draw_search_options(ui, &mut dialog, language);
+                    ui.add_space(visual::SPACE_8);
+                    draw_search_buttons(ui, &dialog, language, pending, &mut input);
+                    if let Some(message) = dialog.message.as_ref() {
+                        ui.label(message.resolve(language));
                     }
-                }
-                if dialog.kind == SearchDialogKind::Replace
-                    && let Some(preview) = dialog.replace_preview.as_ref()
-                {
-                    ui.separator();
-                    let (apply, cancel) = super::search_list::draw_replace_preview(
-                        ui,
-                        preview,
-                        &dialog,
-                        &table_names,
-                        language,
-                    );
-                    input.apply_replace_all = apply;
-                    input.cancel_replace_all = cancel;
-                }
+                    // The match list belongs to Find; Replace shows its changes instead.
+                    if dialog.kind == SearchDialogKind::Find
+                        && dialog.list_visible
+                        && let Some(results) = dialog.results.as_ref()
+                    {
+                        ui.separator();
+                        if let Some(index) = super::search_list::draw_search_hits(
+                            ui,
+                            results,
+                            &dialog,
+                            &table_names,
+                            results_current,
+                        ) {
+                            input.move_to = Some(index);
+                        }
+                    }
+                    if dialog.kind == SearchDialogKind::Replace
+                        && let Some(preview) = dialog.replace_preview.as_ref()
+                    {
+                        ui.separator();
+                        let (apply, cancel) = super::search_list::draw_replace_preview(
+                            ui,
+                            preview,
+                            &dialog,
+                            &table_names,
+                            language,
+                        );
+                        input.apply_replace_all = apply;
+                        input.cancel_replace_all = cancel;
+                    }
+                });
             });
         if !open {
             input.close = true;

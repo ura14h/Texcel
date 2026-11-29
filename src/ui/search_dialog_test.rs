@@ -525,3 +525,26 @@ fn hovering_the_change_list_keeps_the_window_height() {
         "the window keeps its height ({before}): {heights:?}"
     );
 }
+
+#[test]
+// The Replace window keeps the same inset as the other dialogs: its buttons end the shared
+// dialog margin inside the window's outline, on the right and at the bottom.
+fn replace_window_uses_the_dialog_margin() {
+    let (harness, _directory) = replace_all_preview_harness(760.0);
+    let window = replace_window(&harness);
+    let apply = button_rect(&harness, "dialog-replace-apply");
+    let cancel = button_rect(&harness, "action-cancel");
+    let stroke = harness.ctx.global_style().visuals.window_stroke.width;
+    let inset = visual::DIALOG_MARGIN + stroke;
+    let right = apply.right().max(cancel.right());
+    assert!(
+        (window.right() - right - inset).abs() <= 1.0,
+        "right inset {} in {window:?}",
+        window.right() - right
+    );
+    assert!(
+        (window.bottom() - apply.bottom() - inset).abs() <= 1.0,
+        "bottom inset {} in {window:?}",
+        window.bottom() - apply.bottom()
+    );
+}
