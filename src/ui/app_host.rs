@@ -284,9 +284,16 @@ impl HostRuntime {
         if self.app.opening_fits.contains_key(&document_id) {
             return;
         }
-        if let Some(viewport) = self.document_viewports.get(&document_id).copied() {
+        // The focus waits for the root to register the window; sent earlier, from another
+        // window's pass, it would make egui and eframe create a default, empty window.
+        let Some(viewport) = self.document_viewports.get(&document_id).copied() else {
+            return;
+        };
+        if self.app.registered_windows.contains(&viewport) {
             ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Focus);
             self.app.pending_document_focus = None;
+        } else {
+            ctx.request_repaint_of(self.root_viewport);
         }
     }
 

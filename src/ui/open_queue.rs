@@ -181,7 +181,10 @@ impl TexcelApp {
                 (state.document_id == Some(document_id)).then_some(*viewport)
             })
         };
-        if let Some(viewport) = viewport {
+        // Only a window the root has registered can take a command from another window.
+        if let Some(viewport) = viewport.filter(|viewport| {
+            Some(*viewport) == self.current_viewport || self.registered_windows.contains(viewport)
+        }) {
             ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Focus);
         }
     }

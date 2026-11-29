@@ -96,6 +96,10 @@ pub struct TexcelApp {
     workspace: Workspace,
     window_states: BTreeMap<egui::ViewportId, window_state::WindowState>,
     current_viewport: Option<egui::ViewportId>,
+    /// Document windows the root registered in its last pass. A pass sends commands and
+    /// repaints to another window only when it is one of these: egui makes a viewport for an
+    /// unknown name, and eframe would make an empty window for it.
+    registered_windows: BTreeSet<egui::ViewportId>,
     multi_window_mode: bool,
     /// Set by the window host, which then takes worker results and moves openings forward.
     host_result_dispatch: bool,

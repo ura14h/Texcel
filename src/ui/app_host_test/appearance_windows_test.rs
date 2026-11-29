@@ -83,3 +83,65 @@ fn switching_the_theme_in_a_child_window_names_only_document_windows() {
         "the pass names only document windows: {named:?} vs {live:?}"
     );
 }
+
+#[test]
+// Ctrl+N in a child window makes a document whose window the root registers on its next
+// pass. Until then the child's pass does not send that window its focus: egui would make a
+// default viewport for the name, and eframe an empty window, rebuilt once the real one came.
+fn a_new_document_from_a_child_window_is_focused_once_registered() {
+    let directory = crate::ui::tests::TestDirectory::new();
+    let (mut harness, paths) = host_with_three_documents(&directory.0);
+    let ids = host_document_ids(&harness, &paths);
+    let host_id = harness.state().id;
+    let (child, child_document) = with_host(host_id, |host| {
+        ids.iter()
+            .find(|id| host.root_document != Some(**id))
+            .map(|id| (host.document_viewports[id], *id))
+            .expect("a child window")
+    });
+    let registered = harness
+        .output()
+        .viewport_output
+        .keys()
+        .copied()
+        .collect::<BTreeSet<_>>();
+
+    // The child window's pass makes the document as Ctrl+N does, then settles the windows.
+    let ctx = harness.ctx.clone();
+    let mut raw = harness.input().clone();
+    raw.viewport_id = child;
+    raw.viewports.entry(child).or_default().parent = Some(egui::ViewportId::ROOT);
+    let mut output = ctx.run_ui(raw, |ui| {
+        with_host(host_id, |host| {
+            host.app
+                .with_window_state(child, Some(child_document), |app| {
+                    app.create_new_document(String::new())
+                        .expect("a new document is made");
+                });
+            host.settle_root_window(ui.ctx());
+            host.deliver_pending_document_focus(ui.ctx());
+        });
+    });
+    output.textures_delta.clear();
+    let named = output
+        .viewport_output
+        .keys()
+        .copied()
+        .collect::<BTreeSet<_>>();
+    assert!(
+        named.is_subset(&registered),
+        "the pass names only registered windows: {named:?} vs {registered:?}"
+    );
+
+    // The root registers the new window and then brings it forward.
+    harness.run_steps(4);
+    with_host(host_id, |host| {
+        let new_document = *host.app.workspace.order.last().expect("documents");
+        let viewport = host.document_viewports[&new_document];
+        assert!(host.app.registered_windows.contains(&viewport));
+        assert_eq!(
+            host.app.pending_document_focus, None,
+            "the focus was delivered"
+        );
+    });
+}

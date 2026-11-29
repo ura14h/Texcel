@@ -76,7 +76,10 @@ impl TexcelApp {
                 continue;
             }
             state.font_layout_generation = state.font_layout_generation.saturating_add(1);
-            ctx.request_repaint_of(*viewport);
+            // A window the root has not registered yet draws its first frame later anyway.
+            if self.registered_windows.contains(viewport) {
+                ctx.request_repaint_of(*viewport);
+            }
         }
         ctx.request_repaint();
     }

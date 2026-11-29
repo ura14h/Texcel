@@ -51,13 +51,18 @@ impl HostRuntime {
         }
         self.forget_unwanted_viewports(&wanted);
         let mut waiting = false;
-        let children = children
+        let children: Vec<ChildWindow> = children
             .into_iter()
             .filter(|child| {
                 let admitted = self.admit_viewport(child.viewport, WindowRole::Document);
                 waiting |= !admitted;
                 admitted
             })
+            .collect();
+        self.app.registered_windows = children
+            .iter()
+            .map(|child| child.viewport)
+            .chain([self.root_viewport])
             .collect();
         let help = help.filter(|_| {
             let admitted = self.admit_viewport(help_window::help_viewport_id(), WindowRole::Help);

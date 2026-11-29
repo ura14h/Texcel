@@ -65,6 +65,7 @@ impl TexcelApp {
             workspace: Workspace::default(),
             window_states: BTreeMap::new(),
             current_viewport: None,
+            registered_windows: BTreeSet::new(),
             multi_window_mode: false,
             host_result_dispatch: false,
             app_exit_start_pending: false,
