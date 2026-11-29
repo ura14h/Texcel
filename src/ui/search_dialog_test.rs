@@ -450,11 +450,7 @@ fn replace_all_buttons_sit_below_the_list() {
 fn dragging_the_lower_edge_makes_the_list_taller() {
     let (mut harness, _directory) = replace_all_preview_harness(760.0);
     let before = button_rect(&harness, "dialog-replace-apply");
-    let window = harness
-        .query_all(By::new().role(egui::Role::Window))
-        .map(|node| node.rect())
-        .find(|rect| rect.left() > 300.0)
-        .expect("the Replace window is shown");
+    let window = replace_window(&harness);
     let edge = egui::pos2(window.center().x, window.bottom() - 1.0);
     let to = edge + egui::vec2(0.0, 80.0);
     scenario::send_batch(&mut harness, [egui::Event::PointerMoved(edge)]);
@@ -483,5 +479,49 @@ fn dragging_the_lower_edge_makes_the_list_taller() {
     assert!(
         after.top() > before.top() + 40.0,
         "the buttons moved down with the edge: {before:?} -> {after:?}"
+    );
+    let heights = hover_list_heights(&mut harness);
+    assert!(
+        heights.iter().all(|height| *height == heights[0]),
+        "the dragged height holds while the pointer moves over the list: {heights:?}"
+    );
+}
+
+/// Returns where the Replace window is drawn.
+fn replace_window(harness: &Harness<'_, TexcelApp>) -> Rect {
+    harness
+        .query_all(By::new().role(egui::Role::Window))
+        .map(|node| node.rect())
+        .find(|rect| rect.left() > 300.0)
+        .expect("the Replace window is shown")
+}
+
+/// Moves the pointer over the change list for several frames and returns the window's
+/// height after each.
+fn hover_list_heights(harness: &mut Harness<'_, TexcelApp>) -> Vec<f32> {
+    let row = harness
+        .query_all(By::new().label_contains("!A3  needle 1"))
+        .next()
+        .expect("the list shows the second change")
+        .rect();
+    (0..20)
+        .map(|step| {
+            let point = row.center() + egui::vec2(0.0, (step % 5) as f32 * 7.0);
+            scenario::send_batch(harness, [egui::Event::PointerMoved(point)]);
+            replace_window(harness).height()
+        })
+        .collect()
+}
+
+#[test]
+// Moving the pointer over the change list repaints the window every frame; its height stays
+// what it was, because the list takes only the room left above the buttons.
+fn hovering_the_change_list_keeps_the_window_height() {
+    let (mut harness, _directory) = replace_all_preview_harness(760.0);
+    let before = replace_window(&harness).height();
+    let heights = hover_list_heights(&mut harness);
+    assert!(
+        heights.iter().all(|height| *height == before),
+        "the window keeps its height ({before}): {heights:?}"
     );
 }

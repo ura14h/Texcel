@@ -76,15 +76,21 @@ pub(super) fn dialog_surface<R>(
         .show(ui, add_contents)
 }
 
-/// Reserves one compact row for actions and keeps the group at the right edge.
+/// Reserves one compact row for actions and keeps the group at the right edge. In a dialog
+/// laid out from its lower edge up, the row sits on that edge and takes the height its buttons
+/// have, which a line of text can make a little more than `BUTTON_HEIGHT`.
 fn dialog_footer<R>(
     ui: &mut Ui,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> super::egui::InnerResponse<R> {
-    let size = Vec2::new(ui.available_width(), BUTTON_HEIGHT);
+    let (height, align) = if ui.layout().main_dir() == super::egui::Direction::BottomUp {
+        (ui.available_height(), super::egui::Align::Max)
+    } else {
+        (BUTTON_HEIGHT, super::egui::Align::Center)
+    };
     ui.allocate_ui_with_layout(
-        size,
-        super::egui::Layout::right_to_left(super::egui::Align::Center),
+        Vec2::new(ui.available_width(), height),
+        super::egui::Layout::right_to_left(align),
         add_contents,
     )
 }

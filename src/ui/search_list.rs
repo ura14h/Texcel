@@ -27,7 +27,7 @@ pub(super) fn draw_search_hits(
     egui::ScrollArea::vertical()
         .id_salt(("search_hits", dialog.document_id))
         .auto_shrink([false, false])
-        .max_height(list_height(ui, 0.0))
+        .max_height(list_height(ui))
         .show_rows(ui, ROW_HEIGHT, results.hits.len(), |ui, rows| {
             for index in rows {
                 let hit = &results.hits[index];
@@ -83,48 +83,56 @@ pub(super) fn draw_replace_preview(
         visual::caption(ui, &text(language, "dialog-replace-all-list-limit"));
     }
     let pattern = match_pattern(dialog);
-    // The list leaves exactly the button row below it, so the buttons stay in the window.
-    let button_row = visual::BUTTON_HEIGHT + ui.spacing().item_spacing.y;
-    egui::ScrollArea::vertical()
-        .id_salt(("replace_preview", dialog.document_id))
-        .auto_shrink([false, false])
-        .max_height(list_height(ui, button_row))
-        .show_rows(ui, ROW_HEIGHT, preview.hits.len(), |ui, rows| {
-            for index in rows {
-                let hit = &preview.hits[index];
-                let mut job = hit_name_job(ui, hit, table_names);
-                append_marked(ui, &mut job, &hit.searched_text, pattern.as_ref());
-                if let Some(replacement) = hit.replacement_text.as_ref() {
-                    append_plain(
-                        ui,
-                        &mut job,
-                        &format!("  →  {}", text_preview(replacement, ROW_TEXT_BYTES)),
-                        ui.visuals().strong_text_color(),
-                    );
-                }
-                full_width_row(ui, job);
-            }
-        });
-    let responses = visual::dialog_actions(
-        ui,
-        0.0,
-        &[
-            visual::DialogAction::default_action(
-                text(language, "dialog-replace-apply"),
-                preview.prepared.is_some(),
-            ),
-            visual::DialogAction::cancel(text(language, "action-cancel")),
-        ],
-    );
+    // The buttons are laid out first from the window's lower edge, at whatever height they
+    // take, and the list fills exactly what is left above them. The content then never ends
+    // below the window, so the window never grows to fit it.
+    let responses = ui
+        .with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            let responses = visual::dialog_actions(
+                ui,
+                0.0,
+                &[
+                    visual::DialogAction::default_action(
+                        text(language, "dialog-replace-apply"),
+                        preview.prepared.is_some(),
+                    ),
+                    visual::DialogAction::cancel(text(language, "action-cancel")),
+                ],
+            );
+            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt(("replace_preview", dialog.document_id))
+                    .auto_shrink([false, false])
+                    .max_height(list_height(ui))
+                    .show_rows(ui, ROW_HEIGHT, preview.hits.len(), |ui, rows| {
+                        for index in rows {
+                            let hit = &preview.hits[index];
+                            let mut job = hit_name_job(ui, hit, table_names);
+                            append_marked(ui, &mut job, &hit.searched_text, pattern.as_ref());
+                            if let Some(replacement) = hit.replacement_text.as_ref() {
+                                append_plain(
+                                    ui,
+                                    &mut job,
+                                    &format!("  →  {}", text_preview(replacement, ROW_TEXT_BYTES)),
+                                    ui.visuals().strong_text_color(),
+                                );
+                            }
+                            full_width_row(ui, job);
+                        }
+                    });
+            });
+            responses
+        })
+        .inner;
     let clicked = responses.iter().position(egui::Response::clicked);
     (clicked == Some(0), clicked == Some(1))
 }
 
-/// Height of a list followed by `below` points of content: the rest of the search window,
-/// whose height the user sets by dragging its edge and egui keeps on the screen. At least a
-/// few rows show.
-fn list_height(ui: &egui::Ui, below: f32) -> f32 {
-    (ui.available_height() - below).max(ROW_HEIGHT * 3.0)
+/// Height of a list that ends the search window's content: the rest of the window, whose
+/// height the user sets by dragging its edge and egui keeps on the screen. At least a few
+/// rows show.
+fn list_height(ui: &egui::Ui) -> f32 {
+    ui.available_height().max(ROW_HEIGHT * 3.0)
 }
 
 /// Draws one list row across the whole list, its text from the left edge and cut to one line,
