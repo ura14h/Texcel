@@ -1546,7 +1546,11 @@ fn select_all_delete_clears_sparse_cells_and_undo_restores_them() {
 }
 
 /// Saves through the normal command and worker result path.
+#[track_caller]
 fn save_active_document(harness: &mut Harness<'_, TexcelApp>, document_id: DocumentId) {
+    // Save is refused while a bulk operation on the document is being prepared, so press it
+    // once the document is ready, as the status line would tell a person to.
+    scenario::wait_until(harness, |app| !app.document_bulk_edit_pending(document_id));
     let command = scenario::command_modifiers(&harness.ctx);
     scenario::send_event(harness, scenario::key_event(Key::S, command));
     scenario::wait_until(harness, |app| {

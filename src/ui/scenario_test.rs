@@ -108,9 +108,15 @@ fn ime_disabled_event() -> egui::Event {
     egui::Event::Ime(egui::ImeEvent::Disabled)
 }
 
-/// Waits for a worker or settings result while the normal app keeps drawing.
+/// How long a scenario waits for a worker before calling it stuck. It only catches a hang:
+/// the tests run in parallel, and a large file can take several seconds under that load.
+pub(super) const WORKER_WAIT_LIMIT: Duration = Duration::from_secs(30);
+
+/// Waits for a worker or settings result while the normal app keeps drawing. A timeout
+/// names the caller's line, so it tells which wait ran out.
+#[track_caller]
 pub(super) fn wait_until(harness: &mut Harness<'_, TexcelApp>, ready: impl Fn(&TexcelApp) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + WORKER_WAIT_LIMIT;
     while !ready(harness.state()) {
         send_batch(harness, []);
         assert!(
@@ -252,6 +258,7 @@ pub(super) fn click_point(harness: &mut Harness<'_, TexcelApp>, point: Pos2) {
 /// Selects a real cell before the edit shortcut is sent. A file still opening has its columns
 /// fitted by the worker; that result moves the cells, so the click waits for it and aims at
 /// where the cell is drawn once the layout is settled.
+#[track_caller]
 pub(super) fn click_cell(harness: &mut Harness<'_, TexcelApp>, label: &str) {
     wait_until(harness, |app| app.opening_fits.is_empty());
     let address = super::parse_cell_address(label);
@@ -363,6 +370,7 @@ pub(super) fn command_modifiers(ctx: &egui::Context) -> egui::Modifiers {
 }
 
 /// Loads a user-selected path through the same FIFO used by the file chooser.
+#[track_caller]
 pub(super) fn queue_open_and_wait(harness: &mut Harness<'_, TexcelApp>, path: PathBuf) {
     harness.state_mut().queue_open_paths([path]);
     wait_until(harness, |app| {
@@ -432,6 +440,7 @@ fn request_viewport_close(harness: &mut Harness<'_, TexcelApp>) {
 }
 
 /// Confirms the first save using the format dialog and the supplied file picker path.
+#[track_caller]
 fn confirm_first_save_destination(harness: &mut Harness<'_, TexcelApp>) {
     wait_until(harness, |app| app.export_dialog.is_some());
     let label = context_text(&harness.ctx, "export-choose-destination");
@@ -1951,10 +1960,17 @@ fn app_close_save_all_ignores_an_untouched_editor_on_another_document() {
         &harness,
         egui::ViewportCommand::CancelClose
     ));
+    // Save All is disabled while the edit above is still being applied, as the dialog says.
+    wait_until(&mut harness, |app| !app.app_close_has_pending_operations());
     click_app_close_choice(&mut harness, "save");
     assert_eq!(harness.state().edit_document_id, Some(untouched_document));
     assert!(harness.state().edit.is_editing());
-    assert!(harness.state().pending_saves.contains_key(&saved_document));
+    // Save All starts the dirty document's save; a fast worker may already have finished it.
+    assert!(
+        harness.state().pending_saves.contains_key(&saved_document)
+            || !harness.state().document_has_unsaved_changes(saved_document),
+        "Save All saves the dirty document"
+    );
     let saves_finished = |app: &TexcelApp| {
         app.app_close_save_tokens.is_empty()
             && app.pending_saves.is_empty()
@@ -1962,7 +1978,7 @@ fn app_close_save_all_ignores_an_untouched_editor_on_another_document() {
             && !app.app_close_dialog_open
             && !app.app_close_save_failed
     };
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + WORKER_WAIT_LIMIT;
     while !saves_finished(harness.state()) {
         harness.step();
         assert!(
