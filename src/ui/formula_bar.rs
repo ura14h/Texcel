@@ -42,6 +42,9 @@ impl TexcelApp {
         } else {
             source_preview
         };
+        // The bar is one line: line breaks show as markers, as in its editor, so a multi-line
+        // value neither spills over the bar nor puts the caret on a line that is not drawn.
+        let display_preview = line_break_markers(&edit_preview);
         let long_text_available = source_is_long
             || self.edit.buffer.len() > INLINE_EDIT_TEXT_BYTES
             || self.edit.buffer.contains('\n');
@@ -220,8 +223,10 @@ impl TexcelApp {
                         } else if is_editing_detail {
                             ui.add_sized(
                                 [edit_width, CHROME_CONTROL_HEIGHT],
-                                egui::Label::new(egui::RichText::new(edit_preview).monospace())
-                                    .truncate(),
+                                egui::Label::new(
+                                    egui::RichText::new(display_preview.as_str()).monospace(),
+                                )
+                                .truncate(),
                             );
                         } else {
                             let preview_width = edit_width;
@@ -252,7 +257,7 @@ impl TexcelApp {
                             preview_painter.text(
                                 preview_rect.left_center() + Vec2::new(8.0, 0.0),
                                 Align2::LEFT_CENTER,
-                                &edit_preview,
+                                &display_preview,
                                 FontId::monospace(14.0),
                                 ui.visuals().text_color(),
                             );
@@ -266,9 +271,10 @@ impl TexcelApp {
                                 )
                             });
                             if response.clicked() && !navigation_blocked {
-                                formula_click_cursor = response
-                                    .interact_pointer_pos()
-                                    .map(|pointer| (pointer, preview_rect, edit_preview.clone()));
+                                formula_click_cursor =
+                                    response.interact_pointer_pos().map(|pointer| {
+                                        (pointer, preview_rect, display_preview.clone())
+                                    });
                                 if has_multiple_ranges {
                                     self.status = Some(Message::new(
                                         "status-cell-edit-single-range-required",
@@ -441,3 +447,7 @@ fn formula_bar_text_menu(menu: &mut egui::Ui) -> Option<AppCommand> {
     }
     chosen
 }
+
+#[cfg(test)]
+#[path = "formula_bar_test.rs"]
+mod tests;

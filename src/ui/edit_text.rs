@@ -2,6 +2,7 @@ use super::*;
 
 #[path = "edit_text/widget.rs"]
 mod widget;
+pub(super) use self::widget::line_break_markers;
 use self::widget::show_cell_edit_widget;
 
 /// Returns the source text for a cell input.

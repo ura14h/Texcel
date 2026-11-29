@@ -69,8 +69,9 @@ fn has_line_break(text: &str) -> bool {
 }
 
 /// Replaces line-ending characters with `↲` one for one, so caret positions stay the same.
-/// A one-line egui editor would otherwise draw a missing-glyph box for them.
-pub(super) fn line_break_markers(text: &str) -> String {
+/// A one-line egui editor would otherwise draw a missing-glyph box for them. The formula bar
+/// shows its unfocused text the same way, so it looks as it does while editing.
+pub(in crate::ui) fn line_break_markers(text: &str) -> String {
     text.chars()
         .map(|character| match character {
             '\n' | '\r' => '↲',
