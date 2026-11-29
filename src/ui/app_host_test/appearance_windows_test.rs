@@ -44,6 +44,17 @@ fn switching_the_theme_in_a_child_window_names_only_document_windows() {
         raw.viewport_id = viewport;
         eframe::App::raw_input_hook(harness.state_mut(), &ctx, &mut raw);
     }
+    // Until the root's pass gives it the closing callback, the closed window may still draw
+    // with the callback it had while it showed its document.
+    let mut raw = harness.input().clone();
+    raw.viewport_id = closing;
+    raw.viewports.entry(closing).or_default().parent = Some(egui::ViewportId::ROOT);
+    let mut output = ctx.run_ui(raw, |ui| {
+        draw_document_viewport(host_id, closing, closing_document, ui);
+    });
+    output.textures_delta.clear();
+    // The root's next pass gives it the closing callback and then stops registering it.
+    harness.run_steps(2);
     let live = live_viewports(&harness);
     assert!(!live.contains(&closing), "the closed window is gone");
 

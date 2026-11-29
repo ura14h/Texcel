@@ -382,6 +382,12 @@ fn draw_document_viewport(
         if close_requested && !host.app.app_exit_ready {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
+        // A closed window, or one whose document the root took over, may still draw with this
+        // callback until the root's next pass replaces it. The document is no longer its own,
+        // so it does nothing; running would recreate the window state just dropped for it.
+        if host.document_viewports.get(&document_id) != Some(&viewport) {
+            return;
+        }
         host.app
             .with_window_state(viewport, Some(document_id), |app| {
                 if close_requested && !app.app_exit_ready && !app.app_exit_transaction {
