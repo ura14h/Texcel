@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 
 #[path = "app_host_test/app_exit_test.rs"]
 mod app_exit;
+#[path = "app_host_test/appearance_windows_test.rs"]
+mod appearance_windows;
 #[path = "app_host_test/minimap_windows_test.rs"]
 mod minimap_windows;
 #[path = "app_host_test/multiple_documents_test.rs"]

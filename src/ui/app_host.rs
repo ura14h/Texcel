@@ -172,10 +172,14 @@ impl eframe::App for TexcelAppHost {
         });
     }
 
-    /// Routes pointer, keyboard, and IME input into the owning window state.
+    /// Routes pointer, keyboard, and IME input into the owning window state. Only document
+    /// windows have one; Help, the progress window, and a closed window's last pass get none.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         let viewport = raw.viewport_id;
         with_host(self.id, |host| {
+            if !host.is_document_window(viewport) {
+                return;
+            }
             let document = host.document_for_viewport(viewport);
             host.app.with_window_state(viewport, document, |app| {
                 app.prepare_raw_input(ctx, raw);
@@ -219,6 +223,9 @@ impl HostRuntime {
                 true
             } else {
                 if *viewport != self.root_viewport {
+                    // A window's state lives as long as the window: anything kept for a
+                    // closed window would later be repainted under its name.
+                    self.app.window_states.remove(viewport);
                     self.retired_viewports.insert(*viewport);
                 }
                 false
@@ -246,6 +253,15 @@ impl HostRuntime {
             // bar would then still act on the window that last had focus.
             self.app.pending_document_focus = Some(document_id);
         }
+    }
+
+    /// Tells whether a viewport is a document window: the root or a child with a document.
+    fn is_document_window(&self, viewport: egui::ViewportId) -> bool {
+        viewport == self.root_viewport
+            || self
+                .document_viewports
+                .values()
+                .any(|owner| *owner == viewport)
     }
 
     /// Returns the document assigned to an input viewport.
