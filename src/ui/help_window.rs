@@ -1,7 +1,9 @@
 //! The app-wide Help window: a resizable, modeless window with the built-in guide and an
 //! outline of its headings beside it.
 
-use super::markdown_view::{Block, MarkdownViewStyle, parse_markdown, show_markdown};
+use super::markdown_view::{
+    Block, MarkdownLayout, MarkdownViewStyle, parse_markdown, show_markdown,
+};
 use super::*;
 
 /// Width of the outline pane left of the guide.
@@ -91,6 +93,7 @@ impl TexcelApp {
                                         body_size: visual::BODY_SIZE,
                                         table_placeholders: false,
                                         fonts: FontRole::Ui,
+                                        layout: MarkdownLayout::Document,
                                     },
                                 )
                             })

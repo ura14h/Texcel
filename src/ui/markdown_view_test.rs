@@ -71,6 +71,7 @@ fn long_table_cells_wrap_within_the_available_width() {
                 body_size: 6.0,
                 table_placeholders: false,
                 fonts: FontRole::Sheet,
+                layout: MarkdownLayout::Compact,
             },
         );
         table = drawn.table_rects.first().map(|(_, rect)| *rect);
@@ -94,6 +95,15 @@ fn table_columns_shrink_only_when_they_do_not_fit() {
 
 /// Draws Markdown at one width and returns where each text run ended up on screen.
 fn drawn_text(markdown: &str, width: f32) -> (Vec<(String, Rect)>, Rect) {
+    drawn_text_in(markdown, width, MarkdownLayout::Compact)
+}
+
+/// Draws Markdown in one layout and returns the text runs and the first table's rectangle.
+fn drawn_text_in(
+    markdown: &str,
+    width: f32,
+    layout: MarkdownLayout,
+) -> (Vec<(String, Rect)>, Rect) {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
@@ -111,6 +121,7 @@ fn drawn_text(markdown: &str, width: f32) -> (Vec<(String, Rect)>, Rect) {
                 body_size: 6.0,
                 table_placeholders: false,
                 fonts: FontRole::Sheet,
+                layout,
             },
         );
         table = drawn
@@ -162,6 +173,39 @@ fn many_columns_stay_within_the_available_width() {
         header.join(" | "),
         " ---: |".repeat(header.len())
     );
-    let (_, table) = drawn_text(&markdown, 200.0);
-    assert!(table.width() <= 200.5, "the table fits: {table:?}");
+    for layout in [MarkdownLayout::Compact, MarkdownLayout::Document] {
+        let (_, table) = drawn_text_in(&markdown, 200.0, layout);
+        assert!(
+            table.width() <= 200.5,
+            "{layout:?}: the table fits: {table:?}"
+        );
+    }
+}
+
+#[test]
+// Spaces wrapped lines 1.5 body sizes apart in the document layout, as GitHub does, and
+// leaves the minimap's compact lines at the font's own height.
+fn document_layout_spaces_lines_as_github_does() {
+    let paragraph = "word ".repeat(40);
+    // The paragraph is one text shape; its height is the row count times the line height.
+    let paragraph_size = |layout| {
+        let (texts, _) = drawn_text_in(&paragraph, 120.0, layout);
+        texts
+            .into_iter()
+            .find(|(text, _)| text.starts_with("word"))
+            .expect("the paragraph is drawn")
+            .1
+    };
+    let document = paragraph_size(MarkdownLayout::Document);
+    let compact = paragraph_size(MarkdownLayout::Compact);
+    let rows = (document.height() / 9.0).round();
+    assert!(rows > 1.0, "the paragraph wraps: {document:?}");
+    assert!(
+        (document.height() - rows * 9.0).abs() < 0.5,
+        "each line is 1.5 x 6 points: {document:?}"
+    );
+    assert!(
+        compact.height() < document.height(),
+        "the minimap stays compact: {compact:?}"
+    );
 }

@@ -1,7 +1,9 @@
 //! The minimap of a Markdown file: a small rendering of the whole file beside the sheet.
 //! Each table is a box with its name instead of its cells, and switches to that table.
 
-use super::markdown_view::{Block, MarkdownViewStyle, parse_markdown, show_markdown};
+use super::markdown_view::{
+    Block, MarkdownLayout, MarkdownViewStyle, parse_markdown, show_markdown,
+};
 use super::*;
 use std::sync::OnceLock;
 
@@ -110,6 +112,7 @@ impl TexcelApp {
                                 // Each table is a box with its name; its cells are not drawn.
                                 table_placeholders: true,
                                 fonts: FontRole::Sheet,
+                                layout: MarkdownLayout::Compact,
                             },
                         );
                         for (start, rect) in &output.table_rects {
