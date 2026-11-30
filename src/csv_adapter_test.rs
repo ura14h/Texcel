@@ -452,3 +452,34 @@ fn repository_samples_preserve_ragged_rows_empty_records_and_formula_text() {
     );
     assert_eq!(formulas.records[8].fields[0].value, "00123");
 }
+
+#[test]
+// Verify that the TSV sample keeps commas in values, quoted tabs and line breaks, and its bytes.
+fn repository_tsv_sample_keeps_commas_quoted_tabs_and_bytes() {
+    let source = include_bytes!("../samples/strings.tsv").to_vec();
+    let tsv =
+        CsvDocument::parse(source.clone(), EncodingChoice::Auto, '\t').expect("TSV sample parses");
+    assert_eq!(tsv.records.len(), 5);
+    assert_eq!(tsv.records[1].fields[0].value, "00123");
+    assert_eq!(tsv.records[1].fields[1].value, "日本語 ABC,xyz");
+    assert_eq!(tsv.records[1].fields[2].value, "");
+    assert_eq!(tsv.records[2].fields[1].value, "He said \"Hello\"");
+    assert_eq!(tsv.records[3].fields[1].value, "line 1\nline 2");
+    assert_eq!(tsv.records[4].fields.len(), 2);
+    assert_eq!(tsv.records[4].fields[0].value, "=SUM(A1:A2)");
+    assert_eq!(tsv.records[4].fields[1].value, "tab\tinside");
+    assert_eq!(tsv.source_bytes(), source);
+
+    // Editing one value rewrites only that field and keeps the tab delimiter.
+    let updated = tsv
+        .apply_changes(&[CsvCellChange {
+            row: 2,
+            column: 2,
+            value: Some("next".to_owned()),
+        }])
+        .expect("one TSV field changes");
+    let expected = String::from_utf8(source)
+        .expect("the sample is UTF-8")
+        .replacen("\tlast\n", "\tnext\n", 1);
+    assert_eq!(updated.source_bytes(), expected.as_bytes());
+}

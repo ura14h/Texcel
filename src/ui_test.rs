@@ -3057,6 +3057,56 @@ fn edit_blank_cell(app: &mut TexcelApp) -> (DocumentId, u64, CellAddress) {
 }
 
 #[test]
+// Verify that the TSV sample opens with the tab delimiter and saves one edit in place.
+fn tsv_sample_opens_with_tabs_and_saves_one_edit() {
+    let directory = TestDirectory::new();
+    let path = directory.0.join("strings.tsv");
+    let original = include_bytes!("../samples/strings.tsv");
+    fs::write(&path, original).expect("copy the TSV sample");
+    let ctx = egui::Context::default();
+    let mut app = new_app(&ctx);
+
+    app.open_path(path.clone());
+    let document_id = confirm_pending_csv_settings_with_test_defaults(&mut app);
+    let cell = |app: &TexcelApp, row, column| {
+        app.workspace.documents[&document_id]
+            .active_table()
+            .and_then(|table| table.cell(CellAddress { row, column }))
+            .map(|cell| cell.input.clone())
+    };
+    assert_eq!(
+        cell(&app, 1, 1),
+        Some(CellInput::Text("日本語 ABC,xyz".to_owned()))
+    );
+    assert_eq!(
+        cell(&app, 4, 1),
+        Some(CellInput::Text("tab\tinside".to_owned()))
+    );
+    assert!(!app.workspace.documents[&document_id].is_dirty());
+
+    app.workspace
+        .active_document_mut()
+        .expect("the TSV document is active")
+        .set_cell(
+            1,
+            CellAddress { row: 2, column: 2 },
+            Some(Cell::text("next")),
+        )
+        .expect("edit one TSV cell");
+    app.save_active(false);
+    wait_for_condition(&mut app, |app| {
+        !app.pending_saves.contains_key(&document_id)
+    });
+    let expected = std::str::from_utf8(original)
+        .expect("the sample is UTF-8")
+        .replacen("\tlast\n", "\tnext\n", 1);
+    assert_eq!(
+        fs::read(&path).expect("read the saved TSV"),
+        expected.as_bytes()
+    );
+}
+
+#[test]
 // Verify that CSV open, edit, save, and external change checks use workers.
 fn csv_open_edit_save_and_save_conflict_are_connected() {
     let directory = TestDirectory::new();
