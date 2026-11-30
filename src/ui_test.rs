@@ -3459,6 +3459,30 @@ fn wrapped_rows_keep_the_view_anchor_and_selected_row_position() {
 }
 
 #[test]
+// Row heights are rounded up to whole physical pixels at every zoom and display density.
+fn row_heights_are_whole_physical_pixels() {
+    for (scale, pixels_per_point) in [(1.8, 2.0), (1.8, 1.0), (1.25, 1.25), (1.0, 2.0)] {
+        let mut layout = GridRowLayout::default();
+        layout.sync_scale(scale, pixels_per_point);
+        layout.ensure_row_count(4);
+        let whole = |height: f32| (height * pixels_per_point).fract() == 0.0;
+        assert!(
+            whole(layout.base_height()),
+            "base at {scale} x {pixels_per_point}"
+        );
+        assert!(layout.base_height() >= ROW_HEIGHT * scale);
+        let measured = ROW_HEIGHT * scale * 3.3;
+        layout.update_row(1, 0, 1, measured);
+        assert!(
+            whole(layout.row_height(1)),
+            "measured at {scale} x {pixels_per_point}"
+        );
+        assert!(layout.row_height(1) >= measured);
+        assert!(layout.row_height(1) - measured < 1.0 / pixels_per_point);
+    }
+}
+
+#[test]
 // Verify that wrap height cache retains its horizontal maximum for one revision.
 fn wrap_height_cache_keeps_horizontal_max_until_document_revision_changes() {
     let mut layout = GridRowLayout::default();

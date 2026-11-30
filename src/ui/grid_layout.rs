@@ -11,6 +11,8 @@ pub(super) struct GridRowLayout {
     pub(super) height_deltas: HashMap<usize, f32>,
     /// Grid scale the stored heights were measured at; zero means 100%.
     pub(super) scale: f32,
+    /// Physical pixels per point that row heights are rounded up to; zero means 1.
+    pub(super) pixels_per_point: f32,
 }
 
 impl GridRowLayout {
@@ -46,24 +48,38 @@ impl GridRowLayout {
         self.height_deltas.clear();
     }
 
-    /// Resets cached row measurements when the sheet zoom changes.
-    pub(super) fn sync_scale(&mut self, scale: f32) {
-        if self.scale == scale {
+    /// Resets cached row measurements when the sheet zoom or the display density changes.
+    pub(super) fn sync_scale(&mut self, scale: f32, pixels_per_point: f32) {
+        if self.scale == scale && self.pixels_per_point == pixels_per_point {
             return;
         }
         self.scale = scale;
+        self.pixels_per_point = pixels_per_point;
         self.measured_rows.clear();
         self.height_deltas.clear();
     }
 
     /// Returns the zoomed height of a row with no measured content.
     pub(super) fn base_height(&self) -> f32 {
-        ROW_HEIGHT * self.scale_or_one()
+        self.whole_pixels(ROW_HEIGHT * self.scale_or_one())
     }
 
     /// Returns the zoomed upper limit for one wrapped row.
     pub(super) fn max_height(&self) -> f32 {
-        MAX_WRAPPED_ROW_HEIGHT * self.scale_or_one()
+        self.whole_pixels(MAX_WRAPPED_ROW_HEIGHT * self.scale_or_one())
+    }
+
+    /// Rounds a height up to whole physical pixels. Every row then starts and ends on a
+    /// pixel, so grid lines stay sharp and a row measured for some lines of text never
+    /// comes out a fraction short of them after zooming.
+    pub(super) fn whole_pixels(&self, height: f32) -> f32 {
+        let pixels_per_point = if self.pixels_per_point > 0.0 {
+            self.pixels_per_point
+        } else {
+            1.0
+        };
+        // A hair below a whole pixel is float noise, not a reason to add a pixel.
+        ((height * pixels_per_point - 0.001).ceil() / pixels_per_point).max(0.0)
     }
 
     /// Treats a layout that was never scaled as 100%.
@@ -157,7 +173,9 @@ impl GridRowLayout {
         mut height: f32,
         base_height: f32,
     ) -> f32 {
-        height = height.clamp(base_height, self.max_height().max(base_height));
+        height = self
+            .whole_pixels(height)
+            .clamp(base_height, self.max_height().max(base_height));
         if let Some((known_revision, known_fingerprint, known_height)) =
             self.measured_rows.get(&row)
         {

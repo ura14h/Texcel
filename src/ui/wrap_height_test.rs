@@ -44,3 +44,33 @@ fn wrapped_row_height_follows_the_displayed_text() {
     assert_eq!(live, plain_live, "live editing shows only the link text");
     assert!(source > live, "source editing shows the whole address");
 }
+
+#[test]
+// At 180% a cell with four lines and struck text shows all four lines.
+fn zoomed_four_line_cell_shows_every_line() {
+    let directory = ScenarioDirectory::new();
+    let path = directory.0.join("strike.md");
+    std::fs::write(
+        &path,
+        "| A |\n| --- |\n| 打ち消し線が<br>改行によって<br>~~正しい位置に~~<br>表示されてない |\n",
+    )
+    .expect("write a table");
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    queue_open_and_wait(&mut harness, path);
+    harness.state_mut().set_sheet_zoom(1.8);
+    for _ in 0..10 {
+        harness.step();
+    }
+    let rows = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.job.text.contains("表示されてない") => {
+                Some(text.galley.rows.len())
+            }
+            _ => None,
+        })
+        .expect("the cell text is painted");
+    assert_eq!(rows, 4, "no line is cut off");
+}

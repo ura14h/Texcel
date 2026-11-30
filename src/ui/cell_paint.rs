@@ -186,8 +186,9 @@ fn constrain_cell_text_layout(
         let inner_height = (rect.height()
             - super::grid_geometry::GRID_CELL_TEXT_VERTICAL_PADDING * scale)
             .max(line_height);
-        // Half a pixel of slack keeps a row measured for N lines at N lines after the
-        // fractional row heights of a zoomed sheet are summed and subtracted.
+        // Row heights are whole physical pixels, so a row measured for N lines holds them;
+        // half a pixel of slack absorbs float error where a pixel is not a binary fraction
+        // of a point (125% displays).
         let visible_rows = ((inner_height + 0.5) / line_height).floor() as usize;
         job.wrap.max_rows = if style.wrap_text {
             job.wrap.max_rows.min(visible_rows.max(1))
