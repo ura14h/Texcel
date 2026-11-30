@@ -67,7 +67,8 @@ pub(super) fn paint_cell_text(
     let markdown_source = markdown.and_then(|markdown| markdown.source);
     let (mut job, base_color) = if is_markdown
         && display_mode != CellDisplayMode::Source
-        && cell.is_some_and(|cell| matches!(cell.input, CellInput::Text(_)))
+        && (source_override.is_some()
+            || cell.is_some_and(|cell| matches!(cell.input, CellInput::Text(_))))
     {
         let raw_source = source_override.unwrap_or_else(|| {
             cell.and_then(|cell| match &cell.input {
@@ -76,13 +77,18 @@ pub(super) fn paint_cell_text(
             })
             .unwrap_or(text)
         });
-        let literal = cell.and_then(|cell| match &cell.input {
-            CellInput::Text(source) => {
+        // An editor's preview is read from its own text, not the stored cell.
+        let literal = source_override
+            .or_else(|| {
+                cell.and_then(|cell| match &cell.input {
+                    CellInput::Text(source) => Some(source.as_str()),
+                    _ => None,
+                })
+            })
+            .and_then(|source| {
                 let value = crate::document::literal_text_value(source);
                 (value != source).then_some(value)
-            }
-            _ => None,
-        });
+            });
         let escaped_display = literal.map(|_| MarkdownCellDisplay::parse_fragment(raw_source));
         let display = escaped_display.as_ref().or(markdown_display);
         display.map_or_else(

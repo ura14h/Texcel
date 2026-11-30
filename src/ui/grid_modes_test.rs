@@ -1842,12 +1842,16 @@ fn formula_bar_context_menu_edits_the_draft() {
 
 /// Opens the formula bar editor's context menu and clicks one command in it.
 fn choose_formula_bar_menu_item(harness: &mut Harness<'_, TexcelApp>, label: &str) {
+    // The editor floats over the sheet, so it is found by its id rather than its slot.
+    let app = harness.state();
     let editor = harness
         .ctx
-        .interactive_rects_last_pass()
-        .into_iter()
-        .find(|rect| rect.width() > 300.0 && (rect.height() - CHROME_CONTROL_HEIGHT).abs() < 1.0)
-        .expect("the formula-bar editor has a wide hit area");
+        .read_response(editor_id(
+            app.edit_document_id.expect("an edit is open"),
+            app.edit.session_id,
+        ))
+        .expect("the formula-bar editor is drawn")
+        .rect;
     let point = Pos2::new(editor.right() - 20.0, editor.center().y);
     scenario::send_event(harness, egui::Event::PointerMoved(point));
     for pressed in [true, false] {

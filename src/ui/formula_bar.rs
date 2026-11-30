@@ -67,21 +67,11 @@ impl TexcelApp {
         let mut text_menu_command = None;
         let name_box_id = name_box_id(document_id);
         let edit_ctx = ui.ctx().clone();
-        // While its text has several lines, the bar is as tall as its editor was last frame.
-        let bar_height_id = editor_id(document_id, self.edit.session_id).with("bar_height");
-        let bar_height = if is_editing_bar {
-            edit_ctx
-                .data(|data| data.get_temp::<f32>(bar_height_id))
-                .unwrap_or(CHROME_CONTROL_HEIGHT)
-                .max(CHROME_CONTROL_HEIGHT)
-        } else {
-            CHROME_CONTROL_HEIGHT
-        };
         egui::Frame::new()
             .fill(ui.visuals().extreme_bg_color)
             .inner_margin(egui::Margin::same(CHROME_EDGE_INSET))
             .show(ui, |ui| {
-                let row_size = Vec2::new(ui.available_width(), bar_height);
+                let row_size = Vec2::new(ui.available_width(), CHROME_CONTROL_HEIGHT);
                 ui.allocate_ui_with_layout(
                     row_size,
                     egui::Layout::left_to_right(egui::Align::Center),
@@ -179,31 +169,36 @@ impl TexcelApp {
                                 input.pointer.button_pressed(egui::PointerButton::Secondary)
                                     && !input.pointer.primary_pressed()
                             });
-                            let output = ui
-                                .add_enabled_ui(!navigation_blocked, |ui| {
-                                    show_bounded_edit_text(
-                                        ui,
-                                        &edit_ctx,
-                                        editor_id(document_id, self.edit.session_id),
-                                        &mut self.edit,
-                                        CellEditWidget::FormulaBar {
-                                            width: edit_width,
-                                            height: CHROME_CONTROL_HEIGHT,
-                                        },
-                                    )
+                            // The bar keeps its one-line height; the editor floats over
+                            // the sheet from this slot and grows down for more lines.
+                            let (slot, _) = ui.allocate_exact_size(
+                                Vec2::new(edit_width, CHROME_CONTROL_HEIGHT),
+                                Sense::hover(),
+                            );
+                            let editor = editor_id(document_id, self.edit.session_id);
+                            let edit = &mut self.edit;
+                            let output = egui::Area::new(editor.with("formula_bar_area"))
+                                .order(egui::Order::Middle)
+                                .fixed_pos(slot.min)
+                                .constrain(false)
+                                .show(&edit_ctx, |ui| {
+                                    ui.set_width(edit_width);
+                                    ui.add_enabled_ui(!navigation_blocked, |ui| {
+                                        show_bounded_edit_text(
+                                            ui,
+                                            &edit_ctx,
+                                            editor,
+                                            edit,
+                                            CellEditWidget::FormulaBar {
+                                                width: edit_width,
+                                                height: CHROME_CONTROL_HEIGHT,
+                                            },
+                                        )
+                                    })
+                                    .inner
                                 })
                                 .inner;
                             let response = output.response;
-                            let wanted_height = response.rect.height().clamp(
-                                CHROME_CONTROL_HEIGHT,
-                                formula_bar_max_height(ui, CHROME_CONTROL_HEIGHT),
-                            );
-                            if (wanted_height - bar_height).abs() > 0.5 {
-                                edit_ctx.data_mut(|data| {
-                                    data.insert_temp(bar_height_id, wanted_height)
-                                });
-                                edit_ctx.request_repaint();
-                            }
                             let mut selection_bytes = output.selection_bytes;
                             if secondary_press && response.hovered() {
                                 (self.edit.anchor_byte, self.edit.cursor_byte) = selection_before;

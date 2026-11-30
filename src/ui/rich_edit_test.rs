@@ -1,5 +1,8 @@
 use super::*;
-use egui_kittest::Harness;
+use egui_kittest::{
+    Harness,
+    kittest::{By, Queryable},
+};
 
 use super::scenario_tests as scenario;
 
@@ -30,6 +33,17 @@ fn editor_height(harness: &Harness<'_, TexcelApp>) -> f32 {
         .height()
 }
 
+// Returns the top of a grid cell found by its accessible label.
+fn cell_top(harness: &Harness<'_, TexcelApp>, label: &str) -> f32 {
+    harness
+        .query_all(By::new().role(egui::Role::GridCell).label_contains(label))
+        .next()
+        .expect("the cell is visible")
+        .rect()
+        .min
+        .y
+}
+
 // Selects the last `count` characters with Shift+Left.
 fn select_back(harness: &mut Harness<'_, TexcelApp>, count: usize) {
     for _ in 0..count {
@@ -56,8 +70,56 @@ fn alt_enter_breaks_the_line_in_the_cell_editor() {
 }
 
 #[test]
-// The formula bar editor grows when its lines no longer fit in one bar height.
-fn formula_bar_grows_for_line_breaks() {
+// A grown cell editor is outlined as a whole: no selection line crosses its lines of text.
+fn selection_outline_follows_the_grown_cell_editor() {
+    let (_directory, mut harness) = typing_harness("ab");
+    for _ in 0..2 {
+        scenario::send_event(
+            &mut harness,
+            scenario::key_event(Key::Enter, egui::Modifiers::ALT),
+        );
+    }
+    harness.step();
+    let app = harness.state();
+    let id = editor_id(app.edit_document_id.unwrap(), app.edit.session_id);
+    let editor = harness
+        .ctx
+        .read_response(id)
+        .expect("the editor is open")
+        .rect;
+    let horizontal_outline = harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::LineSegment { points, stroke }
+                if stroke.width == 2.0
+                    && points[0].y == points[1].y
+                    && points[0].x < editor.right()
+                    && points[1].x > editor.left() =>
+            {
+                Some(points[0].y)
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert!(
+        horizontal_outline
+            .iter()
+            .all(|y| *y < editor.top() + 2.0 || *y > editor.bottom() - 2.0),
+        "an outline crosses the editor: {horizontal_outline:?} in {editor:?}"
+    );
+    assert!(
+        horizontal_outline
+            .iter()
+            .any(|y| *y > editor.bottom() - 2.0),
+        "the outline closes below the editor"
+    );
+}
+
+#[test]
+// The formula bar editor grows down over the sheet; the bar and the grid stay where they are.
+fn formula_bar_editor_grows_over_the_sheet() {
     let (_directory, mut harness) = typing_harness("ab");
     harness
         .state_mut()
@@ -67,6 +129,7 @@ fn formula_bar_grows_for_line_breaks() {
     harness.step();
     harness.step();
     let one_line = editor_height(&harness);
+    let grid_top = cell_top(&harness, "B2");
     for _ in 0..2 {
         scenario::send_event(
             &mut harness,
@@ -75,6 +138,35 @@ fn formula_bar_grows_for_line_breaks() {
     }
     assert_eq!(harness.state().edit.editor_text(), "ab\n\n");
     assert!(editor_height(&harness) > one_line);
+    assert_eq!(cell_top(&harness, "B2"), grid_top, "the grid does not move");
+}
+
+#[test]
+// While the formula bar edits a new cell, the cell shows the line breaks, not `<br>`.
+fn formula_bar_edit_preview_of_a_new_cell_shows_line_breaks() {
+    let directory = scenario::ScenarioDirectory::new();
+    let mut harness = scenario::scenario_harness(directory.0.join("settings.json"));
+    scenario::click_cell(&mut harness, "B3");
+    scenario::send_event(&mut harness, egui::Event::Text("x".to_owned()));
+    harness.step();
+    harness
+        .state_mut()
+        .edit
+        .switch_target(crate::document::EditTarget::FormulaBar);
+    harness.state_mut().request_editor_focus = true;
+    harness.step();
+    harness.step();
+    scenario::send_event(
+        &mut harness,
+        scenario::key_event(Key::Enter, egui::Modifiers::ALT),
+    );
+    scenario::send_event(&mut harness, egui::Event::Text("y".to_owned()));
+    harness.step();
+    assert_eq!(harness.state().edit.buffer, "x<br>y");
+    let painted_br = harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Text(text) if text.galley.job.text.contains("<br>"))
+    });
+    assert!(!painted_br, "no painted text shows the <br> source");
 }
 
 #[test]

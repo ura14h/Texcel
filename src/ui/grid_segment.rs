@@ -121,6 +121,8 @@ pub(super) fn draw_grid_cell_segment(
         && edit.table_id == Some(table_id)
         && edit.address == Some(cell_address);
     let mut fill_handle_rect = None;
+    // The selection outline drawn after all cells; it follows a grown editor.
+    let mut outline = (rect, selected_edges);
     if editing_this_cell {
         let editor_rect = visible_rect.shrink(3.0);
         let editor_id = editor_id(document_id, edit.session_id);
@@ -163,13 +165,12 @@ pub(super) fn draw_grid_cell_segment(
             .intersect(painter.clip_rect());
             painter.set(
                 grown_background,
-                egui::epaint::RectShape::new(
-                    grown,
-                    0.0,
-                    cell_background,
-                    Stroke::new(1.0, palette.selection),
-                    egui::StrokeKind::Inside,
-                ),
+                egui::epaint::RectShape::filled(grown, 0.0, cell_background),
+            );
+            // Outline the whole editor, so the cell's own outline never crosses its text.
+            outline = (
+                Rect::from_min_max(rect.min, Pos2::new(rect.right(), editor_bottom)),
+                [true; 4],
             );
         }
         let accessibility_label = grid_cell_accessibility_label(
@@ -433,8 +434,8 @@ pub(super) fn draw_grid_cell_segment(
     // The selection outline is painted after every cell, so no later cell covers it.
     SelectionOverlay {
         clip: painter.clip_rect(),
-        rect,
-        selected_edges,
+        rect: outline.0,
+        selected_edges: outline.1,
         fill_handle: fill_handle_rect,
     }
 }

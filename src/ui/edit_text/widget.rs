@@ -29,48 +29,86 @@ pub(super) fn show_cell_edit_widget(
                 .show(ui)
         }
         CellEditWidget::FormulaBar { width, height } => {
-            ui.scope(|ui| {
-                let radius = egui::CornerRadius::same(FORMULA_BAR_CORNER_RADIUS);
-                let visuals = ui.visuals_mut();
-                visuals.widgets.noninteractive.corner_radius = radius;
-                visuals.widgets.inactive.corner_radius = radius;
-                visuals.widgets.hovered.corner_radius = radius;
-                visuals.widgets.active.corner_radius = radius;
-                visuals.widgets.open.corner_radius = radius;
-                let font = formula_bar_font();
-                let max_height = formula_bar_max_height(ui, height);
-                let mut layouter = edit_layouter(rich, EditFont::FormulaBar);
-                // One line keeps the bar's height; more lines grow it, then scroll inside.
-                egui::ScrollArea::vertical()
-                    .id_salt(id.with("formula_bar_scroll"))
-                    .min_scrolled_height(height)
-                    .max_height(max_height)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        egui::TextEdit::multiline(text)
-                            .id(id)
-                            .return_key(None)
-                            .desired_rows(1)
-                            .desired_width(width)
-                            .font(font)
-                            .margin(egui::Margin::symmetric(8, 0))
-                            .align(Align2::LEFT_CENTER)
-                            .min_size(Vec2::new(width, height))
-                            .layouter(&mut layouter)
-                            .show(ui)
-                    })
-                    .inner
-            })
-            .inner
+            let font = formula_bar_font();
+            let line_height = ui.fonts_mut(|fonts| fonts.row_height(&font))
+                + ui.spacing().extra_text_line_spacing;
+            // The first line sits where the one-line bar shows it; more lines go below it.
+            let vertical = ((height - line_height) * 0.5).max(0.0).round() as i8;
+            let max_height = formula_bar_max_height(ui, height);
+            let mut layouter = edit_layouter(rich, EditFont::FormulaBar);
+            // When the text is taller than the editor, a solid scroll bar shows it at all
+            // times, and without the edge fade every line keeps its colour.
+            let mut scroll = egui::style::ScrollStyle::solid();
+            scroll.dormant_background_opacity = scroll.active_background_opacity;
+            scroll.dormant_handle_opacity = scroll.active_handle_opacity;
+            scroll.fade.strength = 0.0;
+            // The text leaves room for the bar, so the bar stays inside the frame.
+            let bar_space = scroll.bar_width + scroll.bar_inner_margin + scroll.bar_outer_margin;
+            let text_width = (width - 16.0 - bar_space).max(0.0);
+            // The frame goes around the scrolling area, so it stays whole while lines scroll.
+            let background = ui.painter().add(egui::Shape::Noop);
+            // The editor may float in an area that starts at its last size, so give it room
+            // to grow; only what it uses is allocated.
+            let output = ui
+                .allocate_ui(Vec2::new(width, max_height), |ui| {
+                    ui.spacing_mut().scroll = scroll;
+                    egui::ScrollArea::vertical()
+                        .id_salt(id.with("formula_bar_scroll"))
+                        .min_scrolled_height(height)
+                        .max_height(max_height)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            egui::TextEdit::multiline(text)
+                                .id(id)
+                                .return_key(None)
+                                .desired_rows(1)
+                                .desired_width(text_width)
+                                .font(font)
+                                .frame(egui::Frame::NONE.inner_margin(egui::Margin {
+                                    left: 8,
+                                    right: 8,
+                                    top: vertical,
+                                    bottom: vertical,
+                                }))
+                                .min_size(Vec2::new(text_width + 16.0, height))
+                                .layouter(&mut layouter)
+                                .show(ui)
+                        })
+                })
+                .inner;
+            let visuals = ui.visuals();
+            let stroke = if output.inner.response.has_focus() {
+                Stroke::new(1.0, visuals.selection.stroke.color)
+            } else {
+                Stroke::new(0.6, visuals.widgets.noninteractive.bg_stroke.color)
+            };
+            // The scroll area reports its largest viewport; the frame follows the shown text.
+            let frame = Rect::from_min_size(
+                output.inner_rect.min,
+                Vec2::new(width, output.inner_rect.height().min(output.content_size.y)),
+            );
+            ui.painter().set(
+                background,
+                egui::epaint::RectShape::new(
+                    frame,
+                    egui::CornerRadius::same(FORMULA_BAR_CORNER_RADIUS),
+                    visuals.extreme_bg_color,
+                    stroke,
+                    egui::StrokeKind::Inside,
+                ),
+            );
+            output.inner
         }
     }
 }
 
-/// Returns the tallest the formula bar editor grows before its text scrolls.
-pub(in crate::ui) fn formula_bar_max_height(ui: &egui::Ui, one_line_height: f32) -> f32 {
+/// Returns the tallest the formula bar editor grows before its text scrolls: whole lines
+/// plus the margins that keep the first line where the one-line bar shows it.
+fn formula_bar_max_height(ui: &egui::Ui, one_line_height: f32) -> f32 {
     let line_height = ui.fonts_mut(|fonts| fonts.row_height(&formula_bar_font()))
         + ui.spacing().extra_text_line_spacing;
-    one_line_height.max(line_height * FORMULA_BAR_MAX_LINES)
+    let margins = (one_line_height - line_height).max(0.0).round();
+    one_line_height.max(line_height * FORMULA_BAR_MAX_LINES + margins)
 }
 
 /// Replaces line-ending characters with `↲` one for one, so caret positions stay the same.
