@@ -169,6 +169,8 @@ impl TexcelApp {
             && self.workspace.active_document().is_some_and(|document| {
                 !self.cell_edit_locked(document.id) && !self.close_after_save.contains(&document.id)
             });
+        // Choose styled or source editing before the editors draw.
+        self.refresh_rich_edit(&ctx);
         let (app_shortcut, mut top_actions) = self.draw_top(
             root,
             &ctx,

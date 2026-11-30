@@ -21,7 +21,7 @@ impl TexcelApp {
             {
                 self.edit.mode = EditMode::Input;
                 self.edit.anchor_byte = 0;
-                self.edit.cursor_byte = self.edit.buffer.len();
+                self.edit.cursor_byte = self.edit.editor_text().len();
                 self.start_input_sequence(document_id, table_id, address);
                 // Move focus before the pass starts: egui drops this focus change's IME
                 // interrupt at the start of the pass. An interrupt here would make winit

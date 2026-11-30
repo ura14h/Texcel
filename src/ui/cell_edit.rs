@@ -116,11 +116,14 @@ impl TexcelApp {
             original,
             crate::document::EditTarget::Cell,
         );
-        self.edit.buffer = text;
+        // Typed text is what the editor shows; live editing escapes it in the source.
+        if !self.edit.set_editor_text(&text, (0, 0)) {
+            self.edit.rich_format_dropped = true;
+        }
         self.edit.mode = EditMode::Input;
-        self.edit.mark_buffer_changed();
-        self.edit.anchor_byte = self.edit.buffer.len();
-        self.edit.cursor_byte = self.edit.buffer.len();
+        let _ = self.refresh_edit_view_now();
+        self.edit.anchor_byte = self.edit.editor_text().len();
+        self.edit.cursor_byte = self.edit.editor_text().len();
         self.request_editor_focus = true;
         self.start_input_sequence(document_id, table_id, address);
         self.refresh_formula_references();
@@ -141,6 +144,7 @@ impl TexcelApp {
         }
         self.edit.begin(table_id, address, original, target);
         self.edit_document_id = Some(document_id);
+        let _ = self.refresh_edit_view_now();
     }
 
     /// Commits the edit buffer through the document command path.
@@ -383,41 +387,42 @@ impl TexcelApp {
     }
 
     /// Inserts a line break into the active cell edit.
-    /// Markdown cells take the `<br>` tag they are saved with; CSV cells take a real newline.
+    /// Live editing of Markdown and CSV cells takes a real line break (Markdown saves it as
+    /// `<br>`); source editing of Markdown takes the `<br>` tag itself.
     pub(super) fn insert_line_break(&mut self, ctx: &egui::Context) {
-        let Some((document_id, inserted)) = self.workspace.active_document().map(|document| {
+        let Some((document_id, markdown)) = self.workspace.active_document().map(|document| {
             let markdown = matches!(
                 document.source.as_deref(),
                 Some(crate::source::SourceDocument::Markdown(_))
             );
-            (document.id, if markdown { "<br>" } else { "\n" })
+            (document.id, markdown)
         }) else {
             return;
         };
+        let inserted = if markdown && self.edit.rich.is_none() {
+            "<br>"
+        } else {
+            "\n"
+        };
         let id = editor_id(document_id, self.edit.session_id);
-        let state = egui::widgets::text_edit::TextEditState::load(ctx, id);
-        let char_range = state
-            .as_ref()
+        let text = self.edit.editor_text().to_owned();
+        let char_range = egui::widgets::text_edit::TextEditState::load(ctx, id)
             .and_then(|state| state.cursor.char_range())
             .unwrap_or_else(|| {
-                egui::text::CCursorRange::one(egui::text::CCursor::end_of_str(&self.edit.buffer))
+                egui::text::CCursorRange::one(egui::text::CCursor::end_of_str(&text))
             });
         let range = char_range.as_sorted_char_range();
-        let char_start = range.start.0;
-        let char_end = range.end.0;
-        let byte_start = byte_index_for_char(&self.edit.buffer, char_start);
-        let byte_end = byte_index_for_char(&self.edit.buffer, char_end);
-        self.edit
-            .buffer
-            .replace_range(byte_start..byte_end, inserted);
-        self.edit.mark_buffer_changed();
-        if let Some(mut state) = state {
-            state
-                .cursor
-                .set_char_range(Some(egui::text::CCursorRange::one(
-                    egui::text::CCursor::new(char_start + inserted.chars().count()),
-                )));
-            state.store(ctx, id);
+        let byte_start = byte_index_for_char(&text, range.start.0);
+        let byte_end = byte_index_for_char(&text, range.end.0);
+        let mut updated = text;
+        updated.replace_range(byte_start..byte_end, inserted);
+        let selection = (self.edit.anchor_byte, self.edit.cursor_byte);
+        if !self.edit.set_editor_text(&updated, selection) {
+            self.edit.rich_format_dropped = true;
         }
+        let caret = byte_start + inserted.len();
+        self.edit.anchor_byte = caret;
+        self.edit.cursor_byte = caret;
+        set_editor_selection(ctx, id, self.edit.editor_text(), caret, caret);
     }
 }

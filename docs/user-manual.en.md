@@ -131,8 +131,8 @@ Each window holds one document. New Document and Open… open a new window. If t
 
 ### 4.1 Live Editing and Source Editing
 
-- **Live Editing** (default) shows formula results and renders Markdown formatting such as bold, italic, and links.
-- **Source Editing** shows the Markdown source of every cell, including formulas and marks such as `**`.
+- **Live Editing** (default) shows formula results and renders Markdown formatting such as bold, italic, and links. You also edit cells as they look: bold text stays bold and line breaks stay line breaks.
+- **Source Editing** shows the Markdown source of every cell, including formulas and marks such as `**`, and you edit that source.
 
 Switch with the button to the right of the formula bar, **Switch to Source Editing** in the View menu (**Switch to Live Editing** while in Source Editing), or Ctrl+/ (Cmd+/ on macOS). Switching does not change the document.
 
@@ -155,7 +155,9 @@ Below, "Ctrl/Cmd" means Ctrl on Windows and Linux and Cmd on macOS.
 - Enter confirms and moves down; Tab confirms and moves right. Add Shift to move the other way. ✓ in the formula bar confirms without moving.
 - Esc or ✗ in the formula bar cancels the entry and restores the previous content.
 - While you edit in the formula bar, right-click the text to Undo, Redo, Cut, Copy, Paste, or Select All.
-- Alt+Enter starts a new line inside the cell. In a Markdown document it types `<br>`, which becomes a real line break when saved as CSV or TSV.
+- Alt+Enter starts a new line inside the cell. In Live Editing you get a real line break, saved in Markdown as `<br>`; in Source Editing it types `<br>`. Saving as CSV or TSV turns it into a line break.
+- In Live Editing, select text and press Ctrl/Cmd+B (bold) or Ctrl/Cmd+I (italic) to format it. With nothing selected, the formatting applies to what you type next. Ctrl/Cmd+Z also undoes formatting changes. Marks such as `*` that you type in Live Editing are saved as plain characters.
+- Cells with images or HTML, and very long values, are edited as Markdown source even in Live Editing.
 - Delete or Backspace clears the selected cells.
 
 When you start typing on a selected cell, the arrow keys confirm the entry and move to the next cell. When you start with F2 or a double-click, the arrow keys move the text cursor.

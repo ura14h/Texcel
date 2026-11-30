@@ -585,6 +585,9 @@ fn format_shortcut_keeps_text_typed_in_the_same_frame() {
             .and_then(|document| document.active_table())
             .unwrap()
             .id;
+        // Without a selection, source editing formats the whole cell.
+        app.workspace.active_document_mut().unwrap().display_mode =
+            crate::document::DocumentDisplayMode::Source;
         app.begin_cell_edit(table_id, CellAddress::default());
         app.edit.buffer = "draft".to_owned();
         app.edit.cursor_byte = app.edit.buffer.len();

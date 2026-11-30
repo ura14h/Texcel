@@ -56,7 +56,7 @@ pub(super) fn append_markdown_layout_text(
 }
 
 /// Keeps inline code behind both light and dark grid text colors.
-fn inline_code_background(foreground: Color32) -> Color32 {
+pub(super) fn inline_code_background(foreground: Color32) -> Color32 {
     let brightness = (0.299 * f32::from(foreground.r())
         + 0.587 * f32::from(foreground.g())
         + 0.114 * f32::from(foreground.b()))

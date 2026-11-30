@@ -224,8 +224,9 @@ impl TexcelApp {
         let Some(mut state) = egui::widgets::text_edit::TextEditState::load(ctx, id) else {
             return;
         };
-        let anchor = self.edit.buffer[..self.edit.anchor_byte].chars().count();
-        let cursor = self.edit.buffer[..self.edit.cursor_byte].chars().count();
+        let text = self.edit.editor_text();
+        let anchor = local_char_offset(text, clamp_byte_boundary(text, self.edit.anchor_byte));
+        let cursor = local_char_offset(text, clamp_byte_boundary(text, self.edit.cursor_byte));
         state
             .cursor
             .set_char_range(Some(egui::text::CCursorRange::two(

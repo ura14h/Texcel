@@ -124,9 +124,11 @@ pub(super) fn draw_grid_cell_segment(
     if editing_this_cell {
         let editor_rect = visible_rect.shrink(3.0);
         let editor_id = editor_id(document_id, edit.session_id);
+        // A multi-line editor grows down over the cells below, which are painted before it.
+        let grown_background = painter.add(egui::Shape::Noop);
         let output = grid_ui
             .scope_builder(egui::UiBuilder::new().max_rect(editor_rect), |editor_ui| {
-                editor_ui.set_clip_rect(visible_rect);
+                editor_ui.set_clip_rect(painter.clip_rect());
                 editor_ui.style_mut().visuals.override_text_color = Some(palette.foreground);
                 // The in-cell editor follows the sheet zoom like the text it replaces.
                 let font_size = grid_font_size(display.scale);
@@ -145,14 +147,31 @@ pub(super) fn draw_grid_cell_segment(
                     &editor_ctx,
                     editor_id,
                     edit,
-                    CellEditWidget::Singleline {
+                    CellEditWidget::Cell {
                         width: editor_rect.width() - 2.0,
-                        frame_none: true,
                     },
                 )
             })
             .inner;
         let response = output.response;
+        let editor_bottom = response.rect.bottom() + 3.0;
+        if output.rows > 1 && editor_bottom > visible_rect.bottom() {
+            let grown = Rect::from_min_max(
+                visible_rect.min,
+                Pos2::new(visible_rect.right(), editor_bottom),
+            )
+            .intersect(painter.clip_rect());
+            painter.set(
+                grown_background,
+                egui::epaint::RectShape::new(
+                    grown,
+                    0.0,
+                    cell_background,
+                    Stroke::new(1.0, palette.selection),
+                    egui::StrokeKind::Inside,
+                ),
+            );
+        }
         let accessibility_label = grid_cell_accessibility_label(
             grid_ui.ctx(),
             table_name,

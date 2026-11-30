@@ -247,16 +247,18 @@ impl TexcelApp {
         self.text_selection = selection
             .filter(|range| range.start < range.end)
             .map(|range| {
-                let start = clamp_byte_boundary(&self.edit.buffer, range.start);
-                let end = clamp_byte_boundary(&self.edit.buffer, range.end);
+                // Offsets index the editor text: styled text in live editing, else the source.
+                let text = self.edit.editor_text();
+                let start = clamp_byte_boundary(text, range.start);
+                let end = clamp_byte_boundary(text, range.end);
                 TextSelection {
                     document_id,
                     table_id,
                     address,
                     session_id: self.edit.session_id,
                     buffer_revision: self.edit.buffer_revision,
-                    start: self.edit.buffer[..start].chars().count(),
-                    end: self.edit.buffer[..end].chars().count(),
+                    start: text[..start].chars().count(),
+                    end: text[..end].chars().count(),
                 }
             });
     }

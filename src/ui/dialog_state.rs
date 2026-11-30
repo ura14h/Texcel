@@ -143,13 +143,17 @@ pub(super) struct TextSelection {
 
 #[derive(Clone, Copy)]
 pub(super) enum CellEditWidget {
-    Singleline { width: f32, frame_none: bool },
-    FormulaBarSingleline { width: f32, height: f32 },
+    /// The in-cell editor, without a frame, wrapping at the cell width.
+    Cell { width: f32 },
+    /// The formula bar editor: one line high, growing for more lines up to a limit.
+    FormulaBar { width: f32, height: f32 },
 }
 
 pub(super) struct BoundedEditOutput {
     pub(super) response: egui::WidgetAtomResponse,
     pub(super) selection_bytes: Option<std::ops::Range<usize>>,
+    /// Laid-out lines, counting wrapped lines.
+    pub(super) rows: usize,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

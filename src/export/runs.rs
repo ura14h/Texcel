@@ -178,7 +178,10 @@ fn markdown_code_markup(text: &str) -> String {
 }
 
 // Escapes a link target and title before writing Markdown link syntax.
-fn markdown_run_link_markup(link: &crate::document::CellHyperlink, content: &str) -> String {
+pub(super) fn markdown_run_link_markup(
+    link: &crate::document::CellHyperlink,
+    content: &str,
+) -> String {
     let target = link
         .target
         .replace('(', "%28")

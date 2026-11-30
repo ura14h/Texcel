@@ -287,6 +287,8 @@ fn markdown_code_action_preserves_inline_meaning_and_literal_apostrophes() {
     document.set_source(Some(Arc::new(SourceDocument::Markdown(Arc::clone(
         &source,
     )))));
+    // Markdown markers are edited as text only in source editing.
+    document.display_mode = crate::document::DocumentDisplayMode::Source;
     let table_id = document.active_table;
     app.workspace.documents.insert(document_id, document);
 
@@ -361,6 +363,8 @@ fn markdown_modifiers_keep_literal_apostrophes() {
     document.set_source(Some(Arc::new(SourceDocument::Markdown(Arc::clone(
         &source,
     )))));
+    // Markdown markers are edited as text only in source editing.
+    document.display_mode = crate::document::DocumentDisplayMode::Source;
     let table_id = document.active_table;
     app.workspace.documents.insert(document_id, document);
 

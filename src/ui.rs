@@ -169,6 +169,7 @@ mod recovery_maintenance;
 mod recovery_ui;
 mod report_rows;
 mod retired_tables;
+mod rich_edit;
 mod row_selection;
 mod save;
 mod save_conflict;
@@ -258,6 +259,10 @@ mod scenario_tests;
 #[cfg(test)]
 #[path = "ui/grid_modes_test.rs"]
 mod grid_modes_tests;
+
+#[cfg(test)]
+#[path = "ui/rich_edit_test.rs"]
+mod rich_edit_tests;
 
 #[cfg(test)]
 #[path = "ui/sheet_selection_test.rs"]

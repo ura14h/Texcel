@@ -10,8 +10,24 @@ impl TexcelApp {
                 let view = document.view(table.id)?;
                 let address = view.active_cell();
                 let input = table.cell(address).map(|cell| &cell.input);
-                let source =
+                let mut source =
                     input.map_or_else(|| std::borrow::Cow::Borrowed(""), cell_input_source);
+                // Live editing of a Markdown cell shows the text as its editor will.
+                let live_markdown = document.display_mode
+                    == crate::document::DocumentDisplayMode::Live
+                    && matches!(
+                        document.source.as_deref(),
+                        Some(SourceDocument::Markdown(_))
+                    );
+                if live_markdown
+                    && matches!(input, Some(CellInput::Text(_)))
+                    && !(source.starts_with('=') && !table.is_string_cell(address))
+                    && source.len() <= MAX_GRID_TEXT_BYTES
+                    && let Some(rich) =
+                        crate::markdown_adapter::RichText::parse_cell_source(&source)
+                {
+                    source = std::borrow::Cow::Owned(rich.text);
+                }
                 Some((
                     document.id,
                     table.id,
@@ -30,12 +46,12 @@ impl TexcelApp {
             self.grid_focused = false;
         }
         let edit_preview = if self.edit.is_editing() {
-            text_preview(&self.edit.buffer, 120).to_owned()
+            text_preview(self.edit.editor_text(), 120).to_owned()
         } else {
             source_preview
         };
-        // The bar is one line: line breaks show as markers, as in its editor, so a multi-line
-        // value neither spills over the bar nor puts the caret on a line that is not drawn.
+        // Outside its editor the bar is one line: line breaks show as markers, one character
+        // each, so a click still maps to the same character of the editor text.
         let display_preview = line_break_markers(&edit_preview);
         let mut navigation_request = None;
         let mut begin_formula_edit = false;
@@ -45,11 +61,21 @@ impl TexcelApp {
         let mut text_menu_command = None;
         let name_box_id = name_box_id(document_id);
         let edit_ctx = ui.ctx().clone();
+        // While its text has several lines, the bar is as tall as its editor was last frame.
+        let bar_height_id = editor_id(document_id, self.edit.session_id).with("bar_height");
+        let bar_height = if is_editing_bar {
+            edit_ctx
+                .data(|data| data.get_temp::<f32>(bar_height_id))
+                .unwrap_or(CHROME_CONTROL_HEIGHT)
+                .max(CHROME_CONTROL_HEIGHT)
+        } else {
+            CHROME_CONTROL_HEIGHT
+        };
         egui::Frame::new()
             .fill(ui.visuals().extreme_bg_color)
             .inner_margin(egui::Margin::same(CHROME_EDGE_INSET))
             .show(ui, |ui| {
-                let row_size = Vec2::new(ui.available_width(), CHROME_CONTROL_HEIGHT);
+                let row_size = Vec2::new(ui.available_width(), bar_height);
                 ui.allocate_ui_with_layout(
                     row_size,
                     egui::Layout::left_to_right(egui::Align::Center),
@@ -154,7 +180,7 @@ impl TexcelApp {
                                         &edit_ctx,
                                         editor_id(document_id, self.edit.session_id),
                                         &mut self.edit,
-                                        CellEditWidget::FormulaBarSingleline {
+                                        CellEditWidget::FormulaBar {
                                             width: edit_width,
                                             height: CHROME_CONTROL_HEIGHT,
                                         },
@@ -162,6 +188,16 @@ impl TexcelApp {
                                 })
                                 .inner;
                             let response = output.response;
+                            let wanted_height = response.rect.height().clamp(
+                                CHROME_CONTROL_HEIGHT,
+                                formula_bar_max_height(ui, CHROME_CONTROL_HEIGHT),
+                            );
+                            if (wanted_height - bar_height).abs() > 0.5 {
+                                edit_ctx.data_mut(|data| {
+                                    data.insert_temp(bar_height_id, wanted_height)
+                                });
+                                edit_ctx.request_repaint();
+                            }
                             let mut selection_bytes = output.selection_bytes;
                             if secondary_press && response.hovered() {
                                 (self.edit.anchor_byte, self.edit.cursor_byte) = selection_before;
@@ -343,8 +379,9 @@ impl TexcelApp {
         );
         let local_pointer = pointer - text_origin + Vec2::new(galley.rect.left(), 0.0);
         let character = galley.cursor_from_pos(local_pointer).index.0;
-        let character = character.min(self.edit.buffer.chars().count());
-        let byte = byte_index_for_char(&self.edit.buffer, character);
+        let text = self.edit.editor_text();
+        let character = character.min(text.chars().count());
+        let byte = byte_index_for_char(text, character);
         self.edit.anchor_byte = byte;
         self.edit.cursor_byte = byte;
         self.sync_formula_editor_cursor(ctx);

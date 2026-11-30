@@ -27,7 +27,24 @@ impl GridViewportFrame<'_> {
             self.column_count,
         );
         let mut selection_overlays = Vec::new();
-        for (row, column) in &self.render_cells {
+        // Draw the cell being edited last, so a multi-line editor covers the cells below it.
+        let editing_cell = (self.state.edit.target == Some(crate::document::EditTarget::Cell)
+            && self.state.edit.table_id == Some(self.table_id))
+        .then_some(self.state.edit.address)
+        .flatten()
+        .map(|address| (address.row, address.column));
+        let render_cells = self
+            .render_cells
+            .iter()
+            .filter(|cell| Some(**cell) != editing_cell)
+            .chain(
+                editing_cell
+                    .as_ref()
+                    .filter(|editing| self.render_cells.contains(editing)),
+            )
+            .copied()
+            .collect::<Vec<_>>();
+        for (row, column) in &render_cells {
             let cell_address = CellAddress {
                 row: *row,
                 column: *column,

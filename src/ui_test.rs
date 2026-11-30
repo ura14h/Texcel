@@ -212,10 +212,7 @@ fn long_cell_editor_replaces_the_full_selection_with_a_bounded_text_widget() {
             &frame_ctx,
             editor,
             &mut edit,
-            CellEditWidget::Singleline {
-                width: 320.0,
-                frame_none: false,
-            },
+            CellEditWidget::Cell { width: 320.0 },
         );
     });
     output.textures_delta.clear();
@@ -257,10 +254,7 @@ fn long_cell_editor_routes_left_before_text_through_the_absolute_selection() {
             &frame_ctx,
             editor,
             &mut edit,
-            CellEditWidget::Singleline {
-                width: 320.0,
-                frame_none: false,
-            },
+            CellEditWidget::Cell { width: 320.0 },
         );
     });
     output.textures_delta.clear();
@@ -299,10 +293,7 @@ fn bounded_cell_editor_moves_and_holds_its_utf8_window_during_ime() {
             &frame_ctx,
             editor,
             &mut edit,
-            CellEditWidget::Singleline {
-                width: 320.0,
-                frame_none: false,
-            },
+            CellEditWidget::Cell { width: 320.0 },
         );
     });
     output.textures_delta.clear();
@@ -2117,6 +2108,12 @@ fn csv_formatted_paste_markdown_save_keeps_later_style_clear_dirty() {
     let save_revision = app.workspace.documents[&document_id].revision;
     app.save_as_to_path(document_id, markdown_path.clone());
     assert!(app.pending_saves.contains_key(&document_id));
+    // Without a selection, source editing removes the formatting from the whole cell.
+    app.workspace
+        .documents
+        .get_mut(&document_id)
+        .unwrap()
+        .display_mode = crate::document::DocumentDisplayMode::Source;
     app.begin_cell_edit(table_id, first);
     app.apply_markdown_modifier(CellFormatAction::Bold, &ctx);
     assert_eq!(app.edit.buffer, "old");

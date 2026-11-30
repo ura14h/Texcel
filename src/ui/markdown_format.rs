@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "markdown_format/rich.rs"]
+mod rich;
 #[path = "markdown_format/selection.rs"]
 mod selection;
 
@@ -49,6 +51,10 @@ impl TexcelApp {
         let Some((table_id, address)) = self.edit.table_id.zip(self.edit.address) else {
             return;
         };
+        if self.edit.rich.is_some() {
+            self.apply_rich_modifier(action, document_id, table_id, address);
+            return;
+        }
         if self
             .workspace
             .documents

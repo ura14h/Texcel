@@ -27,6 +27,7 @@ mod display;
 mod document;
 mod editing;
 mod parser;
+mod rich_text;
 mod structure;
 mod syntax;
 mod table_names;
@@ -34,6 +35,7 @@ mod view;
 
 use display::*;
 pub use display::{MarkdownCellDisplay, MarkdownDisplayRun};
+pub use rich_text::{RichStyle, RichText};
 use syntax::*;
 
 pub(crate) const MAX_MARKDOWN_BYTES: usize = 64 * 1024 * 1024;

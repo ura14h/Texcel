@@ -379,6 +379,14 @@ pub(crate) fn markdown_code_markup(value: &str) -> Option<String> {
     .then_some(markup)
 }
 
+/// Wraps already-escaped link text in Markdown inline link syntax.
+pub(crate) fn markdown_inline_link_markup(
+    link: &crate::document::CellHyperlink,
+    content: &str,
+) -> String {
+    runs::markdown_run_link_markup(link, content)
+}
+
 /// Rebuilds one Markdown cell while changing its first inline link.
 pub(crate) fn markdown_link_cell_source(
     markdown: &MarkdownDocument,

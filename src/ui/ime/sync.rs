@@ -243,29 +243,24 @@ impl TexcelApp {
         {
             return;
         }
-        let buffer_changed = self.edit.buffer != composition.buffer;
-        self.edit.buffer.clone_from(&composition.buffer);
-        let cursor_byte = clamp_byte_boundary(
-            &self.edit.buffer,
-            composition.cursor_byte.min(self.edit.buffer.len()),
-        );
-        let anchor_byte = clamp_byte_boundary(
-            &self.edit.buffer,
-            composition.anchor_byte.min(self.edit.buffer.len()),
-        );
+        // The snapshot holds the editor text: styled text in live editing, else the source.
+        self.edit.set_composing(false);
+        let selection = (self.edit.anchor_byte, self.edit.cursor_byte);
+        if !self.edit.set_editor_text(&composition.buffer, selection) {
+            self.edit.rich_format_dropped = true;
+        }
+        let text = self.edit.editor_text();
+        let cursor_byte = clamp_byte_boundary(text, composition.cursor_byte.min(text.len()));
+        let anchor_byte = clamp_byte_boundary(text, composition.anchor_byte.min(text.len()));
         self.edit.cursor_byte = cursor_byte;
         self.edit.anchor_byte = anchor_byte;
         self.edit.edit_window_start = composition.edit_window_start;
-        self.edit.set_composing(false);
-        if buffer_changed {
-            self.edit.mark_buffer_changed();
-        }
 
         // Keeps the editor undo history while clearing its private IME cursor marker.
         let mut state = egui::widgets::text_edit::TextEditState::load(ctx, composition.editor_id)
             .unwrap_or_default();
-        let cursor = cursor_character_index(&self.edit.buffer, cursor_byte);
-        let anchor = cursor_character_index(&self.edit.buffer, anchor_byte);
+        let cursor = cursor_character_index(self.edit.editor_text(), cursor_byte);
+        let anchor = cursor_character_index(self.edit.editor_text(), anchor_byte);
         state
             .cursor
             .set_char_range(Some(egui::text::CCursorRange::two(
@@ -315,7 +310,7 @@ fn snapshot_for_editor(
         table_id,
         session_id,
         editor_id,
-        buffer: edit.buffer.clone(),
+        buffer: edit.editor_text().to_owned(),
         anchor_byte: edit.anchor_byte,
         cursor_byte: edit.cursor_byte,
         edit_window_start: edit.edit_window_start,

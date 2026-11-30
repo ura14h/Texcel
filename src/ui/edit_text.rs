@@ -1,9 +1,13 @@
 use super::*;
 
+#[path = "edit_text/rich.rs"]
+mod rich;
 #[path = "edit_text/widget.rs"]
 mod widget;
-pub(super) use self::widget::line_break_markers;
+pub(super) use self::rich::set_editor_selection;
 use self::widget::show_cell_edit_widget;
+pub(super) use self::widget::{formula_bar_max_height, line_break_markers};
+pub(super) use crate::document::text_diff_range;
 
 /// Returns the source text for a cell input.
 pub(super) fn cell_input_source(input: &CellInput) -> std::borrow::Cow<'_, str> {
@@ -120,33 +124,6 @@ pub(super) fn clamp_byte_boundary(text: &str, mut byte: usize) -> usize {
     byte
 }
 
-/// Finds the changed byte range between two strings.
-pub(super) fn text_diff_range(before: &str, after: &str) -> (usize, usize, usize) {
-    let mut prefix = 0;
-    for ((before_index, before_char), (_, after_char)) in
-        before.char_indices().zip(after.char_indices())
-    {
-        if before_char != after_char {
-            break;
-        }
-        prefix = before_index + before_char.len_utf8();
-    }
-    let before_tail = &before[prefix..];
-    let after_tail = &after[prefix..];
-    let mut common_suffix = 0;
-    for (before_char, after_char) in before_tail.chars().rev().zip(after_tail.chars().rev()) {
-        if before_char != after_char {
-            break;
-        }
-        common_suffix += before_char.len_utf8();
-    }
-    (
-        prefix,
-        before.len().saturating_sub(common_suffix),
-        after.len().saturating_sub(common_suffix),
-    )
-}
-
 /// Shows an editor for a bounded section of long text.
 pub(super) fn show_bounded_edit_text(
     ui: &mut egui::Ui,
@@ -155,6 +132,21 @@ pub(super) fn show_bounded_edit_text(
     edit: &mut EditSession,
     widget: CellEditWidget,
 ) -> BoundedEditOutput {
+    // Commands earlier in this frame may have changed the source behind the styled view.
+    if edit.rich_allowed && edit.refresh_rich() != crate::document::RichRefresh::Unchanged {
+        set_editor_selection(
+            ctx,
+            id,
+            edit.editor_text(),
+            edit.anchor_byte,
+            edit.cursor_byte,
+        );
+    }
+    if edit.rich.is_some()
+        && let Some(output) = rich::show_rich_edit_text(ui, ctx, id, edit, widget)
+    {
+        return output;
+    }
     let initial_range = edit_session_window_range(edit);
     if initial_range.len() == edit.buffer.len() {
         if edit.edit_window_start.take().is_some()
@@ -181,7 +173,7 @@ pub(super) fn show_bounded_edit_text(
             }));
             egui::TextEdit::store_state(ctx, id, state);
         }
-        let output = show_cell_edit_widget(ui, &mut edit.buffer, id, widget);
+        let output = show_cell_edit_widget(ui, &mut edit.buffer, id, widget, None);
         if output.response.changed() {
             edit.mark_buffer_changed();
         }
@@ -199,6 +191,7 @@ pub(super) fn show_bounded_edit_text(
             start..end
         });
         return BoundedEditOutput {
+            rows: output.galley.rows.len(),
             response: output.response,
             selection_bytes,
         };
@@ -230,7 +223,7 @@ pub(super) fn show_bounded_edit_text(
         h_pos: None,
     }));
     egui::TextEdit::store_state(ctx, id, state);
-    let output = show_cell_edit_widget(ui, &mut window, id, widget);
+    let output = show_cell_edit_widget(ui, &mut window, id, widget, None);
     if window != before {
         let (prefix, old_end, new_end) = text_diff_range(&before, &window);
         edit.buffer.replace_range(
@@ -257,6 +250,7 @@ pub(super) fn show_bounded_edit_text(
         start..end
     });
     BoundedEditOutput {
+        rows: output.galley.rows.len(),
         response: output.response,
         selection_bytes,
     }
