@@ -153,6 +153,7 @@ pub(super) fn paint_cell_text(
     let position = cell_text_position(rect, galley.rect, style, scale);
     let painter = painter.with_clip_rect(rect.shrink(3.0 * scale));
     painter.galley(position, galley.clone(), base_color);
+    paint_strikethroughs(&painter, &galley, position);
     if !style.wrap_text && has_explicit_lines {
         paint_horizontal_overflow_markers(
             &painter,
@@ -185,7 +186,9 @@ fn constrain_cell_text_layout(
         let inner_height = (rect.height()
             - super::grid_geometry::GRID_CELL_TEXT_VERTICAL_PADDING * scale)
             .max(line_height);
-        let visible_rows = (inner_height / line_height).floor() as usize;
+        // Half a pixel of slack keeps a row measured for N lines at N lines after the
+        // fractional row heights of a zoomed sheet are summed and subtracted.
+        let visible_rows = ((inner_height + 0.5) / line_height).floor() as usize;
         job.wrap.max_rows = if style.wrap_text {
             job.wrap.max_rows.min(visible_rows.max(1))
         } else {

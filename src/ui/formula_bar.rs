@@ -252,12 +252,14 @@ impl TexcelApp {
                             );
                             // Live editing shows the cell's formatting here too.
                             let galley = preview.galley(ui);
+                            let galley_pos = preview_rect.left_center()
+                                + Vec2::new(8.0, -galley.rect.height() * 0.5);
                             preview_painter.galley(
-                                preview_rect.left_center()
-                                    + Vec2::new(8.0, -galley.rect.height() * 0.5),
-                                galley,
+                                galley_pos,
+                                galley.clone(),
                                 ui.visuals().text_color(),
                             );
+                            paint_strikethroughs(&preview_painter, &galley, galley_pos);
                             let response = response
                                 .on_hover_text(text(self.language, "formula-source-tooltip"));
                             response.widget_info(|| {

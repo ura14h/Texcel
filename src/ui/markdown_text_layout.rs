@@ -39,7 +39,7 @@ pub(super) fn append_markdown_layout_text(
         color,
         italics: style.italic,
         strikethrough: if style.strike {
-            Stroke::new(1.0, color)
+            strike_marker(color)
         } else {
             Stroke::NONE
         },
@@ -53,6 +53,109 @@ pub(super) fn append_markdown_layout_text(
     }
     let text = visualize_invisibles(text, show_invisibles);
     job.append(text.as_ref(), 0.0, format);
+}
+
+/// Marks struck-through text without letting egui draw the line: egui places it from the
+/// first font's metrics, which misses Japanese glyphs that the baseline tweak moves.
+/// [`paint_strikethroughs`] draws it through the glyphs as they are drawn.
+pub(crate) fn strike_marker(color: Color32) -> Stroke {
+    Stroke::new(0.0, color)
+}
+
+// Reports whether a section stroke is the strikethrough marker.
+fn is_strike_marker(stroke: Stroke) -> bool {
+    stroke.width == 0.0 && stroke.color != Color32::TRANSPARENT
+}
+
+/// Draws the strikethrough of marked text through the middle of its drawn glyphs.
+pub(crate) fn paint_strikethroughs(
+    painter: &egui::Painter,
+    galley: &egui::Galley,
+    galley_pos: Pos2,
+) {
+    let job = &galley.job;
+    if !job
+        .sections
+        .iter()
+        .any(|section| is_strike_marker(section.format.strikethrough))
+    {
+        return;
+    }
+    let characters = job.text.char_indices().collect::<Vec<_>>();
+    let mut next_char = 0;
+    let mut section = 0;
+    for placed in &galley.rows {
+        // One struck run: left, right, sum of glyph middles, glyph count, line stroke.
+        let mut run: Option<(f32, f32, f32, f32, Stroke)> = None;
+        let finish = |run: Option<(f32, f32, f32, f32, Stroke)>| {
+            if let Some((left, right, middle_sum, count, stroke)) = run
+                && count > 0.0
+            {
+                let y = galley_pos.y + placed.pos.y + middle_sum / count;
+                let x = galley_pos.x + placed.pos.x;
+                painter.line_segment([Pos2::new(x + left, y), Pos2::new(x + right, y)], stroke);
+            }
+        };
+        for glyph in &placed.row.glyphs {
+            // Match the glyph to its character; an overflow mark keeps the last section.
+            if let Some(offset) = characters[next_char.min(characters.len())..]
+                .iter()
+                .take(4)
+                .position(|(_, character)| *character == glyph.chr)
+            {
+                let byte = characters[next_char + offset].0;
+                next_char += offset + 1;
+                while section + 1 < job.sections.len()
+                    && job.sections[section].byte_range.end.0 <= byte
+                {
+                    section += 1;
+                }
+            }
+            let format = &job.sections[section].format;
+            if !is_strike_marker(format.strikethrough) {
+                finish(run.take());
+                continue;
+            }
+            let stroke = Stroke::new(
+                (format.font_id.size / GRID_TEXT_SIZE).max(1.0),
+                format.strikethrough.color,
+            );
+            // The middle of the drawn glyph, or of its line box for a blank.
+            let middle = if glyph.uv_rect.is_nothing() {
+                glyph.pos.y - glyph.font_ascent + glyph.font_height * 0.5
+            } else {
+                glyph.pos.y + glyph.uv_rect.offset.y + glyph.uv_rect.size.y * 0.5
+            };
+            let inked = !glyph.uv_rect.is_nothing();
+            match &mut run {
+                Some((_, right, middle_sum, count, run_stroke)) if *run_stroke == stroke => {
+                    *right = glyph.max_x();
+                    if inked {
+                        *middle_sum += middle;
+                        *count += 1.0;
+                    }
+                }
+                _ => {
+                    finish(run.take());
+                    run = Some((
+                        glyph.pos.x,
+                        glyph.max_x(),
+                        if inked { middle } else { 0.0 },
+                        if inked { 1.0 } else { 0.0 },
+                        stroke,
+                    ));
+                }
+            }
+        }
+        finish(run.take());
+        if placed.ends_with_newline
+            && characters
+                .get(next_char)
+                .is_some_and(|(_, character)| *character == '\n')
+        {
+            next_char += 1;
+        }
+    }
 }
 
 /// Keeps inline code behind both light and dark grid text colors.

@@ -19,14 +19,16 @@ pub(super) fn show_cell_edit_widget(
             let font_size = egui::TextStyle::Body.resolve(ui.style()).size;
             let mut layouter = edit_layouter(rich, EditFont::Grid(font_size));
             // Enter commits through the app's key handling; Alt+Enter inserts line breaks.
-            egui::TextEdit::multiline(text)
+            let output = egui::TextEdit::multiline(text)
                 .id(id)
                 .return_key(None)
                 .desired_rows(1)
                 .desired_width(width)
                 .frame(egui::Frame::NONE)
                 .layouter(&mut layouter)
-                .show(ui)
+                .show(ui);
+            paint_editor_strikethroughs(ui, &output);
+            output
         }
         CellEditWidget::FormulaBar { width, height } => {
             let font = formula_bar_font();
@@ -58,7 +60,7 @@ pub(super) fn show_cell_edit_widget(
                         .max_height(max_height)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
-                            egui::TextEdit::multiline(text)
+                            let output = egui::TextEdit::multiline(text)
                                 .id(id)
                                 .return_key(None)
                                 .desired_rows(1)
@@ -72,7 +74,9 @@ pub(super) fn show_cell_edit_widget(
                                 }))
                                 .min_size(Vec2::new(text_width + 16.0, height))
                                 .layouter(&mut layouter)
-                                .show(ui)
+                                .show(ui);
+                            paint_editor_strikethroughs(ui, &output);
+                            output
                         })
                 })
                 .inner;
@@ -100,6 +104,15 @@ pub(super) fn show_cell_edit_widget(
             output.inner
         }
     }
+}
+
+// Draws an editor's strikethrough through its drawn glyphs, inside the editor's text area.
+fn paint_editor_strikethroughs(ui: &egui::Ui, output: &egui::text_edit::TextEditOutput) {
+    paint_strikethroughs(
+        &ui.painter().with_clip_rect(output.text_clip_rect),
+        &output.galley,
+        output.galley_pos,
+    );
 }
 
 /// Returns the tallest the formula bar editor grows before its text scrolls: whole lines
@@ -219,7 +232,7 @@ fn styled_layout_job(
             ..Default::default()
         };
         if style.strike {
-            format.strikethrough = Stroke::new(1.0, color);
+            format.strikethrough = strike_marker(color);
         }
         if style.code {
             format.background = inline_code_background(color);
