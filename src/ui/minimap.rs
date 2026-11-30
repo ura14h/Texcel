@@ -109,6 +109,7 @@ impl TexcelApp {
                                 body_size: MINIMAP_TEXT_SIZE,
                                 // Each table is a box with its name; its cells are not drawn.
                                 table_placeholders: true,
+                                fonts: FontRole::Sheet,
                             },
                         );
                         for (start, rect) in &output.table_rects {

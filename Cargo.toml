@@ -22,6 +22,7 @@ markup5ever_rcdom = "=0.5.0-unofficial"
 libc = "=0.2.191"
 fluent-templates = { version = "=0.15.1", default-features = false, features = ["macros", "walkdir"] }
 encoding_rs = "=0.8.44"
+fontdb = { version = "=0.24.0", default-features = false, features = ["std", "fs", "memmap"] }
 ironcalc_base = "=0.9.1"
 pulldown-cmark = "=0.13.0"
 regex = "=1.13.1"
@@ -29,6 +30,7 @@ quick-xml = "=0.41.0"
 rfd = "=0.15.4"
 serde = { version = "=1.0.229", features = ["derive", "rc"] }
 serde_json = "=1.0.145"
+skrifa = { version = "=0.44.0", default-features = false, features = ["std"] }
 sha2 = "=0.11.1"
 same-file = { version = "=1.0.6", optional = true }
 sys-locale = "=0.3.2"

@@ -53,9 +53,9 @@ pub(super) struct LanguageControls<'a> {
     pub(super) selected: &'a mut LanguageChoice,
 }
 
-/// Text size and editing-display choices edited on the settings page.
+/// Sheet text size and editing-display choices edited on the settings page.
 pub(super) struct DisplayControls<'a> {
-    pub(super) ui_font_points: &'a mut f32,
+    pub(super) sheet_font_points: &'a mut f32,
     pub(super) show_invisibles: &'a mut bool,
     pub(super) minimap_width: &'a mut crate::settings::MinimapWidth,
 }
@@ -73,7 +73,7 @@ pub(super) fn draw_appearance_page(
         selected: language_choice,
     } = language_controls;
     let DisplayControls {
-        ui_font_points,
+        sheet_font_points,
         show_invisibles,
         minimap_width,
     } = display;
@@ -107,7 +107,7 @@ pub(super) fn draw_appearance_page(
                 let font_width = (width - size_width - visual::SPACE_8).max(60.0);
                 egui::ComboBox::from_id_salt("texcel_font_preset")
                     .selected_text(match font_preset {
-                        FontPreset::Auto => text(language, "settings-font-auto"),
+                        FontPreset::System => text(language, "settings-font-system"),
                         FontPreset::Default => text(language, "settings-font-default"),
                         FontPreset::NotoSansJp => text(language, "settings-font-noto"),
                     })
@@ -116,8 +116,8 @@ pub(super) fn draw_appearance_page(
                         visual::prepare_context_menu(ui);
                         ui.selectable_value(
                             font_preset,
-                            FontPreset::Auto,
-                            text(language, "settings-font-auto"),
+                            FontPreset::System,
+                            text(language, "settings-font-system"),
                         );
                         ui.selectable_value(
                             font_preset,
@@ -130,7 +130,7 @@ pub(super) fn draw_appearance_page(
                             text(language, "settings-font-noto"),
                         );
                     });
-                ui_font_points_selector(ui, ui_font_points, size_width, language);
+                sheet_font_points_selector(ui, sheet_font_points, size_width, language);
             });
             font_preview(ui, language);
         });
@@ -159,28 +159,37 @@ pub(super) fn draw_appearance_page(
     });
 }
 
-/// Picks the interface text size in points from the offered list.
-fn ui_font_points_selector(
+/// Picks the sheet text size in points from the offered list.
+fn sheet_font_points_selector(
     ui: &mut egui::Ui,
-    ui_font_points: &mut f32,
+    sheet_font_points: &mut f32,
     width: f32,
     language: Language,
 ) {
-    let label = text(language, "settings-ui-font-size");
+    let label = text(language, "settings-sheet-font-size");
     let points_text = |points: f32| {
-        Message::new("settings-ui-font-points")
-            .with_text("points", format!("{points:.0}"))
+        Message::new("settings-sheet-font-points")
+            .with_text("points", points_label(points))
             .resolve(language)
     };
-    let response = egui::ComboBox::from_id_salt("texcel_ui_font_points")
-        .selected_text(points_text(*ui_font_points))
+    let response = egui::ComboBox::from_id_salt("texcel_sheet_font_points")
+        .selected_text(points_text(*sheet_font_points))
         .width(width)
         .show_ui(ui, |ui| {
             visual::prepare_context_menu(ui);
-            for points in crate::settings::ui_font_point_choices() {
-                ui.selectable_value(ui_font_points, points, points_text(points));
+            for points in crate::settings::sheet_font_point_choices() {
+                ui.selectable_value(sheet_font_points, points, points_text(points));
             }
         })
         .response;
     response.on_hover_text(label);
+}
+
+/// Writes a size without a trailing ".0", keeping half points such as 10.5.
+pub(super) fn points_label(points: f32) -> String {
+    if points.fract() == 0.0 {
+        format!("{points:.0}")
+    } else {
+        format!("{points:.1}")
+    }
 }

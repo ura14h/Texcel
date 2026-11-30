@@ -14,10 +14,11 @@ use serde::{Deserialize, Serialize};
 mod path_serde;
 use self::path_serde::recent_paths_serde;
 
-/// Version 2 keeps no per-file view settings: Markdown and CSV cannot carry them, so a file
-/// opens the same way every time. A file of another version, such as version 1 that held
-/// them, is not read.
-const SETTINGS_VERSION: u32 = 2;
+/// Version 3 keeps no per-file view settings: Markdown and CSV cannot carry them, so a file
+/// opens the same way every time. It sets the sheet's text size instead of the UI's, which
+/// follows the OS. A file of another version, such as version 2 with the UI text size or
+/// version 1 with per-file view settings, is not read.
+const SETTINGS_VERSION: u32 = 3;
 const MAX_SETTINGS_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -32,8 +33,9 @@ pub enum ThemeChoice {
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FontPreset {
+    /// The OS standard UI fonts, with Noto for any glyph they lack.
     #[default]
-    Auto,
+    System,
     Default,
     NotoSansJp,
 }
@@ -85,25 +87,25 @@ pub struct AppPreferences {
     pub language: LanguageChoice,
     pub theme: ThemeChoice,
     pub font_preset: FontPreset,
-    /// Text size in typographic points for everything but the sheet: menus, bars, tabs,
-    /// status, dialogs. `ui_font_points_to_logical` turns it into egui's logical points.
-    pub ui_font_points: f32,
+    /// The sheet's text size at 100% zoom, in typographic points. `font_points_to_logical`
+    /// turns it into egui's logical points.
+    pub sheet_font_points: f32,
     pub show_invisibles: bool,
     pub minimap_width: MinimapWidth,
 }
 
-/// The smallest UI text size the settings accept, in points.
-pub const MIN_UI_FONT_POINTS: f32 = 6.0;
-/// The largest UI text size the settings accept, in points.
-pub const MAX_UI_FONT_POINTS: f32 = 24.0;
-/// The text sizes offered in Settings, in points.
-pub const UI_FONT_POINT_CHOICES: [f32; 12] = [
+/// The smallest sheet text size the settings accept, in points.
+pub const MIN_SHEET_FONT_POINTS: f32 = 6.0;
+/// The largest sheet text size the settings accept, in points.
+pub const MAX_SHEET_FONT_POINTS: f32 = 24.0;
+/// The sheet text sizes offered in Settings, in points.
+pub const SHEET_FONT_POINT_CHOICES: [f32; 12] = [
     6.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0,
 ];
 
-/// Follows the platform's standard UI text size: 13 pt on macOS, 9 pt on Windows, 11 pt
-/// elsewhere.
-pub fn default_ui_font_points() -> f32 {
+/// The platform's standard UI text size, which the UI always uses: 13 pt on macOS, 9 pt on
+/// Windows, 11 pt elsewhere.
+pub fn ui_font_points() -> f32 {
     if cfg!(target_os = "macos") {
         13.0
     } else if cfg!(target_os = "windows") {
@@ -113,10 +115,20 @@ pub fn default_ui_font_points() -> f32 {
     }
 }
 
-/// Lists the offered sizes, adding the platform default (13 pt on macOS) when it is missing.
-pub fn ui_font_point_choices() -> Vec<f32> {
-    let mut choices = UI_FONT_POINT_CHOICES.to_vec();
-    let default = default_ui_font_points();
+/// The sheet's default size: 14 logical points, the size the sheet had before it could be
+/// set. That is 14 pt on macOS and 10.5 pt where 96 logical points make an inch.
+pub fn default_sheet_font_points() -> f32 {
+    if cfg!(target_os = "macos") {
+        14.0
+    } else {
+        10.5
+    }
+}
+
+/// Lists the offered sheet sizes, adding the platform default when it is missing.
+pub fn sheet_font_point_choices() -> Vec<f32> {
+    let mut choices = SHEET_FONT_POINT_CHOICES.to_vec();
+    let default = default_sheet_font_points();
     if !choices.contains(&default) {
         choices.push(default);
         choices.sort_by(f32::total_cmp);
@@ -127,7 +139,7 @@ pub fn ui_font_point_choices() -> Vec<f32> {
 /// Converts points to egui's logical points. macOS already counts one logical point per
 /// typographic point; Windows and Linux lay out at 96 logical points per inch. The OS display
 /// scale is applied by egui on top, so the size follows DPI and scaling changes by itself.
-pub fn ui_font_points_to_logical(points: f32) -> f32 {
+pub fn font_points_to_logical(points: f32) -> f32 {
     if cfg!(target_os = "macos") {
         points
     } else {
@@ -141,8 +153,8 @@ impl Default for AppPreferences {
         Self {
             language: LanguageChoice::System,
             theme: ThemeChoice::System,
-            font_preset: FontPreset::Auto,
-            ui_font_points: default_ui_font_points(),
+            font_preset: FontPreset::System,
+            sheet_font_points: default_sheet_font_points(),
             show_invisibles: false,
             minimap_width: MinimapWidth::default(),
         }
@@ -338,9 +350,9 @@ struct SettingsVersion {
 
 /// Rejects invalid setting values before they are saved.
 fn validate_settings(settings: &SettingsFile) -> Result<(), crate::i18n::Message> {
-    if !(MIN_UI_FONT_POINTS..=MAX_UI_FONT_POINTS).contains(&settings.app.ui_font_points) {
+    if !(MIN_SHEET_FONT_POINTS..=MAX_SHEET_FONT_POINTS).contains(&settings.app.sheet_font_points) {
         return Err(crate::i18n::Message::new(
-            "status-settings-ui-font-size-out-of-range",
+            "status-settings-sheet-font-size-out-of-range",
         ));
     }
     Ok(())

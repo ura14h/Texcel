@@ -1,11 +1,15 @@
 use super::*;
 
 impl TexcelApp {
-    // Builds the screen state with the OS theme and an empty Markdown document.
-    pub fn new(creation: &eframe::CreationContext<'_>) -> Self {
+    // Builds the screen state with the OS theme and an empty Markdown document. `fonts` are
+    // the OS fonts, or the search still running for them.
+    pub fn new(
+        creation: &eframe::CreationContext<'_>,
+        fonts: crate::system_fonts::StartupFonts,
+    ) -> Self {
         #[cfg(target_os = "macos")]
         crate::macos_app::register(creation.egui_ctx.clone());
-        let mut app = Self::new_with_settings_path(creation, app_settings_path());
+        let mut app = Self::new_with_settings_and_fonts(creation, app_settings_path(), fonts);
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         match crate::native_menu::NativeMenu::new(creation, app.language) {
             Ok(menu) => app.native_menu = Some(menu),
@@ -20,10 +24,24 @@ impl TexcelApp {
         app
     }
 
-    // Create the app, load settings, and prepare its worker state.
+    // Create the app with only the bundled fonts, so test text looks the same on every machine.
+    #[cfg(test)]
     pub(super) fn new_with_settings_path(
         creation: &eframe::CreationContext<'_>,
         settings_path: Option<std::path::PathBuf>,
+    ) -> Self {
+        Self::new_with_settings_and_fonts(
+            creation,
+            settings_path,
+            crate::system_fonts::StartupFonts::Ready(crate::system_fonts::SystemFonts::default()),
+        )
+    }
+
+    // Create the app, load settings, and prepare its worker state.
+    pub(super) fn new_with_settings_and_fonts(
+        creation: &eframe::CreationContext<'_>,
+        settings_path: Option<std::path::PathBuf>,
+        fonts: crate::system_fonts::StartupFonts,
     ) -> Self {
         let recovery_root = settings_path
             .as_ref()
@@ -39,8 +57,6 @@ impl TexcelApp {
         creation.egui_ctx.set_theme(egui::ThemePreference::System);
         ime::pass_focus::track_pass_focus(&creation.egui_ctx);
         let language = crate::i18n::resolve_language(LanguageChoice::System);
-        let installed_font_preset = resolved_font_preset(FontPreset::Auto, language);
-        install_texcel_grid_fonts(&creation.egui_ctx, installed_font_preset);
         let (settings_worker, settings_error) = match settings_path {
             Some(path) => match SettingsWorker::new(path) {
                 Ok(worker) => (Some(worker), None),
@@ -86,9 +102,12 @@ impl TexcelApp {
             theme: ThemeChoice::System,
             language_choice: LanguageChoice::System,
             language,
-            font_preset: FontPreset::Auto,
-            installed_font_preset,
-            ui_font_points: crate::settings::default_ui_font_points(),
+            font_preset: FontPreset::System,
+            installed_font_preset: None,
+            system_fonts: None,
+            system_font_loader: None,
+            startup_window_shown: false,
+            sheet_font_points: crate::settings::default_sheet_font_points(),
             sheet_zoom: SheetZoom::default(),
             grid_character_width: crate::document::REFERENCE_CHARACTER_WIDTH,
             completion_notices: BTreeMap::new(),
@@ -272,6 +291,15 @@ impl TexcelApp {
             last_load_progress_frame: None,
             next_job_id: 0,
         };
+        match fonts {
+            crate::system_fonts::StartupFonts::Ready(system) => app.system_fonts = Some(system),
+            crate::system_fonts::StartupFonts::Pending(loader) => {
+                // The root opens as the small startup window until the fonts arrive.
+                app.system_font_loader = Some(loader);
+                app.startup_window_shown = true;
+            }
+        }
+        app.sync_fonts(&creation.egui_ctx);
         let startup_status = app.status.take();
         if let Err(message) = app.create_new_document(text(app.language, "document-default-name")) {
             app.status = Some(message);

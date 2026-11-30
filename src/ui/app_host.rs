@@ -90,6 +90,11 @@ impl eframe::App for TexcelAppHost {
     /// Advances shared workers once from the root viewport.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         with_host(self.id, |host| {
+            // Nothing starts before the OS fonts are installed: documents measure their
+            // columns with the fonts they will be drawn in.
+            if !host.app.poll_system_fonts(ctx) {
+                return;
+            }
             let viewport = host.root_viewport;
             let close_requested = ctx.input(|input| input.viewport().close_requested());
             if host.app.app_exit_ready {
@@ -190,6 +195,11 @@ impl eframe::App for TexcelAppHost {
     /// Draws the root and registers deferred child viewports for other documents.
     fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = root.ctx().clone();
+        let fonts_ready = with_host(self.id, |host| host.app.poll_system_fonts(&ctx));
+        if !fonts_ready {
+            startup_window::draw_startup_message(root);
+            return;
+        }
         let plan = with_host(self.id, |host| {
             host.settle_root_window(&ctx);
             let viewport = host.root_viewport;

@@ -52,7 +52,11 @@ fn parse_markdown_builds_blocks_for_the_supported_syntax() {
 // Wraps long table cells so the table stays within the width it is drawn at.
 fn long_table_cells_wrap_within_the_available_width() {
     let ctx = egui::Context::default();
-    install_texcel_grid_fonts(&ctx, crate::settings::FontPreset::Auto);
+    install_texcel_fonts(
+        &ctx,
+        crate::settings::FontPreset::Default,
+        &crate::system_fonts::SystemFonts::default(),
+    );
     let sentence = "a long sentence that keeps going ".repeat(12);
     let blocks = parse_markdown(&format!(
         "| File | Notes |\n| --- | --- |\n| `tables.md` | {sentence} |\n"
@@ -66,6 +70,7 @@ fn long_table_cells_wrap_within_the_available_width() {
             MarkdownViewStyle {
                 body_size: 6.0,
                 table_placeholders: false,
+                fonts: FontRole::Sheet,
             },
         );
         table = drawn.table_rects.first().map(|(_, rect)| *rect);
@@ -90,7 +95,11 @@ fn table_columns_shrink_only_when_they_do_not_fit() {
 /// Draws Markdown at one width and returns where each text run ended up on screen.
 fn drawn_text(markdown: &str, width: f32) -> (Vec<(String, Rect)>, Rect) {
     let ctx = egui::Context::default();
-    install_texcel_grid_fonts(&ctx, crate::settings::FontPreset::Auto);
+    install_texcel_fonts(
+        &ctx,
+        crate::settings::FontPreset::Default,
+        &crate::system_fonts::SystemFonts::default(),
+    );
     let blocks = parse_markdown(markdown);
     let mut table = Rect::NOTHING;
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -101,6 +110,7 @@ fn drawn_text(markdown: &str, width: f32) -> (Vec<(String, Rect)>, Rect) {
             MarkdownViewStyle {
                 body_size: 6.0,
                 table_placeholders: false,
+                fonts: FontRole::Sheet,
             },
         );
         table = drawn

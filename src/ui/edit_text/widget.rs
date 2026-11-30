@@ -33,13 +33,13 @@ pub(super) fn show_cell_edit_widget(
                 visuals.widgets.hovered.corner_radius = radius;
                 visuals.widgets.active.corner_radius = radius;
                 visuals.widgets.open.corner_radius = radius;
-                let mut layouter = line_break_marker_layouter(Some(FontId::monospace(14.0)));
+                let mut layouter = line_break_marker_layouter(Some(formula_bar_font()));
                 let has_break = has_line_break(text);
                 let mut editor = egui::TextEdit::singleline(text)
                     .id(id)
                     .return_key(None)
                     .desired_width(width)
-                    .font(FontId::monospace(14.0))
+                    .font(formula_bar_font())
                     .margin(egui::Margin::symmetric(8, 0))
                     .align(Align2::LEFT_CENTER)
                     .min_size(Vec2::new(width, height));

@@ -40,9 +40,16 @@ pub struct TexcelApp {
     pub(super) language_choice: LanguageChoice,
     pub(super) language: Language,
     pub(super) font_preset: FontPreset,
-    pub(super) installed_font_preset: FontPreset,
-    pub(super) ui_font_points: f32,
-    /// This window's sheet zoom; the UI text size never changes it.
+    /// The sheet preset whose fonts egui holds; `None` until the OS fonts are known.
+    pub(super) installed_font_preset: Option<FontPreset>,
+    /// The OS standard fonts; `None` while the startup search is still running.
+    pub(super) system_fonts: Option<crate::system_fonts::SystemFonts>,
+    /// The startup font search, kept until it answers.
+    pub(super) system_font_loader: Option<crate::system_fonts::SystemFontLoader>,
+    /// The root shows the startup message instead of a document while the fonts load.
+    pub(super) startup_window_shown: bool,
+    pub(super) sheet_font_points: f32,
+    /// This window's sheet zoom; the sheet text size scales it, the UI never does.
     pub(super) sheet_zoom: SheetZoom,
     /// Width of one half-width grid monospace character at 100%, the column width unit.
     pub(super) grid_character_width: f64,

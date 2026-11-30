@@ -529,3 +529,74 @@ fn open_in_host(harness: &mut Harness<'_, TexcelAppHost>, path: &Path) -> Docume
         std::thread::sleep(Duration::from_millis(5));
     }
 }
+
+#[test]
+// Verify that startup shows only the English message until the OS fonts arrive, and then opens
+// the queued file and fits its columns with the installed fonts.
+fn startup_waits_for_system_fonts_before_opening_documents() {
+    use egui_kittest::kittest::Queryable as _;
+    let directory = crate::ui::tests::TestDirectory::new();
+    let path = directory.0.join("startup.md");
+    fs::write(&path, "| Name | Value |\n| --- | --- |\n| 日本語 | 1 |\n")
+        .expect("write a Markdown fixture");
+    let path = fs::canonicalize(path).expect("canonicalize fixture");
+    let settings_path = directory.0.join("settings.json");
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    let open_path = path.clone();
+    let mut harness = Harness::builder()
+        .with_size([1000.0, 700.0])
+        .allow_missing_glyphs()
+        .build_eframe(move |creation| {
+            creation.egui_ctx.set_embed_viewports(false);
+            let loader = crate::system_fonts::SystemFontLoader::from_receiver(receiver);
+            let mut app = TexcelApp::new_with_settings_and_fonts(
+                creation,
+                Some(settings_path),
+                crate::system_fonts::StartupFonts::Pending(loader),
+            );
+            app.queue_open_paths(vec![open_path]);
+            TexcelAppHost::new(app, creation.egui_ctx.viewport_id())
+        });
+    harness.run_steps(5);
+    assert!(
+        harness.query_by_label(crate::ui::STARTUP_MESSAGE).is_some(),
+        "the startup message shows while the fonts load"
+    );
+    with_host(harness.state().id, |host| {
+        assert_eq!(host.app.installed_font_preset, None);
+        assert!(host.app.file_backings.is_empty(), "no file opens yet");
+        assert_eq!(host.app.queued_open_paths.len(), 1);
+    });
+
+    sender
+        .send(crate::system_fonts::SystemFonts::default())
+        .expect("deliver the fonts");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        harness.step();
+        let opened = with_host(harness.state().id, |host| {
+            host.app
+                .file_backings
+                .values()
+                .any(|backing| backing.path == path)
+                && host.app.opening_fits.is_empty()
+                && host.app.queued_open_paths.is_empty()
+        });
+        if opened {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the file opens once the fonts arrive"
+        );
+    }
+    harness.run_steps(2);
+    assert!(harness.query_by_label(crate::ui::STARTUP_MESSAGE).is_none());
+    with_host(harness.state().id, |host| {
+        assert_eq!(
+            host.app.installed_font_preset,
+            Some(crate::settings::FontPreset::System)
+        );
+        assert!(!host.app.startup_window_shown);
+    });
+}

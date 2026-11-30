@@ -21,7 +21,6 @@ fn settings_page_renders_in_light_and_dark() {
     {
         let ctx = harness.ctx.clone();
         let app = harness.state_mut();
-        app.ui_font_points = visual::BODY_SIZE;
         app.theme = ThemeChoice::Light;
         app.settings_window_open = true;
         app.apply_appearance(&ctx);
@@ -218,13 +217,12 @@ fn settings_remain_reachable_at_max_zoom_in_a_small_window() {
     {
         let ctx = harness.ctx.clone();
         let app = harness.state_mut();
-        app.ui_font_points = 21.0;
         app.theme = ThemeChoice::Light;
         app.settings_window_open = true;
         app.apply_appearance(&ctx);
     }
     harness.step();
-    // The first pass measures the Settings modal at its current zoom level.
+    // The first pass measures the Settings modal at the UI scale.
     harness.step();
     let area = harness
         .ctx
@@ -240,7 +238,7 @@ fn settings_remain_reachable_at_max_zoom_in_a_small_window() {
                 && (rect.width() - 112.0).abs() < 1.0
                 && (rect.height() - visual::BUTTON_HEIGHT).abs() < 1.0
         })
-        .expect("Settings keeps a visible Close button at maximum zoom");
+        .expect("Settings keeps a visible Close button");
     assert!(
         area.contains_rect(close),
         "Settings Close remains within its modal: area={area:?}, close={:?}",
@@ -266,10 +264,12 @@ fn settings_language_is_applied_without_clipping_at_small_size() {
         app.language_choice = crate::settings::LanguageChoice::Japanese;
         app.language = crate::i18n::Language::Japanese;
         crate::i18n::set_context_language(&ctx, app.language);
-        app.ui_font_points = 21.0;
         app.settings_window_open = true;
         app.apply_appearance(&ctx);
     }
+    // The modal is placed from its previous size, so a language that changes its height
+    // shows it out of place for one frame; the check is made once it has settled.
+    harness.step();
     harness.step();
     assert_eq!(harness.state().language, crate::i18n::Language::Japanese);
     assert_settings_window_is_inside_viewport(&harness);
@@ -281,6 +281,7 @@ fn settings_language_is_applied_without_clipping_at_small_size() {
         crate::i18n::set_context_language(&ctx, app.language);
         app.apply_appearance(&ctx);
     }
+    harness.step();
     harness.step();
     assert_eq!(harness.state().language, crate::i18n::Language::English);
     assert_settings_window_is_inside_viewport(&harness);

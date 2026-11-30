@@ -14,7 +14,7 @@ Texcel is written in Rust with [egui](https://github.com/emilk/egui) and runs on
 - **CSV and TSV.** Delimiter, character encoding (including Shift_JIS / CP932), line endings, and quoting are kept when you save.
 - **XLSX, ODS, and HTML import.** Each sheet or table becomes a Markdown table. A report lists anything that could not be carried over, such as colors, borders, or merged cells. Texcel never writes back to XLSX, ODS, or HTML.
 - **Safe saving.** Files are written to a temporary file and then swapped in. If another app changed the file since you opened it, Texcel asks before overwriting. Unsaved work is restored after a crash.
-- **One window per document**, light and dark themes, English and Japanese UI, and bundled Noto Sans CJK fonts for mixed Japanese and English text.
+- **One window per document**, light and dark themes, English and Japanese UI, and the operating system's standard UI fonts, with bundled Noto Sans CJK fonts filling in for mixed Japanese and English text.
 
 What Texcel keeps and loses for each format is described in [docs/basic-spec.md](docs/basic-spec.md) (section 9).
 
@@ -90,7 +90,7 @@ The zips are written to `target/dist/`.
 
 ## Status
 
-Texcel 0.4.0 is an early release. Automated tests cover editing, formulas, file formats, saving, and undo. It has been built and run on macOS (arm64); the Intel part of the universal macOS app has only been started under Rosetta 2, not on an Intel Mac. On Windows, the release cross-built with MinGW-w64 has been started and has opened Markdown and XLSX files dropped onto its window, and the menu and shortcuts work in the new document windows. The Linux build, real Japanese IME input on Linux, and screen readers have not been checked yet. See section 12 of [docs/detail-spec.md](docs/detail-spec.md) for details.
+Texcel 0.4.0 is an early release. Automated tests cover editing, formulas, file formats, saving, and undo. It has been built and run on macOS (arm64); the Intel part of the universal macOS app has only been started under Rosetta 2, not on an Intel Mac. On Windows, the release cross-built with MinGW-w64 has been started and has opened Markdown and XLSX files dropped onto its window, and the menu and shortcuts work in the new document windows. The operating system's fonts have been checked on macOS only; on Windows and Linux they have not. The Linux build, real Japanese IME input on Linux, and screen readers have not been checked yet. See section 12 of [docs/detail-spec.md](docs/detail-spec.md) for details.
 
 ## License
 

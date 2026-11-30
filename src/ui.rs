@@ -128,6 +128,7 @@ mod file_result_load;
 mod file_result_save;
 mod file_result_structure;
 mod file_results;
+mod font_setup;
 mod format_actions;
 mod formula_reference_actions;
 mod formula_reference_input;
@@ -152,6 +153,10 @@ mod markdown_cell_layout;
 mod markdown_display;
 mod markdown_format;
 mod markdown_text_layout;
+mod startup_window;
+pub use startup_window::{
+    DOCUMENT_WINDOW_MIN_SIZE, DOCUMENT_WINDOW_SIZE, STARTUP_MESSAGE, STARTUP_WINDOW_SIZE,
+};
 mod markdown_view;
 mod minimap;
 mod open_queue;
@@ -183,6 +188,7 @@ use self::app_misc::*;
 use self::cell_paint::*;
 use self::dialog_state::*;
 use self::edit_text::*;
+use self::font_setup::*;
 use self::formula_references::*;
 use self::grid_accessibility::*;
 use self::grid_context::*;

@@ -320,7 +320,11 @@ fn bounded_cell_editor_moves_and_holds_its_utf8_window_during_ime() {
 // Verify that both-mode formatting and Markdown breaks increase automatic row height.
 fn both_mode_and_markdown_breaks_expand_automatic_row_height() {
     let ctx = egui::Context::default();
-    install_texcel_grid_fonts(&ctx, FontPreset::Default);
+    install_texcel_fonts(
+        &ctx,
+        FontPreset::Default,
+        &crate::system_fonts::SystemFonts::default(),
+    );
     let mut output = ctx.run_ui(egui::RawInput::default(), |_| ());
     output.textures_delta.clear();
 
@@ -502,7 +506,7 @@ fn appearance_changes_keep_the_active_edit_session_and_selection_state() {
     app.edit.buffer = "編集中の下書き".to_owned();
     let session_id = app.edit.session_id;
     app.font_preset = FontPreset::NotoSansJp;
-    app.ui_font_points = 17.0;
+    app.sheet_font_points = 17.0;
     app.theme = ThemeChoice::Dark;
     app.apply_appearance(&ctx);
     let mut output = ctx.run_ui(
@@ -533,7 +537,7 @@ fn appearance_changes_keep_the_active_edit_session_and_selection_state() {
     assert_eq!(document.view(table_id).unwrap().scroll, scroll);
     assert_eq!(app.edit.session_id, session_id);
     assert_eq!(app.edit.buffer, "編集中の下書き");
-    assert_eq!(app.installed_font_preset, FontPreset::NotoSansJp);
+    assert_eq!(app.installed_font_preset, Some(FontPreset::NotoSansJp));
 }
 
 #[test]
@@ -552,7 +556,7 @@ fn zoom_shortcuts_change_the_sheet_zoom_and_leave_cell_edits_untouched() {
     app.grid_row_layouts
         .insert((document_id, table_id), row_layout);
     let ui_zoom = app.ui_zoom();
-    let saved_font_size = app.snapshot_settings().app.ui_font_points;
+    let saved_font_size = app.snapshot_settings().app.sheet_font_points;
     let mut frame = eframe::Frame::_new_kittest();
     let mut time = 0.0;
     run_frame(
@@ -569,7 +573,10 @@ fn zoom_shortcuts_change_the_sheet_zoom_and_leave_cell_edits_untouched() {
         (ctx.zoom_factor() - ui_zoom).abs() < 0.001,
         "the UI scale stays"
     );
-    assert_eq!(app.snapshot_settings().app.ui_font_points, saved_font_size);
+    assert_eq!(
+        app.snapshot_settings().app.sheet_font_points,
+        saved_font_size
+    );
     let row_layout = &app.grid_row_layouts[&(document_id, table_id)];
     assert_eq!(row_layout.scale, app.grid_scale());
     assert_ne!(
@@ -1701,7 +1708,7 @@ fn kittest_checks_appearance_and_saves_pngs_when_wgpu_is_available() {
         let session_id = app.edit.session_id;
         app.font_preset = FontPreset::NotoSansJp;
         app.theme = ThemeChoice::Dark;
-        app.ui_font_points = 16.0;
+        app.sheet_font_points = 16.0;
         let document = &app.workspace.documents[&document_id];
         let view = document.view(table_id).unwrap();
         (
@@ -1757,7 +1764,9 @@ fn kittest_checks_appearance_and_saves_pngs_when_wgpu_is_available() {
         .memory(|memory| memory.area_rect(Id::unique("texcel_appearance_settings")));
     assert!(appearance_rect.is_some_and(|rect| rect.width() > 300.0 && rect.height() > 400.0));
     assert!(harness.ctx.style_of(harness.ctx.theme()).visuals.dark_mode);
-    assert!((harness.ctx.zoom_factor() - 16.0 / visual::BODY_SIZE).abs() < 0.01);
+    // The UI keeps the OS standard size; the sheet text size scales only the grid.
+    assert!((harness.ctx.zoom_factor() - ui_zoom()).abs() < 0.01);
+    assert!((harness.state().grid_scale() - sheet_scale(16.0, 1.0) / ui_zoom()).abs() < 0.001);
     {
         let app = harness.state();
         let document = &app.workspace.documents[&document_id];
@@ -1767,7 +1776,7 @@ fn kittest_checks_appearance_and_saves_pngs_when_wgpu_is_available() {
         assert_eq!(document.view(table_id).unwrap().scroll, scroll);
         assert_eq!(app.edit.session_id, session_id);
         assert_eq!(app.edit.buffer, "未確定の日本語入力");
-        assert_eq!(app.installed_font_preset, FontPreset::NotoSansJp);
+        assert_eq!(app.installed_font_preset, Some(FontPreset::NotoSansJp));
     }
 
     let render_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1821,44 +1830,39 @@ fn invisible_markers_and_font_fallback_order_are_display_only() {
 
     let fallback = vec!["egui-latin".to_owned(), "egui-mono".to_owned()];
     assert_eq!(
-        font_fallback_order(FontPreset::Default, &fallback, "noto", false),
+        font_fallback_order(FontPreset::Default, &fallback, "noto", &[], false),
         ["egui-latin", "egui-mono", "noto"]
     );
     assert_eq!(
-        font_fallback_order(FontPreset::Default, &fallback, "noto-bold", true),
+        font_fallback_order(FontPreset::Default, &fallback, "noto-bold", &[], true),
         ["noto-bold", "egui-latin", "egui-mono"]
     );
     assert_eq!(
-        font_fallback_order(FontPreset::NotoSansJp, &fallback, "noto", false),
+        font_fallback_order(FontPreset::NotoSansJp, &fallback, "noto", &[], false),
         ["noto", "egui-latin", "egui-mono"]
     );
 }
 
 #[test]
-// Verify that automatic fonts follow the active language and explicit choices stay fixed.
-fn automatic_font_preset_tracks_language_changes() {
+// Verify that the sheet font no longer follows the language: the OS preset and explicit choices
+// stay as chosen in either language.
+fn sheet_font_preset_does_not_follow_language_changes() {
     let ctx = egui::Context::default();
     let mut app = new_app(&ctx);
-    app.apply_app_preferences(
-        &ctx,
-        &AppPreferences {
-            language: crate::settings::LanguageChoice::Japanese,
-            font_preset: FontPreset::Auto,
-            ..AppPreferences::default()
-        },
-    );
-    assert_eq!(app.font_preset, FontPreset::Auto);
-    assert_eq!(app.installed_font_preset, FontPreset::NotoSansJp);
-
-    app.apply_app_preferences(
-        &ctx,
-        &AppPreferences {
-            language: crate::settings::LanguageChoice::English,
-            font_preset: FontPreset::Auto,
-            ..AppPreferences::default()
-        },
-    );
-    assert_eq!(app.installed_font_preset, FontPreset::Default);
+    for language in [
+        crate::settings::LanguageChoice::Japanese,
+        crate::settings::LanguageChoice::English,
+    ] {
+        app.apply_app_preferences(
+            &ctx,
+            &AppPreferences {
+                language,
+                font_preset: FontPreset::System,
+                ..AppPreferences::default()
+            },
+        );
+        assert_eq!(app.installed_font_preset, Some(FontPreset::System));
+    }
 
     app.apply_app_preferences(
         &ctx,
@@ -1868,7 +1872,7 @@ fn automatic_font_preset_tracks_language_changes() {
             ..AppPreferences::default()
         },
     );
-    assert_eq!(app.installed_font_preset, FontPreset::Default);
+    assert_eq!(app.installed_font_preset, Some(FontPreset::Default));
 }
 
 #[test]
@@ -3356,7 +3360,11 @@ fn ime_click_alt_enter_and_manual_scroll_keep_their_event_semantics() {
 // Verify that wrapped row height changes preserve the view anchor and selection.
 fn wrapped_rows_keep_the_view_anchor_and_selected_row_position() {
     let ctx = egui::Context::default();
-    install_texcel_grid_fonts(&ctx, FontPreset::Default);
+    install_texcel_fonts(
+        &ctx,
+        FontPreset::Default,
+        &crate::system_fonts::SystemFonts::default(),
+    );
     ctx.run_ui(egui::RawInput::default(), |_| ())
         .textures_delta
         .clear();

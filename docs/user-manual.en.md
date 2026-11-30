@@ -291,12 +291,14 @@ Settings… is in the Texcel menu on macOS (Cmd+,) and in the File menu on Windo
 | --- | --- |
 | App language | System, English, 日本語 |
 | Theme | System, Light, Dark |
-| Font | Automatic (match language), Default, Noto Sans JP |
-| Interface text size | The box right of Font. Text size in points for everything but the sheet: menus, formula bar, sheet tabs, status bar, and dialogs. The default follows the operating system |
+| Sheet font | System, Default, Noto Sans JP. Used for cells, row and column headers, the formula bar's text, and the minimap. The default, System, is the operating system's UI font (SF and Hiragino Sans on macOS, Segoe UI and Yu Gothic UI on Windows) |
+| Sheet text size | The box right of Sheet font. Text size in points of the sheet at 100% zoom. The sheet zoom applies on top of it |
 | Show invisible characters | Show spaces, tabs, and line breaks as marks |
 | Minimap width | Wide, Medium, Narrow |
 
 Restore Defaults, at the lower left of the dialog, puts every setting above back to its default.
+
+Text outside the sheet, such as menus, buttons, and dialogs, uses the operating system's UI font at its standard size (13 pt on macOS, 9 pt on Windows, 11 pt on Linux). Settings do not change it. The formula bar uses the sheet font, but its size stays with the rest of the window and does not follow the sheet zoom.
 
 ## 12. Closing, quitting, and recovered work
 
@@ -357,7 +359,7 @@ On macOS, use Cmd instead of Ctrl, except where Control is written.
 | Windows | `%APPDATA%\Texcel\` |
 | Linux | `$XDG_CONFIG_HOME/Texcel/` (`~/.config/Texcel/` if unset) |
 
-`settings.json` holds the settings. The `recovery` folder holds work saved in case Texcel stops unexpectedly. The settings record only app-wide choices, such as the language, theme, display font, and text size, and the recently used files. Nothing about how a single file is shown, such as its column widths, is recorded.
+`settings.json` holds the settings. `system-fonts.json` records where the operating system's fonts were found. The `recovery` folder holds work saved in case Texcel stops unexpectedly. The settings record only app-wide choices, such as the language, theme, sheet font, and sheet text size, and the recently used files. Nothing about how a single file is shown, such as its column widths, is recorded.
 
 ## 15. Uninstalling
 

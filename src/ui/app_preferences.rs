@@ -18,7 +18,7 @@ impl TexcelApp {
             language: self.language_choice,
             theme: self.theme,
             font_preset: self.font_preset,
-            ui_font_points: self.ui_font_points,
+            sheet_font_points: self.sheet_font_points,
             show_invisibles: self.show_invisibles,
             minimap_width: self.minimap_width,
         }

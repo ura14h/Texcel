@@ -217,7 +217,7 @@ impl TexcelApp {
                                 preview_rect.left_center() + Vec2::new(8.0, 0.0),
                                 Align2::LEFT_CENTER,
                                 &display_preview,
-                                FontId::monospace(14.0),
+                                formula_bar_font(),
                                 ui.visuals().text_color(),
                             );
                             let response = response
@@ -333,7 +333,7 @@ impl TexcelApp {
         let galley = ui.fonts_mut(|fonts| {
             fonts.layout_no_wrap(
                 preview.to_owned(),
-                FontId::monospace(14.0),
+                formula_bar_font(),
                 ui.visuals().text_color(),
             )
         });

@@ -124,3 +124,15 @@ pub(super) fn grid_character_width(ctx: &egui::Context) -> f64 {
         crate::document::REFERENCE_CHARACTER_WIDTH
     }
 }
+
+/// egui's scale for everything but the sheet: the OS standard UI text size over the 14-point
+/// text roles. The UI has no size setting of its own.
+pub(super) fn ui_zoom() -> f32 {
+    crate::settings::font_points_to_logical(crate::settings::ui_font_points()) / visual::BODY_SIZE
+}
+
+/// The sheet's size before the UI scale is cancelled: the sheet text size over the 14-point
+/// grid text, times the window's zoom.
+pub(super) fn sheet_scale(sheet_font_points: f32, zoom: f32) -> f32 {
+    crate::settings::font_points_to_logical(sheet_font_points) / visual::BODY_SIZE * zoom
+}

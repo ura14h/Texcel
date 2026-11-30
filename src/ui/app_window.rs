@@ -1,28 +1,32 @@
 use super::*;
 
 impl TexcelApp {
-    /// Converts the UI text size into egui's scale for every widget outside the sheet.
+    /// Converts the OS standard UI text size into egui's scale for everything but the sheet.
     pub(super) fn ui_zoom(&self) -> f32 {
-        crate::settings::ui_font_points_to_logical(self.ui_font_points) / visual::BODY_SIZE
+        ui_zoom()
     }
 
-    /// Returns the factor the grid applies on top of the UI scale to show this window's zoom.
+    /// Returns the factor the grid applies on top of the UI scale: the sheet text size and
+    /// this window's zoom. Dividing by the UI scale cancels the zoom egui applies everywhere.
     pub(super) fn grid_scale(&self) -> f32 {
-        self.sheet_zoom.0 / self.ui_zoom()
+        sheet_scale(self.sheet_font_points, self.sheet_zoom.0) / self.ui_zoom()
     }
 
-    /// Updates the app-wide UI text size and applies it to every window.
-    pub(super) fn set_ui_font_points(&mut self, ctx: &egui::Context, size: f32) {
-        let next = size.round().clamp(
-            crate::settings::MIN_UI_FONT_POINTS,
-            crate::settings::MAX_UI_FONT_POINTS,
-        );
-        if (next - self.ui_font_points).abs() < f32::EPSILON {
+    /// Updates the app-wide sheet text size and applies it to every window.
+    pub(super) fn set_sheet_font_points(&mut self, ctx: &egui::Context, size: f32) {
+        if !size.is_finite() {
             return;
         }
-        self.ui_font_points = next;
+        let next = size.clamp(
+            crate::settings::MIN_SHEET_FONT_POINTS,
+            crate::settings::MAX_SHEET_FONT_POINTS,
+        );
+        if (next - self.sheet_font_points).abs() < f32::EPSILON {
+            return;
+        }
+        self.sheet_font_points = next;
         self.font_layout_generation = self.font_layout_generation.saturating_add(1);
-        self.mark_app_preference_change(AppPreferenceField::UiFontSize);
+        self.mark_app_preference_change(AppPreferenceField::SheetFontSize);
         self.apply_appearance(ctx);
         self.invalidate_shared_window_appearance(ctx);
     }

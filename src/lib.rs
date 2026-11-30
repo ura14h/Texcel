@@ -22,6 +22,7 @@ pub(crate) mod recovery;
 pub(crate) mod settings;
 pub(crate) mod source;
 pub(crate) mod structure;
+pub mod system_fonts;
 pub mod ui;
 pub(crate) mod xlsx_adapter;
 

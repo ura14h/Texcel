@@ -522,6 +522,7 @@ fn settings_reset_restores_the_app_defaults() {
     harness.state_mut().show_invisibles = true;
     harness.state_mut().font_preset = crate::settings::FontPreset::NotoSansJp;
     harness.state_mut().minimap_width = crate::settings::MinimapWidth::Narrow;
+    harness.state_mut().sheet_font_points = 20.0;
     harness.step();
     assert_eq!(harness.state().theme, ThemeChoice::Dark);
 
@@ -533,7 +534,7 @@ fn settings_reset_restores_the_app_defaults() {
     assert_eq!(app.font_preset, defaults.font_preset);
     assert_eq!(app.language_choice, defaults.language);
     assert_eq!(app.show_invisibles, defaults.show_invisibles);
-    assert_eq!(app.ui_font_points, defaults.ui_font_points);
+    assert_eq!(app.sheet_font_points, defaults.sheet_font_points);
     assert_eq!(app.minimap_width, defaults.minimap_width);
 }
 

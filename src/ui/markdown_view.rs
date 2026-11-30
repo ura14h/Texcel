@@ -17,6 +17,8 @@ pub(super) struct MarkdownViewStyle {
     pub(super) body_size: f32,
     /// Leaves each table as an empty box for the caller to label, instead of drawing cells.
     pub(super) table_placeholders: bool,
+    /// The UI's fonts for Help, the sheet's for the minimap, which shows document content.
+    pub(super) fonts: FontRole,
 }
 
 /// Where the drawn tables landed, in document order.
@@ -63,7 +65,7 @@ fn show_block(
             let scale =
                 [1.7, 1.4, 1.2, 1.05, 1.0, 0.95][usize::from(level.saturating_sub(1)).min(5)];
             ui.add_space(size * 0.4);
-            let mut job = inline_job(ui, inline, size * scale, true);
+            let mut job = inline_job(ui, inline, size * scale, true, style.fonts);
             job.wrap.max_width = ui.available_width();
             ui.add(egui::Label::new(job).wrap());
             if *level <= 2 {
@@ -71,7 +73,7 @@ fn show_block(
             }
         }
         Block::Paragraph(inline) => {
-            let mut job = inline_job(ui, inline, size, false);
+            let mut job = inline_job(ui, inline, size, false, style.fonts);
             job.wrap.max_width = ui.available_width();
             ui.add(egui::Label::new(job).wrap());
         }
@@ -89,7 +91,7 @@ fn show_block(
                         egui::Label::new(
                             egui::RichText::new(marker)
                                 .size(size)
-                                .family(grid_font_family(false)),
+                                .family(style.fonts.text(false)),
                         ),
                     );
                     ui.vertical(|ui| {
@@ -110,7 +112,7 @@ fn show_block(
                     ui.label(
                         egui::RichText::new(text)
                             .size(size * 0.95)
-                            .family(grid_mono_font_family(false)),
+                            .family(style.fonts.mono(false)),
                     );
                 });
         }
@@ -148,7 +150,7 @@ fn show_block(
             alignments,
             rows,
         } => {
-            let rect = show_table(ui, alignments, rows, size, index);
+            let rect = show_table(ui, alignments, rows, (size, style.fonts), index);
             output.table_rects.push((*source_start, rect));
         }
         Block::Rule => {
@@ -163,14 +165,14 @@ fn show_table(
     ui: &mut egui::Ui,
     alignments: &[pulldown_cmark::Alignment],
     rows: &[Vec<Inline>],
-    size: f32,
+    (size, fonts): (f32, FontRole),
     index: usize,
 ) -> Rect {
     let columns = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
     let mut natural = vec![0.0_f32; columns];
     for (row_index, row) in rows.iter().enumerate() {
         for (column, cell) in row.iter().enumerate() {
-            let mut job = inline_job(ui, cell, size, row_index == 0);
+            let mut job = inline_job(ui, cell, size, row_index == 0, fonts);
             job.wrap.max_width = f32::INFINITY;
             let width = ui.painter().layout_job(job).size().x;
             natural[column] = natural[column].max(width);
@@ -196,7 +198,7 @@ fn show_table(
             row.iter()
                 .enumerate()
                 .map(|(column, cell)| {
-                    let mut job = inline_job(ui, cell, size, row_index == 0);
+                    let mut job = inline_job(ui, cell, size, row_index == 0, fonts);
                     job.wrap.max_width = widths[column];
                     job.halign = aligns[column];
                     ui.painter().layout_job(job)
@@ -271,14 +273,20 @@ pub(super) fn fit_column_widths(natural: &[f32], room: f32, minimum: f32) -> Vec
 }
 
 // Lay out inline runs with their marks at one text size.
-fn inline_job(ui: &egui::Ui, inline: &Inline, size: f32, bold: bool) -> egui::text::LayoutJob {
+fn inline_job(
+    ui: &egui::Ui,
+    inline: &Inline,
+    size: f32,
+    bold: bool,
+    fonts: FontRole,
+) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
     let text_color = ui.visuals().text_color();
     for span in inline {
         let family = if span.code {
-            grid_mono_font_family(bold || span.bold)
+            fonts.mono(bold || span.bold)
         } else {
-            grid_font_family(bold || span.bold)
+            fonts.text(bold || span.bold)
         };
         let color = if span.link {
             ui.visuals().hyperlink_color

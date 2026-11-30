@@ -3,6 +3,7 @@
 
 use eframe::egui;
 use std::path::PathBuf;
+use std::time::Duration;
 
 /// Loads a small native icon from the generated platform artwork.
 fn window_icon() -> Option<egui::IconData> {
@@ -21,9 +22,30 @@ fn window_icon() -> Option<egui::IconData> {
 
 // Start the native Texcel window with its default size and renderer.
 fn main() -> eframe::Result {
-    let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size([1120.0, 760.0])
-        .with_min_inner_size([760.0, 500.0])
+    // Look for the OS fonts first. A short wait lets the usual launch open straight into a
+    // document; a longer search opens a small window with a startup message instead.
+    let font_loader = texcel::system_fonts::SystemFontLoader::start(
+        texcel::system_fonts::system_font_cache_path(),
+    );
+    let startup_fonts = match font_loader.wait(Duration::from_millis(300)) {
+        Some(fonts) => texcel::system_fonts::StartupFonts::Ready(fonts),
+        None => texcel::system_fonts::StartupFonts::Pending(font_loader),
+    };
+    let fonts_pending = matches!(
+        startup_fonts,
+        texcel::system_fonts::StartupFonts::Pending(_)
+    );
+    let mut viewport = egui::ViewportBuilder::default();
+    viewport = if fonts_pending {
+        viewport
+            .with_inner_size(texcel::ui::STARTUP_WINDOW_SIZE)
+            .with_resizable(false)
+    } else {
+        viewport
+            .with_inner_size(texcel::ui::DOCUMENT_WINDOW_SIZE)
+            .with_min_inner_size(texcel::ui::DOCUMENT_WINDOW_MIN_SIZE)
+    };
+    viewport = viewport
         .with_drag_and_drop(true)
         .with_app_id("net.homeunix.hio.app.Texcel");
     if let Some(icon) = window_icon() {
@@ -32,6 +54,7 @@ fn main() -> eframe::Result {
     let mut options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         viewport,
+        centered: fonts_pending,
         ..Default::default()
     };
     #[cfg(target_os = "macos")]
@@ -57,7 +80,7 @@ fn main() -> eframe::Result {
         "Texcel",
         options,
         Box::new(move |creation| {
-            let mut app = texcel::ui::TexcelApp::new(creation);
+            let mut app = texcel::ui::TexcelApp::new(creation, startup_fonts);
             app.queue_open_paths(startup_paths);
             let host = texcel::ui::TexcelAppHost::new(app, creation.egui_ctx.viewport_id());
             Ok(Box::new(host))

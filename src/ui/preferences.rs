@@ -5,7 +5,7 @@ pub(super) enum AppPreferenceField {
     Language,
     Theme,
     FontPreset,
-    UiFontSize,
+    SheetFontSize,
     ShowInvisibles,
     MinimapWidth,
 }
@@ -15,7 +15,7 @@ pub(super) struct AppPreferenceChanges {
     pub(super) language: bool,
     pub(super) theme: bool,
     pub(super) font_preset: bool,
-    pub(super) ui_font_points: bool,
+    pub(super) sheet_font_points: bool,
     pub(super) show_invisibles: bool,
     pub(super) minimap_width: bool,
 }

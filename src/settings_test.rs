@@ -65,7 +65,7 @@ fn settings_roundtrip_preserves_app_preferences() {
     let mut settings = SettingsFile::default();
     settings.app.language = LanguageChoice::Japanese;
     settings.app.font_preset = FontPreset::NotoSansJp;
-    settings.app.ui_font_points = 16.0;
+    settings.app.sheet_font_points = 10.5;
     settings.app.minimap_width = MinimapWidth::Wide;
     settings.recent_files.push(PathBuf::from("/tmp/data.csv"));
     save_settings(&path, settings).expect("save settings");
@@ -78,7 +78,7 @@ fn settings_roundtrip_preserves_app_preferences() {
     let loaded = load_settings(&path).expect("load settings");
     assert_eq!(loaded.app.language, LanguageChoice::Japanese);
     assert_eq!(loaded.app.font_preset, FontPreset::NotoSansJp);
-    assert_eq!(loaded.app.ui_font_points, 16.0);
+    assert_eq!(loaded.app.sheet_font_points, 10.5);
     assert_eq!(loaded.app.minimap_width, MinimapWidth::Wide);
     assert_eq!(loaded.recent_files, [PathBuf::from("/tmp/data.csv")]);
 }
@@ -114,7 +114,7 @@ fn missing_corrupt_and_other_version_settings_never_replace_source_data() {
     let missing = load_settings(&path).expect("missing settings are defaults");
     assert_eq!(missing.schema_version, SETTINGS_VERSION);
     assert_eq!(missing.app.theme, ThemeChoice::System);
-    assert_eq!(missing.app.font_preset, FontPreset::Auto);
+    assert_eq!(missing.app.font_preset, FontPreset::System);
 
     fs::write(&path, b"not-json").expect("write corrupt settings");
     assert!(
@@ -127,7 +127,8 @@ fn missing_corrupt_and_other_version_settings_never_replace_source_data() {
 
     // Another version is not read and gives the defaults without an error, so nothing is
     // reported; the file stays until the next save writes the current format.
-    for version in [1, 99] {
+    // Version 2 kept the UI text size, which now follows the OS.
+    for version in [1, 2, 99] {
         let other = format!(r#"{{"schema_version":{version},"app":{{"theme":"dark"}}}}"#);
         fs::write(&path, &other).expect("write settings of another version");
         let loaded = load_settings(&path).expect("another version gives the defaults");
@@ -162,27 +163,28 @@ fn settings_path_normalization_is_lexical() {
 }
 
 #[test]
-/// Offers the requested point sizes plus the platform default, and converts points to egui's
-/// logical units per platform.
-fn ui_font_points_offer_the_platform_default_and_convert_per_platform() {
-    let choices = ui_font_point_choices();
-    for points in UI_FONT_POINT_CHOICES {
+/// Offers the requested sheet sizes plus the platform default, and converts points to egui's
+/// logical units per platform. The default sheet size keeps the former 14 logical points.
+fn sheet_font_points_offer_the_platform_default_and_convert_per_platform() {
+    let choices = sheet_font_point_choices();
+    for points in SHEET_FONT_POINT_CHOICES {
         assert!(choices.contains(&points));
     }
-    assert!(choices.contains(&default_ui_font_points()));
+    assert!(choices.contains(&default_sheet_font_points()));
+    assert_eq!(font_points_to_logical(default_sheet_font_points()), 14.0);
     assert!(choices.windows(2).all(|pair| pair[0] < pair[1]));
     let expected = if cfg!(target_os = "macos") {
         12.0
     } else {
         16.0
     };
-    assert_eq!(ui_font_points_to_logical(12.0), expected);
+    assert_eq!(font_points_to_logical(12.0), expected);
 }
 
 #[test]
-/// Ignores the old pixel-based text size so it is not read as points.
-fn old_pixel_text_size_is_not_read_as_points() {
+/// Ignores the removed UI text size so it is not read as the sheet's.
+fn removed_ui_text_size_is_not_read_as_the_sheet_size() {
     let preferences: AppPreferences =
-        serde_json::from_str(r#"{"ui_font_size": 20.0}"#).expect("old settings still parse");
-    assert_eq!(preferences.ui_font_points, default_ui_font_points());
+        serde_json::from_str(r#"{"ui_font_points": 20.0}"#).expect("old settings still parse");
+    assert_eq!(preferences.sheet_font_points, default_sheet_font_points());
 }

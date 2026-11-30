@@ -17,7 +17,9 @@ impl TexcelApp {
             AppPreferenceField::Language => self.app_preference_changes.language = true,
             AppPreferenceField::Theme => self.app_preference_changes.theme = true,
             AppPreferenceField::FontPreset => self.app_preference_changes.font_preset = true,
-            AppPreferenceField::UiFontSize => self.app_preference_changes.ui_font_points = true,
+            AppPreferenceField::SheetFontSize => {
+                self.app_preference_changes.sheet_font_points = true
+            }
             AppPreferenceField::ShowInvisibles => {
                 self.app_preference_changes.show_invisibles = true;
             }
@@ -37,7 +39,7 @@ impl TexcelApp {
             self.language,
             self.font_preset,
             self.theme,
-            self.ui_font_points,
+            self.sheet_font_points,
             self.show_invisibles,
         );
         self.language_choice = preferences.language;
@@ -45,8 +47,8 @@ impl TexcelApp {
         if self.font_preset != preferences.font_preset {
             self.font_preset = preferences.font_preset;
         }
-        if (self.ui_font_points - preferences.ui_font_points).abs() > f32::EPSILON {
-            self.ui_font_points = preferences.ui_font_points;
+        if (self.sheet_font_points - preferences.sheet_font_points).abs() > f32::EPSILON {
+            self.sheet_font_points = preferences.sheet_font_points;
             self.font_layout_generation = self.font_layout_generation.saturating_add(1);
         }
         self.theme = preferences.theme;
@@ -57,7 +59,7 @@ impl TexcelApp {
             || before.1 != self.language
             || before.2 != self.font_preset
             || before.3 != self.theme
-            || (before.4 - self.ui_font_points).abs() > f32::EPSILON
+            || (before.4 - self.sheet_font_points).abs() > f32::EPSILON
             || before.5 != self.show_invisibles;
         if changed {
             self.invalidate_shared_window_appearance(ctx);
@@ -84,14 +86,21 @@ impl TexcelApp {
         ctx.request_repaint();
     }
 
-    /// Updates the egui theme and the UI text scale from current preferences.
-    pub(super) fn apply_appearance(&mut self, ctx: &egui::Context) {
-        let font_preset = resolved_font_preset(self.font_preset, self.language);
-        if font_preset != self.installed_font_preset {
-            install_texcel_grid_fonts(ctx, font_preset);
-            self.installed_font_preset = font_preset;
+    /// Installs the UI and sheet fonts once the OS fonts are known or the sheet preset changes.
+    /// Until the startup search answers, egui keeps its own fonts.
+    pub(super) fn sync_fonts(&mut self, ctx: &egui::Context) {
+        if let Some(system) = &self.system_fonts
+            && self.installed_font_preset != Some(self.font_preset)
+        {
+            install_texcel_fonts(ctx, self.font_preset, system);
+            self.installed_font_preset = Some(self.font_preset);
             self.font_layout_generation = self.font_layout_generation.saturating_add(1);
         }
+    }
+
+    /// Updates the egui theme, the fonts, and the UI text scale from current preferences.
+    pub(super) fn apply_appearance(&mut self, ctx: &egui::Context) {
+        self.sync_fonts(ctx);
         ctx.options_mut(|options| {
             options.fallback_theme = egui::Theme::Light;
             // The zoom shortcuts change the sheet zoom, never the UI scale.
@@ -249,10 +258,10 @@ impl TexcelApp {
             } else {
                 loaded.font_preset
             },
-            ui_font_points: if self.app_preference_changes.ui_font_points {
-                self.ui_font_points
+            sheet_font_points: if self.app_preference_changes.sheet_font_points {
+                self.sheet_font_points
             } else {
-                loaded.ui_font_points
+                loaded.sheet_font_points
             },
             show_invisibles: if self.app_preference_changes.show_invisibles {
                 self.show_invisibles

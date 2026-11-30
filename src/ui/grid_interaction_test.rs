@@ -1321,9 +1321,9 @@ fn cell_physical_width(harness: &Harness<'_, TexcelApp>, label: &str) -> f32 {
     rect.width() * harness.ctx.pixels_per_point()
 }
 
-/// Sheet zoom resizes the grid, while the UI text size leaves the sheet at the same size.
+/// Sheet zoom and the sheet text size resize the grid, while the UI scale stays.
 #[test]
-fn sheet_zoom_and_ui_text_size_are_independent() {
+fn sheet_zoom_and_sheet_text_size_scale_only_the_sheet() {
     let mut harness = grid_harness(3, 3);
     let base = cell_physical_width(&harness, "B2");
 
@@ -1343,13 +1343,22 @@ fn sheet_zoom_and_ui_text_size_are_independent() {
 
     harness.state_mut().set_sheet_zoom(1.0);
     let ctx = harness.ctx.clone();
-    harness.state_mut().set_ui_font_points(&ctx, 20.0);
+    let larger = crate::settings::default_sheet_font_points() * 1.5;
+    harness.state_mut().set_sheet_font_points(&ctx, larger);
     harness.run_steps(3);
-    assert!((harness.ctx.zoom_factor() - 20.0 / visual::BODY_SIZE).abs() < 0.001);
-    let after_ui_size = cell_physical_width(&harness, "B2");
     assert!(
-        (after_ui_size - base).abs() < 1.0,
-        "the UI text size keeps the sheet size: {base} -> {after_ui_size}"
+        (harness.ctx.zoom_factor() - ui_zoom()).abs() < 0.001,
+        "the sheet text size keeps the UI scale"
+    );
+    let after_sheet_size = cell_physical_width(&harness, "B2");
+    assert!(
+        (after_sheet_size / base - 1.5).abs() < 0.05,
+        "1.5 times the sheet text size widens the cell as much: {base} -> {after_sheet_size}"
+    );
+    assert_eq!(
+        harness.state().sheet_zoom.0,
+        1.0,
+        "the sheet text size is not the zoom"
     );
 }
 

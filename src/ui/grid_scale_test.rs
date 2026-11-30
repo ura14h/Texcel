@@ -51,7 +51,11 @@ fn grid_character_width_measures_the_bundled_monospace_font() {
         crate::document::REFERENCE_CHARACTER_WIDTH,
         "the reference width is used before the grid fonts exist"
     );
-    install_texcel_grid_fonts(&ctx, crate::settings::FontPreset::NotoSansJp);
+    install_texcel_fonts(
+        &ctx,
+        crate::settings::FontPreset::NotoSansJp,
+        &crate::system_fonts::SystemFonts::default(),
+    );
     let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
     output.textures_delta.clear();
     assert_eq!(grid_character_width(&ctx), 7.0);

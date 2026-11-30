@@ -90,6 +90,7 @@ impl TexcelApp {
                                     MarkdownViewStyle {
                                         body_size: visual::BODY_SIZE,
                                         table_placeholders: false,
+                                        fonts: FontRole::Ui,
                                     },
                                 )
                             })
@@ -182,7 +183,7 @@ fn draw_help_outline(ui: &mut egui::Ui, blocks: &[Block], current: Option<usize>
                             ui.visuals().text_color()
                         };
                         let font = if *level <= 1 {
-                            FontId::new(visual::BODY_SIZE, grid_font_family(true))
+                            FontId::new(visual::BODY_SIZE, ui_font_family(true))
                         } else {
                             FontId::proportional(visual::BODY_SIZE)
                         };
