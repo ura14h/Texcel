@@ -3,37 +3,15 @@
 //! The cell source in `EditSession::buffer` stays the saved form. This state is the view the
 //! editor shows; every change is written back to the source by the UI.
 
-use crate::markdown_adapter::{RichStyle, RichText};
+use crate::markdown_adapter::{RichAttribute, RichStyle, RichText};
 
 // How many in-edit undo steps are kept.
 const MAX_UNDO_STEPS: usize = 100;
 
-/// A character attribute that a format command turns on or off.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RichAttribute {
-    Bold,
-    Italic,
-    Strike,
-    Code,
-}
-
-impl RichAttribute {
-    // Returns a mutable reference to this attribute in a style.
-    fn flag(self, style: &mut RichStyle) -> &mut bool {
-        match self {
-            Self::Bold => &mut style.bold,
-            Self::Italic => &mut style.italic,
-            Self::Strike => &mut style.strike,
-            Self::Code => &mut style.code,
-        }
-    }
-}
-
-// One restorable editor state: text, styles, pending typing style, and selection bytes.
+// One restorable editor state: text, styles, and selection bytes.
 #[derive(Clone, Debug)]
 struct RichSnapshot {
     text: RichText,
-    typing_style: Option<RichStyle>,
     anchor_byte: usize,
     cursor_byte: usize,
 }
@@ -50,8 +28,6 @@ enum ChangeKind {
 #[derive(Clone, Debug)]
 pub struct RichEditState {
     pub text: RichText,
-    /// The style for the next typed character after a format command with no selection.
-    pub typing_style: Option<RichStyle>,
     /// The cell source last written from `text`; a different buffer means another command
     /// changed the source and the view must be rebuilt.
     pub synced_source: String,
@@ -66,7 +42,6 @@ impl RichEditState {
     pub fn new(text: RichText, source: String) -> Self {
         Self {
             text,
-            typing_style: None,
             synced_source: source,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -78,14 +53,12 @@ impl RichEditState {
     /// Ends the current typing group, so the next change starts a new undo step.
     pub fn break_group(&mut self) {
         self.group = None;
-        self.typing_style = None;
     }
 
     // Saves the current state as one undo step and drops the redo steps.
     fn record(&mut self, anchor_byte: usize, cursor_byte: usize) {
         self.undo.push(RichSnapshot {
             text: self.text.clone(),
-            typing_style: self.typing_style,
             anchor_byte,
             cursor_byte,
         });
@@ -138,17 +111,11 @@ impl RichEditState {
             .styles
             .splice(start..start + removed, new_styles.collect::<Vec<_>>());
         self.text.text = new_text.to_owned();
-        if inserted_count > 0 {
-            self.typing_style = None;
-        }
         start..start + inserted_count
     }
 
     // Chooses the style of characters typed at `start` over `removed` characters.
     fn inserted_style(&self, start: usize, removed: usize) -> RichStyle {
-        if let Some(style) = self.typing_style {
-            return style;
-        }
         let styles = &self.text.styles;
         let characters = self.text.text.chars().collect::<Vec<_>>();
         if removed > 0 {
@@ -174,8 +141,9 @@ impl RichEditState {
         }
     }
 
-    /// Turns an attribute on or off for a character range, or for the next typed text when
-    /// the range is empty. Returns the previous text so a caller can undo a rejected change.
+    /// Turns an attribute on or off for a character range: off when every visible character
+    /// already has it, else on for all of them, replacing partial formatting inside the range.
+    /// Returns the previous text so a caller can undo a rejected change.
     pub fn toggle(
         &mut self,
         attribute: RichAttribute,
@@ -185,26 +153,8 @@ impl RichEditState {
         let previous = self.text.clone();
         self.record(selection.0, selection.1);
         self.group = None;
-        if range.is_empty() {
-            let mut style = self
-                .typing_style
-                .unwrap_or_else(|| self.inserted_style(range.start, 0));
-            let flag = attribute.flag(&mut style);
-            *flag = !*flag;
-            self.typing_style = Some(style);
-            return previous;
-        }
-        let characters = self.text.text.chars().collect::<Vec<_>>();
-        let visible = |index: &usize| !characters[*index].is_whitespace();
-        let all_on = range
-            .clone()
-            .filter(visible)
-            .all(|index| *attribute.flag(&mut self.text.styles[index]));
-        for index in range {
-            if characters[index] != '\n' {
-                *attribute.flag(&mut self.text.styles[index]) = !all_on;
-            }
-        }
+        let on = !self.text.has_attribute(attribute, range.clone());
+        self.text.set_attribute(attribute, range, on);
         previous
     }
 
@@ -235,7 +185,6 @@ impl RichEditState {
         }?;
         let current = RichSnapshot {
             text: std::mem::replace(&mut self.text, snapshot.text),
-            typing_style: std::mem::replace(&mut self.typing_style, snapshot.typing_style),
             anchor_byte: selection.0,
             cursor_byte: selection.1,
         };

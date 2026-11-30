@@ -35,7 +35,7 @@ mod view;
 
 use display::*;
 pub use display::{MarkdownCellDisplay, MarkdownDisplayRun};
-pub use rich_text::{RichStyle, RichText};
+pub use rich_text::{RichAttribute, RichStyle, RichText};
 use syntax::*;
 
 pub(crate) const MAX_MARKDOWN_BYTES: usize = 64 * 1024 * 1024;

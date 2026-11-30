@@ -119,7 +119,7 @@ Texcel starts with an empty sheet (Table1). You can type into any cell right awa
 | Menus | File, Edit, View, Insert, Format, Table, Data, and Help. On macOS they are in the menu bar at the top of the screen, with an extra Window menu. On Windows they are in the window's menu bar (also reachable with Alt). On Linux they are inside the window |
 | Name box | The address of the selected cell, such as `B2`. Type `C12` or `A1:D20` and press Enter to go to that cell or range. Absolute and mixed forms such as `$C$12`, `$C12`, and `C$12` also work |
 | ✗ ✓ fx | ✗ cancels the entry, ✓ confirms it, and fx inserts a function. ✗ and ✓ work only while you are entering text |
-| Formula bar | The selected cell's source, including formulas and Markdown marks. Click it to edit from that point |
+| Formula bar | The selected cell's content. Live Editing shows its formatting, such as bold; Source Editing shows the source, including formulas and Markdown marks. Click it to edit from that point |
 | Live Editing / Source Editing | Right of the formula bar. Shows the current display mode; click it to switch to the other one |
 | Grid | Cells with column letters (A, B, …) and row numbers (1, 2, …). Letters and numbers inside the range that is saved to the file are dark; those outside it are light |
 | Table tabs | Switch between the tables in the document. **+** adds a table |
@@ -156,7 +156,7 @@ Below, "Ctrl/Cmd" means Ctrl on Windows and Linux and Cmd on macOS.
 - Esc or ✗ in the formula bar cancels the entry and restores the previous content.
 - While you edit in the formula bar, right-click the text to Undo, Redo, Cut, Copy, Paste, or Select All.
 - Alt+Enter starts a new line inside the cell. In Live Editing you get a real line break, saved in Markdown as `<br>`; in Source Editing it types `<br>`. Saving as CSV or TSV turns it into a line break.
-- In Live Editing, select text and press Ctrl/Cmd+B (bold) or Ctrl/Cmd+I (italic) to format it. With nothing selected, the formatting applies to what you type next. Ctrl/Cmd+Z also undoes formatting changes. Marks such as `*` that you type in Live Editing are saved as plain characters.
+- Select text and press Ctrl/Cmd+B (bold) or Ctrl/Cmd+I (italic) to format it. With no text selected, the formatting applies to the whole cell: a cell that is only partly bold becomes all bold, and pressing again removes it. Formulas cannot be formatted. In Live Editing, Ctrl/Cmd+Z also undoes formatting changes. Marks such as `*` that you type in Live Editing are saved as plain characters.
 - Cells with images or HTML, and very long values, are edited as Markdown source even in Live Editing.
 - Delete or Backspace clears the selected cells.
 

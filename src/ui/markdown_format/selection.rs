@@ -200,6 +200,13 @@ fn format_full_cell(
     source_is_csv: bool,
     apply_modifier: bool,
 ) -> Option<String> {
+    // The whole-cell format replaces partial formats of the same kind inside the cell.
+    if !source_is_csv
+        && let Some(formatted) =
+            super::rich::whole_cell_format_source(raw, action, Some(apply_modifier))
+    {
+        return Some(formatted);
+    }
     let current = cell_has_full_modifier(raw, action, source_is_csv);
     if current == apply_modifier {
         return Some(raw.to_owned());
@@ -244,6 +251,9 @@ fn format_full_cell(
 fn cell_has_full_modifier(raw: &str, action: CellFormatAction, source_is_csv: bool) -> bool {
     if source_is_csv {
         return false;
+    }
+    if let Some(has) = super::rich::whole_cell_has_format(raw, action) {
+        return has;
     }
     if action == CellFormatAction::Code {
         let display = crate::markdown_adapter::MarkdownCellDisplay::parse_fragment(raw);

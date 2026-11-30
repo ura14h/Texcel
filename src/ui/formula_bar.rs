@@ -19,6 +19,8 @@ impl TexcelApp {
                         document.source.as_deref(),
                         Some(SourceDocument::Markdown(_))
                     );
+                // Formulas are never formatted, so they show as typed.
+                let mut styles = None;
                 if live_markdown
                     && matches!(input, Some(CellInput::Text(_)))
                     && !(source.starts_with('=') && !table.is_string_cell(address))
@@ -27,6 +29,7 @@ impl TexcelApp {
                         crate::markdown_adapter::RichText::parse_cell_source(&source)
                 {
                     source = std::borrow::Cow::Owned(rich.text);
+                    styles = Some(rich.styles);
                 }
                 Some((
                     document.id,
@@ -34,7 +37,7 @@ impl TexcelApp {
                     address,
                     view.selection,
                     !view.additional_selections.is_empty(),
-                    text_preview(&source, 120).to_owned(),
+                    FormulaBarPreview::new(&source, styles.as_deref()),
                 ))
             })
         else {
@@ -45,14 +48,17 @@ impl TexcelApp {
         if is_editing_bar {
             self.grid_focused = false;
         }
-        let edit_preview = if self.edit.is_editing() {
-            text_preview(self.edit.editor_text(), 120).to_owned()
+        let preview = if self.edit.is_editing() {
+            FormulaBarPreview::new(
+                self.edit.editor_text(),
+                self.edit
+                    .rich
+                    .as_ref()
+                    .map(|rich| rich.text.styles.as_slice()),
+            )
         } else {
             source_preview
         };
-        // Outside its editor the bar is one line: line breaks show as markers, one character
-        // each, so a click still maps to the same character of the editor text.
-        let display_preview = line_break_markers(&edit_preview);
         let mut navigation_request = None;
         let mut begin_formula_edit = false;
         let mut switch_to_formula_bar = false;
@@ -249,11 +255,12 @@ impl TexcelApp {
                                 ),
                                 egui::StrokeKind::Inside,
                             );
-                            preview_painter.text(
-                                preview_rect.left_center() + Vec2::new(8.0, 0.0),
-                                Align2::LEFT_CENTER,
-                                &display_preview,
-                                formula_bar_font(),
+                            // Live editing shows the cell's formatting here too.
+                            let galley = preview.galley(ui);
+                            preview_painter.galley(
+                                preview_rect.left_center()
+                                    + Vec2::new(8.0, -galley.rect.height() * 0.5),
+                                galley,
                                 ui.visuals().text_color(),
                             );
                             let response = response
@@ -262,14 +269,13 @@ impl TexcelApp {
                                 egui::WidgetInfo::labeled(
                                     egui::Role::Button,
                                     !navigation_blocked,
-                                    &edit_preview,
+                                    &preview.plain,
                                 )
                             });
                             if response.clicked() && !navigation_blocked {
-                                formula_click_cursor =
-                                    response.interact_pointer_pos().map(|pointer| {
-                                        (pointer, preview_rect, display_preview.clone())
-                                    });
+                                formula_click_cursor = response
+                                    .interact_pointer_pos()
+                                    .map(|pointer| (pointer, preview_rect, preview.clone()));
                                 if has_multiple_ranges {
                                     self.status = Some(Message::new(
                                         "status-cell-edit-single-range-required",
@@ -363,16 +369,10 @@ impl TexcelApp {
         ui: &mut egui::Ui,
         pointer: Pos2,
         rect: Rect,
-        preview: &str,
+        preview: &FormulaBarPreview,
         ctx: &egui::Context,
     ) {
-        let galley = ui.fonts_mut(|fonts| {
-            fonts.layout_no_wrap(
-                preview.to_owned(),
-                formula_bar_font(),
-                ui.visuals().text_color(),
-            )
-        });
+        let galley = preview.galley(ui);
         let text_origin = Pos2::new(
             rect.left() + 8.0,
             rect.center().y - galley.rect.height() * 0.5,
@@ -385,6 +385,40 @@ impl TexcelApp {
         self.edit.anchor_byte = byte;
         self.edit.cursor_byte = byte;
         self.sync_formula_editor_cursor(ctx);
+    }
+}
+
+/// The formula bar's one-line text outside its editor, with the cell's live-editing styles.
+#[derive(Clone)]
+struct FormulaBarPreview {
+    /// The start of the editor text, for assistive technology.
+    plain: String,
+    /// The same text with each line break shown as one `↲`, so characters still line up.
+    shown: String,
+    styles: Option<Vec<crate::markdown_adapter::RichStyle>>,
+}
+
+impl FormulaBarPreview {
+    // Keeps the first part of the text with the styles of its characters.
+    fn new(text: &str, styles: Option<&[crate::markdown_adapter::RichStyle]>) -> Self {
+        let plain = text_preview(text, 120).to_owned();
+        let count = plain.chars().count();
+        Self {
+            shown: line_break_markers(&plain),
+            styles: styles.map(|styles| styles.iter().take(count).copied().collect()),
+            plain,
+        }
+    }
+
+    // Lays out the preview text in the formula bar font with its styles.
+    fn galley(&self, ui: &egui::Ui) -> std::sync::Arc<egui::Galley> {
+        let job = formula_bar_preview_job(
+            ui,
+            &self.shown,
+            self.styles.as_deref(),
+            ui.visuals().text_color(),
+        );
+        ui.fonts_mut(|fonts| fonts.layout_job(job))
     }
 }
 

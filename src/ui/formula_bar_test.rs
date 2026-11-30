@@ -65,3 +65,28 @@ fn formula_bar_click_after_a_multi_line_value_puts_the_caret_at_its_end() {
     scenario::send_event(&mut harness, egui::Event::Text("X".to_owned()));
     assert_eq!(harness.state().edit.buffer, "line 1\nline 2X");
 }
+
+#[test]
+// Live editing shows the cell's formatting in the formula bar too, without Markdown marks.
+fn formula_bar_preview_draws_live_formatting() {
+    let directory = scenario::ScenarioDirectory::new();
+    let source = directory.0.join("styled.md");
+    std::fs::write(&source, "| A |\n| --- |\n| **bold** plain |\n").expect("write the fixture");
+    let mut harness = scenario::scenario_harness(directory.0.join("settings.json"));
+    scenario::queue_open_and_wait(&mut harness, source);
+    scenario::click_cell(&mut harness, "A2");
+    harness.step();
+    let bar_bold = grid_mono_font_family(true);
+    let galleys = painted_galleys(harness.output(), "bold plain");
+    assert!(
+        galleys.iter().any(|galley| {
+            galley.job.sections.iter().any(|section| {
+                section.format.font_id.family == bar_bold
+                    && &galley.job.text[section.byte_range.start.0..section.byte_range.end.0]
+                        == "bold"
+            })
+        }),
+        "the bar draws the bold word in the bold formula bar font"
+    );
+    assert!(painted_galleys(harness.output(), "**bold**").is_empty());
+}

@@ -165,3 +165,26 @@ fn committed_formatting_is_one_document_undo() {
         before
     );
 }
+
+#[test]
+// Without a selection, bold applies to the whole cell and replaces partial bold inside.
+fn bold_without_selection_formats_the_whole_cell() {
+    let (_directory, mut harness) = typing_harness("abcd");
+    // F2 makes the arrow keys move the caret instead of committing.
+    scenario::send_event(
+        &mut harness,
+        scenario::key_event(Key::F2, egui::Modifiers::NONE),
+    );
+    select_back(&mut harness, 2);
+    let command = scenario::command_modifiers(&harness.ctx);
+    scenario::send_event(&mut harness, scenario::key_event(Key::B, command));
+    assert_eq!(harness.state().edit.buffer, "ab**cd**");
+    scenario::send_event(
+        &mut harness,
+        scenario::key_event(Key::ArrowRight, egui::Modifiers::NONE),
+    );
+    scenario::send_event(&mut harness, scenario::key_event(Key::B, command));
+    assert_eq!(harness.state().edit.buffer, "**abcd**");
+    scenario::send_event(&mut harness, scenario::key_event(Key::B, command));
+    assert_eq!(harness.state().edit.buffer, "abcd");
+}

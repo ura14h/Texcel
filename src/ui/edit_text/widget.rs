@@ -98,93 +98,113 @@ fn edit_layouter(
 ) -> impl FnMut(&egui::Ui, &dyn egui::TextBuffer, f32) -> std::sync::Arc<egui::Galley> + '_ {
     move |ui, text, wrap_width| {
         let text = text.as_str();
-        let (size, monospace) = match font {
-            EditFont::Grid(size) => (size, false),
-            EditFont::FormulaBar => (formula_bar_font().size, true),
-        };
         let color = ui
             .visuals()
             .override_text_color
             .unwrap_or_else(|| ui.visuals().widgets.inactive.text_color());
-        let base_font = FontId::new(
-            size,
-            if monospace {
-                grid_mono_font_family(false)
-            } else {
-                grid_font_family(false)
-            },
-        );
-        let line_height = ui.fonts_mut(|fonts| fonts.row_height(&base_font))
-            + ui.spacing().extra_text_line_spacing;
-        let mut job = egui::text::LayoutJob::default();
-        job.wrap.max_width = wrap_width;
-        job.keep_trailing_whitespace = true;
         let styles = rich.map(|rich| frame_styles(rich, text));
-        let mut start = 0;
-        let characters = text.char_indices().collect::<Vec<_>>();
-        while start < characters.len() {
-            let style = styles
-                .as_ref()
-                .and_then(|styles| styles.get(start).copied())
-                .unwrap_or_default();
-            let mut end = start + 1;
-            while end < characters.len()
-                && styles
-                    .as_ref()
-                    .and_then(|styles| styles.get(end).copied())
-                    .unwrap_or_default()
-                    == style
-            {
-                end += 1;
-            }
-            let byte_start = characters[start].0;
-            let byte_end = characters.get(end).map_or(text.len(), |(index, _)| *index);
-            let link = style.link.is_some();
-            let color = if link {
-                Color32::from_rgb(5, 99, 193)
-            } else {
-                color
-            };
-            let mut format = egui::TextFormat {
-                font_id: FontId::new(
-                    size,
-                    if monospace || style.code {
-                        grid_mono_font_family(style.bold)
-                    } else {
-                        grid_font_family(style.bold)
-                    },
-                ),
-                color,
-                italics: style.italic,
-                line_height: Some(line_height),
-                ..Default::default()
-            };
-            if style.strike {
-                format.strikethrough = Stroke::new(1.0, color);
-            }
-            if style.code {
-                format.background = inline_code_background(color);
-            }
-            if link {
-                format.underline = Stroke::new(1.0, color);
-            }
-            job.append(&text[byte_start..byte_end], 0.0, format);
-            start = end;
-        }
-        if characters.is_empty() {
-            job.append(
-                "",
-                0.0,
-                egui::TextFormat {
-                    font_id: base_font,
-                    color,
-                    line_height: Some(line_height),
-                    ..Default::default()
-                },
-            );
-        }
+        let job = styled_layout_job(ui, text, styles.as_deref(), font, color, wrap_width);
         ui.fonts_mut(|fonts| fonts.layout_job(job))
     }
+}
+
+/// Lays out the formula bar's one-line preview with the cell's live-editing styles.
+/// `styles` has one entry per character of `text`; `None` draws plain text.
+pub(in crate::ui) fn formula_bar_preview_job(
+    ui: &egui::Ui,
+    text: &str,
+    styles: Option<&[RichStyle]>,
+    color: Color32,
+) -> egui::text::LayoutJob {
+    styled_layout_job(ui, text, styles, EditFont::FormulaBar, color, f32::INFINITY)
+}
+
+// Builds a layout job that draws runs of equal style with the matching fonts and marks.
+fn styled_layout_job(
+    ui: &egui::Ui,
+    text: &str,
+    styles: Option<&[RichStyle]>,
+    font: EditFont,
+    color: Color32,
+    wrap_width: f32,
+) -> egui::text::LayoutJob {
+    let (size, monospace) = match font {
+        EditFont::Grid(size) => (size, false),
+        EditFont::FormulaBar => (formula_bar_font().size, true),
+    };
+    let base_font = FontId::new(
+        size,
+        if monospace {
+            grid_mono_font_family(false)
+        } else {
+            grid_font_family(false)
+        },
+    );
+    let line_height =
+        ui.fonts_mut(|fonts| fonts.row_height(&base_font)) + ui.spacing().extra_text_line_spacing;
+    let mut job = egui::text::LayoutJob::default();
+    job.wrap.max_width = wrap_width;
+    job.keep_trailing_whitespace = true;
+    let style_at = |index: usize| {
+        styles
+            .and_then(|styles| styles.get(index).copied())
+            .unwrap_or_default()
+    };
+    let characters = text.char_indices().collect::<Vec<_>>();
+    let mut start = 0;
+    while start < characters.len() {
+        let style = style_at(start);
+        let mut end = start + 1;
+        while end < characters.len() && style_at(end) == style {
+            end += 1;
+        }
+        let byte_start = characters[start].0;
+        let byte_end = characters.get(end).map_or(text.len(), |(index, _)| *index);
+        let link = style.link.is_some();
+        let color = if link {
+            Color32::from_rgb(5, 99, 193)
+        } else {
+            color
+        };
+        let mut format = egui::TextFormat {
+            font_id: FontId::new(
+                size,
+                if monospace || style.code {
+                    grid_mono_font_family(style.bold)
+                } else {
+                    grid_font_family(style.bold)
+                },
+            ),
+            color,
+            italics: style.italic,
+            line_height: Some(line_height),
+            ..Default::default()
+        };
+        if style.strike {
+            format.strikethrough = Stroke::new(1.0, color);
+        }
+        if style.code {
+            format.background = inline_code_background(color);
+        }
+        if link {
+            format.underline = Stroke::new(1.0, color);
+        }
+        job.append(&text[byte_start..byte_end], 0.0, format);
+        start = end;
+    }
+    if characters.is_empty() {
+        job.append(
+            "",
+            0.0,
+            egui::TextFormat {
+                font_id: base_font,
+                color,
+                line_height: Some(line_height),
+                ..Default::default()
+            },
+        );
+    }
+    job
 }
 
 // Styles for the text the editor lays out this frame, which may already hold new typing.

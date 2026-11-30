@@ -36,6 +36,27 @@ impl RichStyle {
     }
 }
 
+/// A character attribute that a format command turns on or off.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RichAttribute {
+    Bold,
+    Italic,
+    Strike,
+    Code,
+}
+
+impl RichAttribute {
+    // Returns a mutable reference to this attribute in a style.
+    fn flag(self, style: &mut RichStyle) -> &mut bool {
+        match self {
+            Self::Bold => &mut style.bold,
+            Self::Italic => &mut style.italic,
+            Self::Strike => &mut style.strike,
+            Self::Code => &mut style.code,
+        }
+    }
+}
+
 /// Visible cell text with one style per character; `\n` is a line break.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct RichText {
@@ -60,6 +81,38 @@ impl RichText {
             text: text.to_owned(),
             styles: vec![RichStyle::default(); text.chars().count()],
             links: Vec::new(),
+        }
+    }
+
+    /// Reports whether every visible character in a character range has an attribute.
+    /// Whitespace and line breaks do not count, because Markdown cannot show them styled.
+    pub fn has_attribute(&self, attribute: RichAttribute, range: std::ops::Range<usize>) -> bool {
+        let mut visible = false;
+        for (index, character) in self.text.chars().enumerate() {
+            if !range.contains(&index) || character.is_whitespace() {
+                continue;
+            }
+            visible = true;
+            let mut style = self.styles[index];
+            if !*attribute.flag(&mut style) {
+                return false;
+            }
+        }
+        visible
+    }
+
+    /// Sets an attribute on every character of a range except line breaks. The range's
+    /// format replaces any partial format of the same kind inside it.
+    pub fn set_attribute(
+        &mut self,
+        attribute: RichAttribute,
+        range: std::ops::Range<usize>,
+        on: bool,
+    ) {
+        for (index, character) in self.text.chars().enumerate() {
+            if range.contains(&index) && character != '\n' {
+                *attribute.flag(&mut self.styles[index]) = on;
+            }
         }
     }
 

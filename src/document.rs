@@ -105,7 +105,7 @@ pub use edit_session::{EditMode, EditSession, EditTarget, InputAction, InputKey,
 pub use layout::{ColumnLayout, FrozenPanes, LayoutTarget, LayoutValue, TableLayout};
 pub use model::{Document, DocumentError};
 pub(crate) use model::{RecoveryRevisions, TextCellResourceCheck};
-pub use rich_edit::{RichAttribute, RichEditState, text_diff_range};
+pub use rich_edit::{RichEditState, text_diff_range};
 pub(crate) use structure::StructureSwapResult;
 pub(super) use structure::frozen_prefix;
 pub use structure::{

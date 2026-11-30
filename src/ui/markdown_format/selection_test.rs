@@ -131,3 +131,33 @@ fn changed_text(changes: &[(CellAddress, Option<Cell>)], address: CellAddress) -
         .and_then(|(_, cell)| cell.as_ref())
         .map(|cell| cell.input.source_text())
 }
+
+/// A whole-cell format replaces partial formats of the same kind inside the cell.
+#[test]
+fn whole_cell_format_replaces_partial_format_inside() {
+    let mut table = crate::document::Table::new(3, "Partial format");
+    let address = CellAddress { row: 1, column: 0 };
+    table.set_loaded_cell(address, Cell::text("ab**cd**"));
+    let selected = vec![(address, table.cell(address).unwrap().clone())];
+    assert!(!cell_has_full_modifier(
+        "ab**cd**",
+        CellFormatAction::Bold,
+        false
+    ));
+    let applied = format_selected_cells(&table, selected, CellFormatAction::Bold, false, true)
+        .expect("the whole cell can be bold");
+    assert_eq!(
+        changed_text(&applied.cells, address).as_deref(),
+        Some("**abcd**")
+    );
+}
+
+/// The sample's emphasis cell becomes bold as a whole, keeping its italic and strikethrough.
+#[test]
+fn sample_emphasis_cell_becomes_bold_as_a_whole() {
+    let raw = "**重要**と*斜体*と~~旧仕様~~";
+    assert_eq!(
+        super::super::rich::whole_cell_format_source(raw, CellFormatAction::Bold, None).as_deref(),
+        Some("**重要と*斜体*と~~旧仕様~~**")
+    );
+}

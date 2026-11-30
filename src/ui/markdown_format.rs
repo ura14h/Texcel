@@ -76,6 +76,29 @@ impl TexcelApp {
                 && selection.table_id == table_id
                 && selection.address == address
         });
+        // Without a selection the whole cell is formatted, replacing partial formats inside.
+        if selected.is_none()
+            && !source_is_csv
+            && let Some(formatted) = rich::whole_cell_format_source(&self.edit.buffer, action, None)
+        {
+            if formatted != self.edit.buffer {
+                self.edit.buffer = formatted;
+                self.edit.mark_buffer_changed();
+                let end = self.edit.buffer.len();
+                self.edit.anchor_byte = end;
+                self.edit.cursor_byte = end;
+                set_editor_selection(
+                    ctx,
+                    editor_id(document_id, self.edit.session_id),
+                    &self.edit.buffer,
+                    end,
+                    end,
+                );
+            }
+            self.request_editor_focus = true;
+            self.status = None;
+            return;
+        }
         let char_count = self.edit.buffer.chars().count();
         let (start_char, end_char) = selected
             .map(|selection| {

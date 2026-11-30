@@ -1,4 +1,3 @@
-use super::*;
 use crate::document::{CellAddress, CellInput, EditSession, EditTarget};
 
 // Starts a live-mode edit of one Markdown cell source.
@@ -37,7 +36,7 @@ fn line_break_is_saved_as_br() {
 fn bold_toggle_is_undone_as_one_step() {
     let mut edit = rich_session("hello world");
     let rich = edit.rich.as_mut().expect("plain text uses the styled view");
-    rich.toggle(RichAttribute::Bold, 0..5, (0, 5));
+    rich.toggle(crate::markdown_adapter::RichAttribute::Bold, 0..5, (0, 5));
     edit.write_rich_source(0..5);
     assert_eq!(edit.buffer, "**hello** world");
     let rich = edit.rich.as_mut().expect("still styled");
@@ -50,14 +49,18 @@ fn bold_toggle_is_undone_as_one_step() {
     assert_eq!(edit.buffer, "**hello** world");
 }
 
-// Bold with no selection applies to the next typed characters.
+// Bold over a range that holds partial bold makes the whole range bold, then removes it.
 #[test]
-fn bold_without_selection_styles_next_typing() {
-    let mut edit = rich_session("ab");
+fn outer_bold_replaces_partial_bold_inside() {
+    let mut edit = rich_session("ab**cd**");
     let rich = edit.rich.as_mut().expect("styled");
-    rich.toggle(RichAttribute::Bold, 2..2, (2, 2));
-    edit.set_editor_text("abcd", (2, 2));
-    assert_eq!(edit.buffer, "ab**cd**");
+    rich.toggle(crate::markdown_adapter::RichAttribute::Bold, 0..4, (0, 0));
+    edit.write_rich_source(0..4);
+    assert_eq!(edit.buffer, "**abcd**");
+    let rich = edit.rich.as_mut().expect("styled");
+    rich.toggle(crate::markdown_adapter::RichAttribute::Bold, 0..4, (0, 0));
+    edit.write_rich_source(0..4);
+    assert_eq!(edit.buffer, "abcd");
 }
 
 // Typing and formatting undo in the order they happened.
@@ -66,7 +69,7 @@ fn typing_and_formatting_undo_in_order() {
     let mut edit = rich_session("");
     edit.set_editor_text("abc", (0, 0));
     let rich = edit.rich.as_mut().expect("styled");
-    rich.toggle(RichAttribute::Italic, 0..3, (0, 3));
+    rich.toggle(crate::markdown_adapter::RichAttribute::Italic, 0..3, (0, 3));
     edit.write_rich_source(0..3);
     assert_eq!(edit.buffer, "*abc*");
     edit.rich
