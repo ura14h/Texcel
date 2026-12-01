@@ -41,10 +41,13 @@ impl TexcelApp {
     }
 }
 
-/// Draws the startup message in the middle of the root.
+/// Draws the startup message in the middle of the root. The panel paints the theme's
+/// background; without it eframe's fixed near-black clear colour shows through.
 pub(super) fn draw_startup_message(ui: &mut egui::Ui) {
-    ui.centered_and_justified(|ui| {
-        ui.label(STARTUP_MESSAGE);
+    egui::CentralPanel::default().show(ui, |ui| {
+        ui.centered_and_justified(|ui| {
+            ui.label(STARTUP_MESSAGE);
+        });
     });
 }
 

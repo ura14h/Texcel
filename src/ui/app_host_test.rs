@@ -562,6 +562,16 @@ fn startup_waits_for_system_fonts_before_opening_documents() {
         harness.query_by_label(crate::ui::STARTUP_MESSAGE).is_some(),
         "the startup message shows while the fonts load"
     );
+    // The theme's panel colour covers the window, not eframe's near-black clear colour.
+    let window = harness.ctx.content_rect();
+    let panel_fill = harness.ctx.global_style().visuals.panel_fill;
+    assert!(
+        harness.output().shapes.iter().any(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Rect(rect)
+                if rect.fill == panel_fill && rect.rect.contains_rect(window))
+        }),
+        "the startup window paints the theme background"
+    );
     with_host(harness.state().id, |host| {
         assert_eq!(host.app.installed_font_preset, None);
         assert!(host.app.file_backings.is_empty(), "no file opens yet");
