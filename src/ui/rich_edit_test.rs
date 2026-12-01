@@ -280,3 +280,53 @@ fn bold_without_selection_formats_the_whole_cell() {
     scenario::send_event(&mut harness, scenario::key_event(Key::B, command));
     assert_eq!(harness.state().edit.buffer, "abcd");
 }
+
+#[test]
+// A pipe typed in source editing is escaped on save, so the table keeps its columns.
+fn source_edit_pipe_is_escaped_on_save() {
+    let directory = scenario::ScenarioDirectory::new();
+    let path = directory.0.join("pipe.md");
+    std::fs::write(&path, "| A | B |\n| --- | --- |\n| x | keep |\n").expect("write a table");
+    let mut harness = scenario::scenario_harness(directory.0.join("settings.json"));
+    scenario::queue_open_and_wait(&mut harness, path.clone());
+    let document_id = harness.state().workspace.active_document.unwrap();
+    harness
+        .state_mut()
+        .workspace
+        .documents
+        .get_mut(&document_id)
+        .unwrap()
+        .display_mode = crate::document::DocumentDisplayMode::Source;
+    harness.step();
+
+    // Type the pipe as Markdown source and commit it.
+    scenario::click_cell(&mut harness, "A2");
+    scenario::send_event(&mut harness, egui::Event::Text("a|b".to_owned()));
+    assert!(harness.state().edit.rich.is_none(), "source editing");
+    assert_eq!(harness.state().edit.buffer, "a|b");
+    scenario::send_event(
+        &mut harness,
+        scenario::key_event(Key::Enter, egui::Modifiers::NONE),
+    );
+    scenario::wait_until(&mut harness, |app| app.pending_structures.is_empty());
+
+    // Save and read the file back as a table.
+    let command = scenario::command_modifiers(&harness.ctx);
+    scenario::send_event(&mut harness, scenario::key_event(Key::S, command));
+    scenario::wait_until(&mut harness, |app| app.pending_saves.is_empty());
+    let bytes = std::fs::read(&path).expect("the edit is saved in place");
+    assert_eq!(
+        std::str::from_utf8(&bytes).expect("saved Markdown is UTF-8"),
+        "| A | B |\n| --- | --- |\n| a\\|b | keep |\n"
+    );
+    let saved = crate::markdown_adapter::MarkdownDocument::parse(bytes).expect("table parses");
+    let row = &saved.tables[0].rows[1];
+    assert_eq!(row.len(), 2);
+    assert_eq!(row[1].value, "keep");
+    assert_eq!(
+        saved
+            .cell_display_text_for_search(0, 1, 0, &row[0].value, crate::i18n::Language::English)
+            .expect("plain cell has a display value"),
+        "a|b"
+    );
+}
