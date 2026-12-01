@@ -173,3 +173,54 @@ fn typed_marks_before_japanese_emphasis_are_escaped() {
     let reparsed = RichText::parse_cell_source(&source).expect("parses");
     assert!(rich.same_content(&reparsed), "{source}");
 }
+
+// A backslash escapes only ASCII punctuation, so the source and live editing read it differently.
+#[test]
+fn backslashes_escape_only_before_punctuation() {
+    let source = r"\\ \ \abc\\\";
+    let parsed = RichText::parse_cell_source(source).expect("plain text parses");
+    assert_eq!(parsed.text, r"\ \ \abc\\");
+
+    // Live typing keeps every backslash and escapes only those before punctuation or the end.
+    let typed = RichText::plain(source);
+    let saved = typed.to_cell_source().expect("plain text is representable");
+    assert_eq!(saved, r"\\\ \ \abc\\\\\\");
+    let reparsed = RichText::parse_cell_source(&saved).expect("saved text parses");
+    assert_eq!(reparsed.text, source);
+}
+
+// Backslash cells keep their source on load and stay in their column in a compact row.
+#[test]
+fn backslash_cell_survives_file_load_and_compact_save() {
+    use crate::markdown_adapter::{MarkdownCellChange, MarkdownDocument};
+    let display = |markdown: &MarkdownDocument, row: usize, column: usize| {
+        let value = &markdown.tables[0].rows[row][column].value;
+        markdown
+            .cell_display_text_for_search(0, row, column, value, crate::i18n::Language::English)
+            .expect("plain cell has a display value")
+    };
+
+    let loaded = MarkdownDocument::parse(b"| A |\n| --- |\n| \\\\ \\ \\abc\\\\\\ |\n".to_vec())
+        .expect("table parses");
+    assert_eq!(loaded.tables[0].rows[1][0].value, r"\\ \ \abc\\\");
+    assert_eq!(display(&loaded, 1, 0), r"\ \ \abc\\");
+
+    // Write the live-edited source into a compact row and read it back.
+    let compact =
+        MarkdownDocument::parse(b"|A|B|\n|---|---|\n|x|y|\n".to_vec()).expect("table parses");
+    let saved = RichText::plain(r"\\ \ \abc\\\")
+        .to_cell_source()
+        .expect("plain text is representable");
+    let updated = compact
+        .apply_changes(&[MarkdownCellChange {
+            table: 0,
+            row: 1,
+            column: 0,
+            value: saved.clone(),
+        }])
+        .expect("backslash cell is written");
+    assert_eq!(updated.tables[0].rows[1].len(), 2);
+    assert_eq!(updated.tables[0].rows[1][0].value, saved);
+    assert_eq!(updated.tables[0].rows[1][1].value, "y");
+    assert_eq!(display(&updated, 1, 0), r"\\ \ \abc\\\");
+}
