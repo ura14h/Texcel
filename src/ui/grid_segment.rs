@@ -5,7 +5,9 @@ mod context_menu;
 mod formula_reference_paint;
 #[path = "grid_segment_paint.rs"]
 mod grid_segment_paint;
-pub(in crate::ui) use grid_segment_paint::{SelectionOverlay, paint_selection_overlay};
+pub(in crate::ui) use grid_segment_paint::{
+    SELECTION_FRAME_REACH, SelectionOverlay, paint_selection_overlay,
+};
 
 /// Grid-wide inputs one cell segment needs, borrowed from the frame for a single call.
 pub(super) struct SegmentGrid<'f> {

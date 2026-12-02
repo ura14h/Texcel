@@ -1529,16 +1529,17 @@ fn selection_outline_is_painted_over_every_cell() {
     let first_outline = shapes
         .iter()
         .position(|clipped| {
-            matches!(&clipped.shape, egui::epaint::Shape::LineSegment { stroke, .. }
-                if stroke.color == palette.selection && stroke.width == 2.0)
+            matches!(&clipped.shape, egui::epaint::Shape::Rect(rect)
+                if rect.fill == palette.selection)
         })
         .expect("the selected cell has an outline");
-    // Cells are filled within the sheet pane, the outline's clip; scroll bars lie outside it.
+    // Cells are filled within the sheet pane, inside the outline's clip (which also reaches
+    // over the headers); scroll bars lie outside it.
     let pane = shapes[first_outline].clip_rect;
     let last_cell_fill = shapes
         .iter()
         .rposition(|clipped| {
-            clipped.clip_rect == pane
+            pane.contains_rect(clipped.clip_rect)
                 && matches!(&clipped.shape, egui::epaint::Shape::Rect(rect)
                     if rect.fill == palette.background)
         })
@@ -1546,6 +1547,50 @@ fn selection_outline_is_painted_over_every_cell() {
     assert!(
         first_outline > last_cell_fill,
         "the outline ({first_outline}) comes after the last cell fill ({last_cell_fill})"
+    );
+}
+
+#[test]
+// The frame of A1 lies across the boundary with the row and column headers. It is painted in
+// front of them, as in Excel, instead of being cut to a thinner line along those two sides.
+fn selection_frame_of_a1_reaches_over_the_headers() {
+    let mut harness = grid_harness(6, 4);
+    harness.step();
+    harness.step();
+    let palette = GridThemePalette::from_visuals(&harness.ctx.global_style().visuals);
+    let cell = harness
+        .query_all(By::new().role(egui::Role::GridCell).label_contains("A1"))
+        .next()
+        .expect("A1 is visible")
+        .rect();
+    let bands = harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Rect(rect) if rect.fill == palette.selection => {
+                Some((rect.rect, clipped.clip_rect))
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let (top, top_clip) = bands
+        .iter()
+        .find(|(band, _)| band.height() < band.width())
+        .copied()
+        .expect("A1 has a top frame line");
+    let (left, left_clip) = bands
+        .iter()
+        .find(|(band, _)| band.width() < band.height())
+        .copied()
+        .expect("A1 has a left frame line");
+    assert!(
+        top.top() < cell.top() && top_clip.contains_rect(top),
+        "{top:?} in {top_clip:?}"
+    );
+    assert!(
+        left.left() < cell.left() && left_clip.contains_rect(left),
+        "{left:?} in {left_clip:?}"
     );
 }
 
@@ -1578,11 +1623,7 @@ fn selection_outline_keeps_its_thickness_on_every_row_at_125_percent() {
             .shapes
             .iter()
             .find_map(|clipped| match &clipped.shape {
-                egui::epaint::Shape::LineSegment { points, stroke }
-                    if stroke.color == outline && points[0].y == points[1].y =>
-                {
-                    Some(points[0])
-                }
+                egui::epaint::Shape::Rect(rect) if rect.fill == outline => Some(rect.rect.min),
                 _ => None,
             })
             .expect("the selected cell has an outline");

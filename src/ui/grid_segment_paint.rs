@@ -1,5 +1,9 @@
 use super::*;
 
+#[cfg(test)]
+#[path = "grid_segment_paint_test.rs"]
+mod tests;
+
 /// Paints one cell's fill and boundary behind its text.
 pub(super) fn paint_cell_base(
     painter: &egui::Painter,
@@ -41,6 +45,7 @@ pub(in crate::ui) struct SelectionOverlay {
 
 /// Paints the selection outline and its small fill handle over one cell segment.
 /// The outline edges may belong to a fill-handle preview that extends past the selection.
+/// `clip` already reaches over the row and column headers where the pane meets them.
 pub(in crate::ui) fn paint_selection_overlay(
     painter: &egui::Painter,
     overlay: SelectionOverlay,
@@ -54,20 +59,8 @@ pub(in crate::ui) fn paint_selection_overlay(
     } = overlay;
     let painter = painter.with_clip_rect(clip);
     if selected_edges.contains(&true) {
-        let rect = rect.shrink(0.75);
-        let stroke = Stroke::new(2.0, palette.selection);
-        let [top, bottom, left, right] = selected_edges;
-        if top {
-            painter.line_segment([rect.left_top(), rect.right_top()], stroke);
-        }
-        if bottom {
-            painter.line_segment([rect.left_bottom(), rect.right_bottom()], stroke);
-        }
-        if left {
-            painter.line_segment([rect.left_top(), rect.left_bottom()], stroke);
-        }
-        if right {
-            painter.line_segment([rect.right_top(), rect.right_bottom()], stroke);
+        for band in selection_frame_bands(rect, selected_edges, painter.pixels_per_point()) {
+            painter.rect_filled(band, 0.0, palette.selection);
         }
     }
     if let Some(handle) = fill_handle {
@@ -79,6 +72,64 @@ pub(in crate::ui) fn paint_selection_overlay(
             egui::StrokeKind::Inside,
         );
     }
+}
+
+/// The selection frame's width in points, before rounding to whole device pixels.
+const SELECTION_FRAME_WIDTH: f32 = 2.0;
+
+/// How far the selection frame reaches past the cell edge, so its clip can cover it.
+pub(in crate::ui) const SELECTION_FRAME_REACH: f32 = 2.0;
+
+/// Returns the filled bands of the selection frame along the selected edges of one segment.
+/// Each band is centered on the cell boundary, as Excel draws it, and snapped to whole device
+/// pixels so every side has the same width at any display scale.
+pub(in crate::ui) fn selection_frame_bands(
+    rect: Rect,
+    [top, bottom, left, right]: [bool; 4],
+    pixels_per_point: f32,
+) -> Vec<Rect> {
+    let width = (SELECTION_FRAME_WIDTH * pixels_per_point).round().max(2.0);
+    let before = (width / 2.0).floor();
+    // The device-pixel boundary nearest to a cell edge, shared by neighbouring segments.
+    let snap = |value: f32| (value * pixels_per_point).round();
+    let band = |value: f32| {
+        let start = snap(value) - before;
+        (start / pixels_per_point, (start + width) / pixels_per_point)
+    };
+    let x_start = if left {
+        band(rect.left()).0
+    } else {
+        snap(rect.left()) / pixels_per_point
+    };
+    let x_end = if right {
+        band(rect.right()).1
+    } else {
+        snap(rect.right()) / pixels_per_point
+    };
+    let y_start = if top {
+        band(rect.top()).0
+    } else {
+        snap(rect.top()) / pixels_per_point
+    };
+    let y_end = if bottom {
+        band(rect.bottom()).1
+    } else {
+        snap(rect.bottom()) / pixels_per_point
+    };
+    let mut bands = Vec::new();
+    for (selected, edge) in [(top, rect.top()), (bottom, rect.bottom())] {
+        if selected {
+            let (start, end) = band(edge);
+            bands.push(Rect::from_x_y_ranges(x_start..=x_end, start..=end));
+        }
+    }
+    for (selected, edge) in [(left, rect.left()), (right, rect.right())] {
+        if selected {
+            let (start, end) = band(edge);
+            bands.push(Rect::from_x_y_ranges(start..=end, y_start..=y_end));
+        }
+    }
+    bands
 }
 
 /// Paints the dashed outline of copied or cut ranges over one cell segment.

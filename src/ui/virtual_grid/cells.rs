@@ -226,8 +226,22 @@ impl GridViewportFrame<'_> {
         }
         // Over all cells, so a neighbour painted later never hides part of the outline.
         let palette = GridThemePalette::from_visuals(grid_ui.visuals());
-        for overlay in selection_overlays {
+        for mut overlay in selection_overlays {
+            // The frame is drawn in front of the headers, as in Excel, so a cell next to them
+            // keeps a frame as wide as on its other sides.
+            overlay.clip = self.clip_over_headers(overlay.clip);
             paint_selection_overlay(painter, overlay, &palette);
         }
+    }
+
+    /// Widens a pane's clip over the row and column headers it touches, by the frame's reach.
+    fn clip_over_headers(&self, mut clip: Rect) -> Rect {
+        if (clip.min.x - self.body_min.x).abs() < 0.5 {
+            clip.min.x = (clip.min.x - SELECTION_FRAME_REACH).max(self.viewport_rect.min.x);
+        }
+        if (clip.min.y - self.body_min.y).abs() < 0.5 {
+            clip.min.y = (clip.min.y - SELECTION_FRAME_REACH).max(self.viewport_rect.min.y);
+        }
+        clip
     }
 }

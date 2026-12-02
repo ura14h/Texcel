@@ -87,18 +87,19 @@ fn selection_outline_follows_the_grown_cell_editor() {
         .read_response(id)
         .expect("the editor is open")
         .rect;
+    let outline = GridThemePalette::from_visuals(&harness.ctx.global_style().visuals).selection;
     let horizontal_outline = harness
         .output()
         .shapes
         .iter()
         .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::LineSegment { points, stroke }
-                if stroke.width == 2.0
-                    && points[0].y == points[1].y
-                    && points[0].x < editor.right()
-                    && points[1].x > editor.left() =>
+            egui::Shape::Rect(band)
+                if band.fill == outline
+                    && band.rect.width() > band.rect.height()
+                    && band.rect.left() < editor.right()
+                    && band.rect.right() > editor.left() =>
             {
-                Some(points[0].y)
+                Some(band.rect.center().y)
             }
             _ => None,
         })

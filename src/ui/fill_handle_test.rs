@@ -46,17 +46,20 @@ fn drag_pointer(harness: &mut egui_kittest::Harness<'_, TexcelApp>, start: Pos2,
     }
 }
 
-/// Collects the horizontal selection outline segments painted in the latest frame.
+/// Collects the horizontal selection frame bands painted in the latest frame, as their
+/// left and right ends along the band's center line.
 fn horizontal_selection_lines(harness: &egui_kittest::Harness<'_, TexcelApp>) -> Vec<[Pos2; 2]> {
     // Walks nested shape lists so outlines inside grouped shapes are found too.
     fn collect(shape: &egui::epaint::Shape, color: Color32, lines: &mut Vec<[Pos2; 2]>) {
         match shape {
-            egui::epaint::Shape::LineSegment { points, stroke }
-                if stroke.width >= 2.0
-                    && stroke.color == color
-                    && (points[0].y - points[1].y).abs() < 0.01 =>
+            egui::epaint::Shape::Rect(band)
+                if band.fill == color && band.rect.width() > band.rect.height() =>
             {
-                lines.push(*points);
+                let y = band.rect.center().y;
+                lines.push([
+                    Pos2::new(band.rect.left(), y),
+                    Pos2::new(band.rect.right(), y),
+                ]);
             }
             egui::epaint::Shape::Vec(shapes) => {
                 for shape in shapes {
@@ -74,10 +77,10 @@ fn horizontal_selection_lines(harness: &egui_kittest::Harness<'_, TexcelApp>) ->
     lines
 }
 
-/// Reports whether a horizontal outline runs along the bottom edge of the cell rectangle.
+/// Reports whether a horizontal frame band runs along the bottom edge of the cell rectangle.
 fn has_bottom_outline(lines: &[[Pos2; 2]], cell: Rect) -> bool {
     lines.iter().any(|[from, to]| {
-        (from.y - (cell.bottom() - 0.75)).abs() < 0.5
+        (from.y - cell.bottom()).abs() < 1.0
             && from.x.min(to.x) <= cell.center().x
             && from.x.max(to.x) >= cell.center().x
     })
