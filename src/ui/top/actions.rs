@@ -27,6 +27,11 @@ impl TexcelApp {
                 self.set_sheet_zoom(zoom);
             }
             if state.minimize_window {
+                // On macOS, AppKit minimizes the window so egui does not keep it marked
+                // minimized after it comes back from the Dock.
+                #[cfg(target_os = "macos")]
+                crate::macos_app::minimize_key_window();
+                #[cfg(not(target_os = "macos"))]
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
             }
             if state.toggle_window_zoom {

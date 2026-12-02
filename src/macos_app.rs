@@ -161,6 +161,19 @@ pub(crate) fn register(context: eframe::egui::Context) {
     window_identity::install(main_thread);
 }
 
+/// Minimizes the key window through AppKit, as the standard Window menu does. egui's
+/// `ViewportCommand::Minimized(true)` would also mark the viewport minimized, and egui-winit
+/// never reads that state back on macOS (it can deadlock there), so a window restored from
+/// the Dock stayed marked minimized: eframe skipped its frames and it took no input.
+pub(crate) fn minimize_key_window() {
+    let Some(main_thread) = MainThreadMarker::new() else {
+        return;
+    };
+    if let Some(window) = NSApplication::sharedApplication(main_thread).keyWindow() {
+        window.miniaturize(None);
+    }
+}
+
 /// Updates saved-state dots on the NSWindows that belong to open documents.
 pub(crate) fn sync_document_edited_states(states: &[(u64, bool)], focused_document: Option<u64>) {
     let Some(main_thread) = MainThreadMarker::new() else {
