@@ -77,7 +77,7 @@ impl TexcelApp {
                 Some(SourceDocument::Markdown(_)) => {
                     let dialog = dialog
                         .set_title(text(language, "dialog-save-markdown-title"))
-                        .set_file_name(format!("{document_name}.md"))
+                        .set_file_name(ExportFormat::Markdown.file_name_for(&document_name))
                         .add_filter("Markdown", &["md", "markdown"]);
                     dialog
                         .add_filter("CSV", &["csv"])
@@ -85,10 +85,10 @@ impl TexcelApp {
                         .save_file()
                 }
                 Some(SourceDocument::Csv(csv)) => {
-                    let extension = ExportFormat::for_csv_delimiter(csv.delimiter).extension();
+                    let format = ExportFormat::for_csv_delimiter(csv.delimiter);
                     let dialog = dialog
                         .set_title(text(language, "dialog-save-csv-title"))
-                        .set_file_name(format!("{document_name}.{extension}"))
+                        .set_file_name(format.file_name_for(&document_name))
                         .add_filter("CSV", &["csv"])
                         .add_filter("TSV", &["tsv"]);
                     dialog
@@ -97,7 +97,7 @@ impl TexcelApp {
                 }
                 None => dialog
                     .set_title(text(language, "dialog-save-markdown-title"))
-                    .set_file_name(format!("{document_name}.md"))
+                    .set_file_name(ExportFormat::Markdown.file_name_for(&document_name))
                     .add_filter("Markdown", &["md", "markdown"])
                     .add_filter("CSV", &["csv"])
                     .add_filter("TSV", &["tsv"])

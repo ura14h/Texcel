@@ -1513,3 +1513,23 @@ fn tsv_output_uses_tabs_and_keeps_only_a_matching_csv_delimiter() {
     assert!(ExportFormat::Tsv.matches_path(std::path::Path::new("x.TSV")));
     assert!(!ExportFormat::Csv.matches_path(std::path::Path::new("x.tsv")));
 }
+
+#[test]
+// Saving in another format proposes the document's name with the new format's extension in
+// place of the one it was opened with; other names keep their dots.
+fn save_dialog_names_take_the_extension_of_the_chosen_format() {
+    assert_eq!(ExportFormat::Markdown.file_name_for("data.csv"), "data.md");
+    assert_eq!(ExportFormat::Csv.file_name_for("notes.md"), "notes.csv");
+    assert_eq!(ExportFormat::Tsv.file_name_for("Data.CSV"), "Data.tsv");
+    assert_eq!(
+        ExportFormat::Csv.file_name_for("notes.markdown"),
+        "notes.csv"
+    );
+    assert_eq!(ExportFormat::Markdown.file_name_for("notes.md"), "notes.md");
+    // Imported and untitled documents are named without an extension.
+    assert_eq!(ExportFormat::Markdown.file_name_for("Book"), "Book.md");
+    assert_eq!(
+        ExportFormat::Csv.file_name_for("report.v2"),
+        "report.v2.csv"
+    );
+}

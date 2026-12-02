@@ -50,6 +50,26 @@ impl ExportFormat {
         }
     }
 
+    /// The file name a save dialog proposes: the document's name with the extension of a
+    /// format Texcel opens replaced by this format's, so `data.csv` becomes `data.md`.
+    pub fn file_name_for(self, document_name: &str) -> String {
+        let path = std::path::Path::new(document_name);
+        let opened_extension = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                matches!(
+                    extension.to_ascii_lowercase().as_str(),
+                    "md" | "markdown" | "csv" | "tsv" | "html" | "htm" | "xlsx" | "ods"
+                )
+            });
+        let stem = match path.file_stem().and_then(|stem| stem.to_str()) {
+            Some(stem) if opened_extension && !stem.is_empty() => stem,
+            _ => document_name,
+        };
+        format!("{stem}.{}", self.extension())
+    }
+
     /// Reports a one-table delimited format, CSV or TSV.
     pub fn is_delimited(self) -> bool {
         matches!(self, Self::Csv | Self::Tsv)

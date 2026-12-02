@@ -173,7 +173,7 @@ impl TexcelApp {
             close = true;
         }
         if choose_destination {
-            let file_name = format!("{}.{}", document_name, state.options.format.extension());
+            let file_name = state.options.format.file_name_for(&document_name);
             let dialog = rfd::FileDialog::new()
                 .set_title(context_text(ctx, "dialog-save-title"))
                 .set_file_name(file_name);
