@@ -37,3 +37,56 @@ fn inline_code_background_tracks_the_cell_text_color() {
         Color32::from_gray(235)
     );
 }
+
+// Returns the text of each section whose colour is `color`.
+fn sections_in(job: &egui::text::LayoutJob, color: Color32) -> Vec<&str> {
+    job.sections
+        .iter()
+        .filter(|section| section.format.color == color)
+        .map(|section| &job.text[section.byte_range.start.0..section.byte_range.end.0])
+        .collect()
+}
+
+#[test]
+// Whitespace marks are not content, so they are drawn faint while the text keeps its colour.
+fn invisible_marks_are_drawn_faint() {
+    let mut job = egui::text::LayoutJob::default();
+    let format = egui::TextFormat {
+        color: Color32::BLACK,
+        ..Default::default()
+    };
+    append_visible_text(&mut job, "a b\tc\nd", format, true, &[]);
+    assert_eq!(job.text, "a·b⇥c↲\nd");
+    assert_eq!(sections_in(&job, Color32::BLACK), ["a", "b", "c", "d"]);
+    assert_eq!(
+        sections_in(&job, faint_mark_color(Color32::BLACK)),
+        ["·", "⇥", "↲\n"]
+    );
+}
+
+#[test]
+// In source editing a Markdown cell's `<br>` stands for a line break, so it is drawn faint.
+// An escaped tag is text and keeps the text colour.
+fn markdown_source_br_tags_are_drawn_faint() {
+    let style = CellTextStyle {
+        wrap_text: false,
+        alignment: None,
+    };
+    let format = |markdown_source| CellTextFormat {
+        style: &style,
+        color: Color32::BLACK,
+        width: 200.0,
+        show_invisibles: false,
+        markdown_source,
+        scale: 1.0,
+    };
+    let (job, _) = cell_layout_job(r"a<br>b\<br>c", format(true));
+    assert_eq!(
+        sections_in(&job, faint_mark_color(Color32::BLACK)),
+        ["<br>"]
+    );
+    assert_eq!(sections_in(&job, Color32::BLACK), ["a", r"b\<br>c"]);
+    // CSV text has no Markdown, so the same characters are content.
+    let (job, _) = cell_layout_job("a<br>b", format(false));
+    assert_eq!(sections_in(&job, Color32::BLACK), ["a<br>b"]);
+}

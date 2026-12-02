@@ -4,42 +4,54 @@ use super::*;
 impl TexcelApp {
     /// Keeps the selected cell address beside its editable source text.
     pub(super) fn draw_formula_bar(&mut self, ui: &mut egui::Ui, navigation_blocked: bool) {
-        let Some((document_id, table_id, address, selection, has_multiple_ranges, source_preview)) =
-            self.workspace.active_document().and_then(|document| {
-                let table = document.active_table()?;
-                let view = document.view(table.id)?;
-                let address = view.active_cell();
-                let input = table.cell(address).map(|cell| &cell.input);
-                let mut source =
-                    input.map_or_else(|| std::borrow::Cow::Borrowed(""), cell_input_source);
-                // Live editing of a Markdown cell shows the text as its editor will.
-                let live_markdown = document.display_mode
-                    == crate::document::DocumentDisplayMode::Live
-                    && matches!(
-                        document.source.as_deref(),
-                        Some(SourceDocument::Markdown(_))
-                    );
-                // Formulas are never formatted, so they show as typed.
-                let mut styles = None;
-                if live_markdown
-                    && matches!(input, Some(CellInput::Text(_)))
-                    && !(source.starts_with('=') && !table.is_string_cell(address))
-                    && source.len() <= MAX_GRID_TEXT_BYTES
-                    && let Some(rich) =
-                        crate::markdown_adapter::RichText::parse_cell_source(&source)
-                {
-                    source = std::borrow::Cow::Owned(rich.text);
-                    styles = Some(rich.styles);
-                }
-                Some((
-                    document.id,
-                    table.id,
-                    address,
-                    view.selection,
-                    !view.additional_selections.is_empty(),
-                    FormulaBarPreview::new(&source, styles.as_deref()),
-                ))
-            })
+        let Some((
+            document_id,
+            table_id,
+            address,
+            selection,
+            has_multiple_ranges,
+            markdown,
+            source_preview,
+        )) = self.workspace.active_document().and_then(|document| {
+            let table = document.active_table()?;
+            let view = document.view(table.id)?;
+            let address = view.active_cell();
+            let input = table.cell(address).map(|cell| &cell.input);
+            let mut source =
+                input.map_or_else(|| std::borrow::Cow::Borrowed(""), cell_input_source);
+            // Live editing of a Markdown cell shows the text as its editor will.
+            let live_markdown = document.display_mode == crate::document::DocumentDisplayMode::Live
+                && matches!(
+                    document.source.as_deref(),
+                    Some(SourceDocument::Markdown(_))
+                );
+            let markdown = matches!(
+                document.source.as_deref(),
+                Some(SourceDocument::Markdown(_))
+            );
+            let formula = source.starts_with('=') && !table.is_string_cell(address);
+            // Formulas are never formatted, so they show as typed.
+            let mut styles = None;
+            if live_markdown
+                && matches!(input, Some(CellInput::Text(_)))
+                && !formula
+                && source.len() <= MAX_GRID_TEXT_BYTES
+                && let Some(rich) = crate::markdown_adapter::RichText::parse_cell_source(&source)
+            {
+                source = std::borrow::Cow::Owned(rich.text);
+                styles = Some(rich.styles);
+            }
+            let markdown_source = markdown && styles.is_none() && !formula;
+            Some((
+                document.id,
+                table.id,
+                address,
+                view.selection,
+                !view.additional_selections.is_empty(),
+                markdown,
+                FormulaBarPreview::new(&source, styles.as_deref(), markdown_source),
+            ))
+        })
         else {
             return;
         };
@@ -49,12 +61,12 @@ impl TexcelApp {
             self.grid_focused = false;
         }
         let preview = if self.edit.is_editing() {
+            let rich = self.edit.rich.as_ref();
+            let formula = self.edit.buffer.starts_with('=') && !self.edit.string_cell;
             FormulaBarPreview::new(
                 self.edit.editor_text(),
-                self.edit
-                    .rich
-                    .as_ref()
-                    .map(|rich| rich.text.styles.as_slice()),
+                rich.map(|rich| rich.text.styles.as_slice()),
+                markdown && rich.is_none() && !formula,
             )
         } else {
             source_preview
@@ -192,6 +204,7 @@ impl TexcelApp {
                                             CellEditWidget::FormulaBar {
                                                 width: edit_width,
                                                 height: CHROME_CONTROL_HEIGHT,
+                                                markdown,
                                             },
                                         )
                                     })
@@ -393,17 +406,29 @@ struct FormulaBarPreview {
     /// The same text with each line break shown as one `↲`, so characters still line up.
     shown: String,
     styles: Option<Vec<crate::markdown_adapter::RichStyle>>,
+    /// Byte ranges of `shown` drawn faint: the `↲` marks and `<br>` tags in Markdown source.
+    faint: Vec<std::ops::Range<usize>>,
 }
 
 impl FormulaBarPreview {
-    // Keeps the first part of the text with the styles of its characters.
-    fn new(text: &str, styles: Option<&[crate::markdown_adapter::RichStyle]>) -> Self {
+    // Keeps the first part of the text with the styles of its characters. `markdown_source`
+    // says the text is a Markdown cell's source, whose `<br>` tags are drawn faint.
+    fn new(
+        text: &str,
+        styles: Option<&[crate::markdown_adapter::RichStyle]>,
+        markdown_source: bool,
+    ) -> Self {
         let plain = text_preview(text, 120).to_owned();
         let count = plain.chars().count();
+        let (shown, mut faint) = line_break_markers(&plain);
+        if markdown_source {
+            faint.extend(crate::markdown_adapter::markdown_break_ranges(&shown));
+        }
         Self {
-            shown: line_break_markers(&plain),
+            shown,
             styles: styles.map(|styles| styles.iter().take(count).copied().collect()),
             plain,
+            faint,
         }
     }
 
@@ -412,7 +437,10 @@ impl FormulaBarPreview {
         let job = formula_bar_preview_job(
             ui,
             &self.shown,
-            self.styles.as_deref(),
+            StyledText {
+                styles: self.styles.as_deref(),
+                faint: &self.faint,
+            },
             ui.visuals().text_color(),
         );
         ui.fonts_mut(|fonts| fonts.layout_job(job))

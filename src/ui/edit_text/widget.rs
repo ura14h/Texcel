@@ -14,10 +14,12 @@ pub(super) fn show_cell_edit_widget(
     widget: CellEditWidget,
     rich: Option<&RichText>,
 ) -> egui::text_edit::TextEditOutput {
+    // Source being edited shows its line-breaking `<br>` tags faint; formulas are not Markdown.
+    let faint_breaks = rich.is_none() && widget.markdown();
     match widget {
-        CellEditWidget::Cell { width } => {
+        CellEditWidget::Cell { width, .. } => {
             let font_size = egui::TextStyle::Body.resolve(ui.style()).size;
-            let mut layouter = edit_layouter(rich, EditFont::Grid(font_size));
+            let mut layouter = edit_layouter(rich, EditFont::Grid(font_size), faint_breaks);
             // Enter commits through the app's key handling; Alt+Enter inserts line breaks.
             let output = egui::TextEdit::multiline(text)
                 .id(id)
@@ -30,14 +32,14 @@ pub(super) fn show_cell_edit_widget(
             paint_editor_strikethroughs(ui, &output);
             output
         }
-        CellEditWidget::FormulaBar { width, height } => {
+        CellEditWidget::FormulaBar { width, height, .. } => {
             let font = formula_bar_font();
             let line_height = ui.fonts_mut(|fonts| fonts.row_height(&font))
                 + ui.spacing().extra_text_line_spacing;
             // The first line sits where the one-line bar shows it; more lines go below it.
             let vertical = ((height - line_height) * 0.5).max(0.0).round() as i8;
             let max_height = formula_bar_max_height(ui, height);
-            let mut layouter = edit_layouter(rich, EditFont::FormulaBar);
+            let mut layouter = edit_layouter(rich, EditFont::FormulaBar, faint_breaks);
             // When the text is taller than the editor, a solid scroll bar shows it at all
             // times, and without the edge fade every line keeps its colour.
             let mut scroll = egui::style::ScrollStyle::solid();
@@ -125,14 +127,21 @@ fn formula_bar_max_height(ui: &egui::Ui, one_line_height: f32) -> f32 {
 }
 
 /// Replaces line-ending characters with `↲` one for one, so caret positions stay the same.
-/// The formula bar shows its one-line text this way while it is not being edited.
-pub(in crate::ui) fn line_break_markers(text: &str) -> String {
-    text.chars()
-        .map(|character| match character {
-            '\n' | '\r' => '↲',
-            other => other,
-        })
-        .collect()
+/// The formula bar shows its one-line text this way while it is not being edited. Returns the
+/// marked text and the byte ranges of its marks, which are drawn faint.
+pub(in crate::ui) fn line_break_markers(text: &str) -> (String, Vec<std::ops::Range<usize>>) {
+    let mut marked = String::with_capacity(text.len());
+    let mut marks = Vec::new();
+    for character in text.chars() {
+        if matches!(character, '\n' | '\r') {
+            let start = marked.len();
+            marked.push('↲');
+            marks.push(start..marked.len());
+        } else {
+            marked.push(character);
+        }
+    }
+    (marked, marks)
 }
 
 // The fonts an editor draws with: the sheet font at a size, or the formula bar font.
@@ -142,10 +151,12 @@ enum EditFont {
     FormulaBar,
 }
 
-// Lays out editor text, drawing each character in its live-editing style.
+// Lays out editor text, drawing each character in its live-editing style. With
+// `faint_breaks`, the text is Markdown source and its `<br>` tags are drawn faint.
 fn edit_layouter(
     rich: Option<&RichText>,
     font: EditFont,
+    faint_breaks: bool,
 ) -> impl FnMut(&egui::Ui, &dyn egui::TextBuffer, f32) -> std::sync::Arc<egui::Galley> + '_ {
     move |ui, text, wrap_width| {
         let text = text.as_str();
@@ -154,27 +165,50 @@ fn edit_layouter(
             .override_text_color
             .unwrap_or_else(|| ui.visuals().widgets.inactive.text_color());
         let styles = rich.map(|rich| frame_styles(rich, text));
-        let job = styled_layout_job(ui, text, styles.as_deref(), font, color, wrap_width);
+        let faint = if faint_breaks && !text.starts_with('=') {
+            crate::markdown_adapter::markdown_break_ranges(text)
+        } else {
+            Vec::new()
+        };
+        let job = styled_layout_job(
+            ui,
+            text,
+            StyledText {
+                styles: styles.as_deref(),
+                faint: &faint,
+            },
+            font,
+            color,
+            wrap_width,
+        );
         ui.fonts_mut(|fonts| fonts.layout_job(job))
     }
 }
 
+/// Text to lay out with its per-character styles and the byte ranges drawn faint.
+#[derive(Clone, Copy)]
+pub(in crate::ui) struct StyledText<'a> {
+    /// One entry per character of the text; `None` draws plain text.
+    pub(in crate::ui) styles: Option<&'a [RichStyle]>,
+    /// Byte ranges that are marks rather than content, such as `↲` or `<br>`.
+    pub(in crate::ui) faint: &'a [std::ops::Range<usize>],
+}
+
 /// Lays out the formula bar's one-line preview with the cell's live-editing styles.
-/// `styles` has one entry per character of `text`; `None` draws plain text.
 pub(in crate::ui) fn formula_bar_preview_job(
     ui: &egui::Ui,
     text: &str,
-    styles: Option<&[RichStyle]>,
+    styled: StyledText<'_>,
     color: Color32,
 ) -> egui::text::LayoutJob {
-    styled_layout_job(ui, text, styles, EditFont::FormulaBar, color, f32::INFINITY)
+    styled_layout_job(ui, text, styled, EditFont::FormulaBar, color, f32::INFINITY)
 }
 
 // Builds a layout job that draws runs of equal style with the matching fonts and marks.
 fn styled_layout_job(
     ui: &egui::Ui,
     text: &str,
-    styles: Option<&[RichStyle]>,
+    StyledText { styles, faint }: StyledText<'_>,
     font: EditFont,
     color: Color32,
     wrap_width: f32,
@@ -202,11 +236,16 @@ fn styled_layout_job(
             .unwrap_or_default()
     };
     let characters = text.char_indices().collect::<Vec<_>>();
+    let faint_at = |index: usize| {
+        let byte = characters[index].0;
+        faint.iter().any(|range| range.contains(&byte))
+    };
     let mut start = 0;
     while start < characters.len() {
         let style = style_at(start);
+        let is_faint = faint_at(start);
         let mut end = start + 1;
-        while end < characters.len() && style_at(end) == style {
+        while end < characters.len() && style_at(end) == style && faint_at(end) == is_faint {
             end += 1;
         }
         let byte_start = characters[start].0;
@@ -214,6 +253,11 @@ fn styled_layout_job(
         let link = style.link.is_some();
         let color = if link {
             Color32::from_rgb(5, 99, 193)
+        } else {
+            color
+        };
+        let color = if is_faint {
+            faint_mark_color(color)
         } else {
             color
         };

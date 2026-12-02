@@ -34,7 +34,7 @@ mod table_names;
 mod view;
 
 use display::*;
-pub use display::{MarkdownCellDisplay, MarkdownDisplayRun};
+pub use display::{MarkdownCellDisplay, MarkdownDisplayRun, markdown_break_ranges};
 pub use rich_text::{RichAttribute, RichStyle, RichText};
 use syntax::*;
 

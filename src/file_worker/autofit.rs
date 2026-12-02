@@ -168,6 +168,8 @@ fn measure_table(
                         color: eframe::egui::Color32::BLACK,
                         width,
                         show_invisibles: request.show_invisibles,
+                        // Colour only; measuring does not depend on it.
+                        markdown_source: false,
                         scale: 1.0,
                     },
                     Some(source),
@@ -181,6 +183,8 @@ fn measure_table(
                         color: eframe::egui::Color32::BLACK,
                         width,
                         show_invisibles: request.show_invisibles,
+                        // Colour only; measuring does not depend on it.
+                        markdown_source: false,
                         scale: 1.0,
                     },
                 )

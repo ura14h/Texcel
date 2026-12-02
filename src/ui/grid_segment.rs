@@ -153,6 +153,7 @@ pub(super) fn draw_grid_cell_segment(
                     edit,
                     CellEditWidget::Cell {
                         width: editor_rect.width() - 2.0,
+                        markdown: is_markdown,
                     },
                 )
             })

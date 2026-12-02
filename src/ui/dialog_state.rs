@@ -144,9 +144,23 @@ pub(super) struct TextSelection {
 #[derive(Clone, Copy)]
 pub(super) enum CellEditWidget {
     /// The in-cell editor, without a frame, wrapping at the cell width.
-    Cell { width: f32 },
+    Cell { width: f32, markdown: bool },
     /// The formula bar editor: one line high, growing for more lines up to a limit.
-    FormulaBar { width: f32, height: f32 },
+    FormulaBar {
+        width: f32,
+        height: f32,
+        markdown: bool,
+    },
+}
+
+impl CellEditWidget {
+    /// Whether the edited text belongs to a Markdown document, whose `<br>` tags show faint
+    /// while the source itself is edited.
+    pub(super) fn markdown(self) -> bool {
+        match self {
+            Self::Cell { markdown, .. } | Self::FormulaBar { markdown, .. } => markdown,
+        }
+    }
 }
 
 pub(super) struct BoundedEditOutput {

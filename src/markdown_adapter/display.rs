@@ -439,6 +439,19 @@ fn source_has_unescaped_start(position: usize, source: &str) -> bool {
     backslashes % 2 == 0
 }
 
+/// Returns the byte ranges of the `<br>` tags that break lines in one cell's Markdown source.
+/// Escaped tags and tags inside code are text, so they are not included.
+pub fn markdown_break_ranges(source: &str) -> Vec<Range<usize>> {
+    let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_GFM;
+    Parser::new_ext(source, options)
+        .into_offset_iter()
+        .filter_map(|(event, range)| match event {
+            Event::InlineHtml(html) | Event::Html(html) if is_markdown_break(&html) => Some(range),
+            _ => None,
+        })
+        .collect()
+}
+
 // Check whether an HTML fragment represents a Markdown line break.
 pub(super) fn is_markdown_break(html: &str) -> bool {
     let Some(inner) = html

@@ -212,7 +212,10 @@ fn long_cell_editor_replaces_the_full_selection_with_a_bounded_text_widget() {
             &frame_ctx,
             editor,
             &mut edit,
-            CellEditWidget::Cell { width: 320.0 },
+            CellEditWidget::Cell {
+                width: 320.0,
+                markdown: false,
+            },
         );
     });
     output.textures_delta.clear();
@@ -254,7 +257,10 @@ fn long_cell_editor_routes_left_before_text_through_the_absolute_selection() {
             &frame_ctx,
             editor,
             &mut edit,
-            CellEditWidget::Cell { width: 320.0 },
+            CellEditWidget::Cell {
+                width: 320.0,
+                markdown: false,
+            },
         );
     });
     output.textures_delta.clear();
@@ -293,7 +299,10 @@ fn bounded_cell_editor_moves_and_holds_its_utf8_window_during_ime() {
             &frame_ctx,
             editor,
             &mut edit,
-            CellEditWidget::Cell { width: 320.0 },
+            CellEditWidget::Cell {
+                width: 320.0,
+                markdown: false,
+            },
         );
     });
     output.textures_delta.clear();
@@ -1814,9 +1823,13 @@ fn kittest_checks_appearance_and_saves_pngs_when_wgpu_is_available() {
 // Verify that invisible markers and font fallback order affect display only.
 fn invisible_markers_and_font_fallback_order_are_display_only() {
     let source = "A B\t日本\r\nあ\u{00a0}\u{200b}";
-    let visible = visualize_invisibles(source, true);
-    assert_eq!(visible, "A·B⇥日本↲\nあ⍽⟂");
-    assert_eq!(visualize_invisibles(source, false), source);
+    let visible = |show: bool| {
+        let mut job = egui::text::LayoutJob::default();
+        append_visible_text(&mut job, source, egui::TextFormat::default(), show, &[]);
+        job.text
+    };
+    assert_eq!(visible(true), "A·B⇥日本↲\nあ⍽⟂");
+    assert_eq!(visible(false), source);
     assert_eq!(source, "A B\t日本\r\nあ\u{00a0}\u{200b}");
 
     let fallback = vec!["egui-latin".to_owned(), "egui-mono".to_owned()];

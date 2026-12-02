@@ -90,3 +90,24 @@ fn formula_bar_preview_draws_live_formatting() {
     );
     assert!(painted_galleys(harness.output(), "**bold**").is_empty());
 }
+
+#[test]
+// The one-line bar shows each line break as `↲`, and in Markdown source each `<br>` tag; both
+// are marks rather than content and are drawn faint.
+fn formula_bar_preview_marks_line_breaks_faint() {
+    let preview = super::FormulaBarPreview::new("a\nb", None, false);
+    assert_eq!(preview.shown, "a↲b");
+    let faint = |preview: &super::FormulaBarPreview| {
+        preview
+            .faint
+            .iter()
+            .map(|range| preview.shown[range.clone()].to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(faint(&preview), ["↲"]);
+    let source = super::FormulaBarPreview::new("a<br>b", None, true);
+    assert_eq!(faint(&source), ["<br>"]);
+    // CSV and formulas are not Markdown source, so the same characters are content.
+    let plain = super::FormulaBarPreview::new("a<br>b", None, false);
+    assert!(plain.faint.is_empty());
+}

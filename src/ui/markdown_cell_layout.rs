@@ -13,6 +13,7 @@ pub(crate) fn markdown_cell_layout_job(
         width,
         show_invisibles,
         scale,
+        ..
     } = format;
     let base_color = fallback_color;
     let font_size = GRID_TEXT_SIZE * scale;

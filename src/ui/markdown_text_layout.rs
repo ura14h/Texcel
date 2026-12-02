@@ -51,8 +51,7 @@ pub(super) fn append_markdown_layout_text(
     if style.link {
         format.underline = Stroke::new(1.0, color);
     }
-    let text = visualize_invisibles(text, show_invisibles);
-    job.append(text.as_ref(), 0.0, format);
+    append_visible_text(job, text, format, show_invisibles, &[]);
 }
 
 /// Marks struck-through text without letting egui draw the line: egui places it from the
@@ -171,30 +170,68 @@ pub(super) fn inline_code_background(foreground: Color32) -> Color32 {
     }
 }
 
-/// Adds display markers for spaces and line endings.
-pub(super) fn visualize_invisibles(text: &str, enabled: bool) -> std::borrow::Cow<'_, str> {
-    if !enabled {
-        return std::borrow::Cow::Borrowed(text);
-    }
-    let mut visible = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(character) = chars.next() {
-        match character {
-            ' ' => visible.push('·'),
-            '\t' => visible.push('⇥'),
-            '\n' => visible.push_str("↲\n"),
+/// How strongly marks that are not content are drawn, relative to the text colour.
+const FAINT_MARK_OPACITY: f32 = 0.4;
+
+/// The colour of marks that stand for something other than content: the whitespace marks,
+/// the formula bar's line-break mark, and `<br>` in Markdown source.
+pub(crate) fn faint_mark_color(color: Color32) -> Color32 {
+    color.gamma_multiply(FAINT_MARK_OPACITY)
+}
+
+/// Appends `text` to `job`, adding marks for spaces and line endings when `show_invisibles`
+/// is on. The marks and the `faint` byte ranges of `text` are drawn in a faint colour.
+pub(super) fn append_visible_text(
+    job: &mut egui::text::LayoutJob,
+    text: &str,
+    format: egui::TextFormat,
+    show_invisibles: bool,
+    faint: &[std::ops::Range<usize>],
+) {
+    let faint_format = egui::TextFormat {
+        color: faint_mark_color(format.color),
+        ..format.clone()
+    };
+    let mut run = String::new();
+    let mut run_faint = false;
+    // Starts a new run whenever the colour changes.
+    let mut push = |job: &mut egui::text::LayoutJob, piece: &str, faint: bool| {
+        if faint != run_faint && !run.is_empty() {
+            let format = if run_faint { &faint_format } else { &format };
+            job.append(&run, 0.0, format.clone());
+            run.clear();
+        }
+        run_faint = faint;
+        run.push_str(piece);
+    };
+    let mut characters = text.char_indices().peekable();
+    while let Some((index, character)) = characters.next() {
+        let mark = match character {
+            _ if !show_invisibles => None,
+            ' ' => Some("·"),
+            '\t' => Some("⇥"),
+            '\n' => Some("↲\n"),
             '\r' => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
+                if characters.peek().is_some_and(|(_, next)| *next == '\n') {
+                    characters.next();
                 }
-                visible.push_str("↲\n");
+                Some("↲\n")
             }
-            '\u{00a0}' => visible.push('⍽'),
-            '\u{200b}' => visible.push('⟂'),
-            other => visible.push(other),
+            '\u{00a0}' => Some("⍽"),
+            '\u{200b}' => Some("⟂"),
+            _ => None,
+        };
+        match mark {
+            Some(mark) => push(job, mark, true),
+            None => {
+                let in_faint_range = faint.iter().any(|range| range.contains(&index));
+                push(job, character.encode_utf8(&mut [0; 4]), in_faint_range);
+            }
         }
     }
-    std::borrow::Cow::Owned(visible)
+    if !run.is_empty() || job.sections.is_empty() {
+        job.append(&run, 0.0, if run_faint { faint_format } else { format });
+    }
 }
 
 /// Uses the grid monospace font for code text.
@@ -246,6 +283,8 @@ pub(crate) struct CellTextFormat<'a> {
     pub(crate) color: Color32,
     pub(crate) width: f32,
     pub(crate) show_invisibles: bool,
+    /// Whether the text is a Markdown cell's source, whose `<br>` tags are drawn faint.
+    pub(crate) markdown_source: bool,
     /// Grid scale applied to the font size and the text inset; 1.0 outside the grid.
     pub(crate) scale: f32,
 }
@@ -263,6 +302,7 @@ pub(crate) fn cell_layout_job(
         color,
         width,
         show_invisibles,
+        markdown_source,
         scale,
     } = format;
     let mut job = egui::text::LayoutJob {
@@ -284,7 +324,12 @@ pub(crate) fn cell_layout_job(
         color,
         ..Default::default()
     };
-    let visible_text = visualize_invisibles(text, show_invisibles);
-    job.append(visible_text.as_ref(), 0.0, text_format);
+    // `<br>` breaks a line in Markdown source, so it is drawn faint like the other marks.
+    let breaks = if markdown_source && !text.starts_with('=') {
+        crate::markdown_adapter::markdown_break_ranges(text)
+    } else {
+        Vec::new()
+    };
+    append_visible_text(&mut job, text, text_format, show_invisibles, &breaks);
     (job, color)
 }

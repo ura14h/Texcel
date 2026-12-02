@@ -100,6 +100,7 @@ pub(super) fn paint_cell_text(
                         color: fallback_color,
                         width: rect.width(),
                         show_invisibles,
+                        markdown_source: false,
                         scale,
                     },
                 )
@@ -112,6 +113,7 @@ pub(super) fn paint_cell_text(
                         color: fallback_color,
                         width: rect.width(),
                         show_invisibles,
+                        markdown_source: false,
                         scale,
                     },
                     markdown_source,
@@ -127,6 +129,7 @@ pub(super) fn paint_cell_text(
                 color: fallback_color,
                 width: rect.width(),
                 show_invisibles,
+                markdown_source: is_markdown && display_mode == CellDisplayMode::Source,
                 scale,
             },
         )

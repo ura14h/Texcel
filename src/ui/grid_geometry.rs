@@ -214,6 +214,7 @@ pub(super) fn measure_display_row_height(
                             color: Color32::BLACK,
                             width,
                             show_invisibles,
+                            markdown_source: false,
                             scale,
                         },
                         markdown_source,
@@ -227,6 +228,7 @@ pub(super) fn measure_display_row_height(
                             color: Color32::BLACK,
                             width,
                             show_invisibles,
+                            markdown_source: false,
                             scale,
                         },
                     )
@@ -239,6 +241,7 @@ pub(super) fn measure_display_row_height(
                         color: Color32::BLACK,
                         width,
                         show_invisibles,
+                        markdown_source: false,
                         scale,
                     },
                 )

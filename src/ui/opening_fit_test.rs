@@ -115,6 +115,7 @@ fn opening_fit_measures_the_header_row_in_bold() {
             color: Color32::BLACK,
             width: f32::INFINITY,
             show_invisibles: false,
+            markdown_source: false,
             scale: 1.0,
         },
     );
