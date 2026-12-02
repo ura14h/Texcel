@@ -439,14 +439,35 @@ fn source_has_unescaped_start(position: usize, source: &str) -> bool {
     backslashes % 2 == 0
 }
 
-/// Returns the byte ranges of the `<br>` tags that break lines in one cell's Markdown source.
-/// Escaped tags and tags inside code are text, so they are not included.
-pub fn markdown_break_ranges(source: &str) -> Vec<Range<usize>> {
+/// What a span of a cell's Markdown source stands for, when it is not shown as its own text.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SourceMark {
+    /// A `<br>` tag that breaks the line.
+    LineBreak,
+    /// A character reference for a space, such as `&#32;`.
+    Space,
+    /// A character reference for a tab, such as `&#9;`.
+    Tab,
+}
+
+/// Finds the spans of one cell's Markdown source that stand for a line break, a space, or a
+/// tab. Escaped text and code are text, so they are not included.
+pub fn markdown_source_marks(source: &str) -> Vec<(Range<usize>, SourceMark)> {
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_GFM;
     Parser::new_ext(source, options)
         .into_offset_iter()
         .filter_map(|(event, range)| match event {
-            Event::InlineHtml(html) | Event::Html(html) if is_markdown_break(&html) => Some(range),
+            Event::InlineHtml(html) | Event::Html(html) if is_markdown_break(&html) => {
+                Some((range, SourceMark::LineBreak))
+            }
+            // A character reference reaches us as its own text, decoded.
+            Event::Text(text) if source.get(range.clone())?.starts_with('&') => {
+                match text.as_ref() {
+                    " " => Some((range, SourceMark::Space)),
+                    "\t" => Some((range, SourceMark::Tab)),
+                    _ => None,
+                }
+            }
             _ => None,
         })
         .collect()

@@ -89,3 +89,30 @@ fn markdown_source_br_tags_are_drawn_faint() {
     let (job, _) = cell_layout_job("a<br>b", format(false));
     assert_eq!(sections_in(&job, Color32::BLACK), ["a<br>b"]);
 }
+
+#[test]
+// In source editing, the references Texcel writes for spaces and tabs at the ends of a value
+// show as the faint space and tab marks, even with invisible characters hidden.
+fn space_and_tab_references_show_as_faint_marks_in_source() {
+    let style = CellTextStyle {
+        wrap_text: false,
+        alignment: None,
+    };
+    let format = CellTextFormat {
+        style: &style,
+        color: Color32::BLACK,
+        width: 200.0,
+        show_invisibles: false,
+        markdown_source: true,
+        scale: 1.0,
+    };
+    let (job, _) = cell_layout_job("&#32;a&#9;b<br>c", format);
+    // The tab mark has no glyph: an unseen `t` keeps its place and it is drawn as lines.
+    assert_eq!(job.text, "·atb<br>c");
+    assert_eq!(sections_in(&job, Color32::BLACK), ["a", "b", "c"]);
+    assert_eq!(
+        sections_in(&job, faint_mark_color(Color32::BLACK)),
+        ["·", "<br>"]
+    );
+    assert_eq!(sections_in(&job, Color32::TRANSPARENT), ["t"]);
+}

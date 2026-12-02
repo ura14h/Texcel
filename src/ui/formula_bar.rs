@@ -403,7 +403,7 @@ impl TexcelApp {
             rect.center().y - galley.rect.height() * 0.5,
         );
         let local_pointer = pointer - text_origin + Vec2::new(galley.rect.left(), 0.0);
-        let character = galley.cursor_from_pos(local_pointer).index.0;
+        let character = preview.source_char(galley.cursor_from_pos(local_pointer).index.0);
         let text = self.edit.editor_text();
         let character = character.min(text.chars().count());
         let byte = byte_index_for_char(text, character);

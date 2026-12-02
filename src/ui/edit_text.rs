@@ -6,7 +6,7 @@ mod rich;
 mod widget;
 pub(super) use self::rich::set_editor_selection;
 use self::widget::show_cell_edit_widget;
-pub(super) use self::widget::{StyledText, formula_bar_preview_job, line_break_markers};
+pub(super) use self::widget::{StyledText, formula_bar_preview_job};
 pub(super) use crate::document::text_diff_range;
 
 /// Returns the source text for a cell input.

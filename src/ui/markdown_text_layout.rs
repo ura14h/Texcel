@@ -216,7 +216,7 @@ pub(super) fn append_visible_text(
     text: &str,
     format: egui::TextFormat,
     show_invisibles: bool,
-    faint: &[std::ops::Range<usize>],
+    source_marks: &[(std::ops::Range<usize>, SourceMark)],
 ) {
     let faint_format = egui::TextFormat {
         color: faint_mark_color(format.color),
@@ -250,7 +250,23 @@ pub(super) fn append_visible_text(
         run.push_str(piece);
     };
     let mut characters = text.char_indices().peekable();
+    // The end of a source mark whose characters are already shown by its symbol.
+    let mut skip_until = 0;
     while let Some((index, character)) = characters.next() {
+        if index < skip_until {
+            continue;
+        }
+        // Markdown source: `<br>` stays faint text; a space or tab reference shows the
+        // space or tab mark in its place, whether or not invisible characters are shown.
+        if let Some((range, mark)) = source_marks.iter().find(|(range, _)| range.start == index) {
+            match mark {
+                SourceMark::LineBreak => push(job, &text[range.clone()], RunKind::Faint),
+                SourceMark::Space => push(job, "·", RunKind::Faint),
+                SourceMark::Tab => push(job, "⇥", RunKind::Shape),
+            }
+            skip_until = range.end;
+            continue;
+        }
         let mark = match character {
             _ if !show_invisibles => None,
             ' ' => Some("·"),
@@ -269,14 +285,7 @@ pub(super) fn append_visible_text(
         match mark {
             Some(mark) if mark.starts_with(SHAPE_MARKS) => push(job, mark, RunKind::Shape),
             Some(mark) => push(job, mark, RunKind::Faint),
-            None => {
-                let kind = if faint.iter().any(|range| range.contains(&index)) {
-                    RunKind::Faint
-                } else {
-                    RunKind::Text
-                };
-                push(job, character.encode_utf8(&mut [0; 4]), kind);
-            }
+            None => push(job, character.encode_utf8(&mut [0; 4]), RunKind::Text),
         }
     }
     if !run.is_empty() || job.sections.is_empty() {
@@ -341,7 +350,8 @@ pub(crate) struct CellTextFormat<'a> {
     pub(crate) color: Color32,
     pub(crate) width: f32,
     pub(crate) show_invisibles: bool,
-    /// Whether the text is a Markdown cell's source, whose `<br>` tags are drawn faint.
+    /// Whether the text is a Markdown cell's source, whose `<br>` tags and space and tab
+    /// references are drawn as faint marks.
     pub(crate) markdown_source: bool,
     /// Grid scale applied to the font size and the text inset; 1.0 outside the grid.
     pub(crate) scale: f32,
@@ -382,12 +392,13 @@ pub(crate) fn cell_layout_job(
         color,
         ..Default::default()
     };
-    // `<br>` breaks a line in Markdown source, so it is drawn faint like the other marks.
-    let breaks = if markdown_source && !text.starts_with('=') {
-        crate::markdown_adapter::markdown_break_ranges(text)
+    // In Markdown source, `<br>` and the references for spaces and tabs stand for what
+    // they make, so they are drawn as faint marks.
+    let marks = if markdown_source && !text.starts_with('=') {
+        crate::markdown_adapter::markdown_source_marks(text)
     } else {
         Vec::new()
     };
-    append_visible_text(&mut job, text, text_format, show_invisibles, &breaks);
+    append_visible_text(&mut job, text, text_format, show_invisibles, &marks);
     (job, color)
 }

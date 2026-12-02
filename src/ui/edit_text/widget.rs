@@ -17,12 +17,13 @@ pub(super) fn show_cell_edit_widget(
     widget: CellEditWidget,
     rich: Option<&RichText>,
 ) -> egui::text_edit::TextEditOutput {
-    // Source being edited shows its line-breaking `<br>` tags faint; formulas are not Markdown.
-    let faint_breaks = rich.is_none() && widget.markdown();
+    // Source being edited shows its `<br>` tags and space and tab references faint;
+    // formulas are not Markdown.
+    let faint_marks = rich.is_none() && widget.markdown();
     match widget {
         CellEditWidget::Cell { width, .. } => {
             let font_size = egui::TextStyle::Body.resolve(ui.style()).size;
-            let mut layouter = edit_layouter(rich, EditFont::Grid(font_size), faint_breaks);
+            let mut layouter = edit_layouter(rich, EditFont::Grid(font_size), faint_marks);
             // Enter commits through the app's key handling; Alt+Enter inserts line breaks.
             let output = egui::TextEdit::multiline(text)
                 .id(id)
@@ -46,8 +47,7 @@ pub(super) fn show_cell_edit_widget(
             // The first line sits where the one-line bar shows it; more lines go below it.
             let vertical = ((height - line_height) * 0.5).max(0.0).round() as i8;
             let max_height = formula_bar_max_height(ui, height, &font);
-            let mut layouter =
-                edit_layouter(rich, EditFont::FormulaBar(font.clone()), faint_breaks);
+            let mut layouter = edit_layouter(rich, EditFont::FormulaBar(font.clone()), faint_marks);
             // When the text is taller than the editor, a solid scroll bar shows it at all
             // times, and without the edge fade every line keeps its colour.
             let mut scroll = egui::style::ScrollStyle::solid();
@@ -134,24 +134,6 @@ fn formula_bar_max_height(ui: &egui::Ui, one_line_height: f32, font: &FontId) ->
     one_line_height.max(line_height * FORMULA_BAR_MAX_LINES + margins)
 }
 
-/// Replaces line-ending characters with `↲` one for one, so caret positions stay the same.
-/// The formula bar shows its one-line text this way while it is not being edited. Returns the
-/// marked text and the byte ranges of its marks, which are drawn faint.
-pub(in crate::ui) fn line_break_markers(text: &str) -> (String, Vec<std::ops::Range<usize>>) {
-    let mut marked = String::with_capacity(text.len());
-    let mut marks = Vec::new();
-    for character in text.chars() {
-        if matches!(character, '\n' | '\r') {
-            let start = marked.len();
-            marked.push('↲');
-            marks.push(start..marked.len());
-        } else {
-            marked.push(character);
-        }
-    }
-    (marked, marks)
-}
-
 // The fonts an editor draws with: the sheet font at a size, or the formula bar's font.
 #[derive(Clone)]
 enum EditFont {
@@ -160,11 +142,12 @@ enum EditFont {
 }
 
 // Lays out editor text, drawing each character in its live-editing style. With
-// `faint_breaks`, the text is Markdown source and its `<br>` tags are drawn faint.
+// `faint_marks`, the text is Markdown source and its `<br>` tags and space and tab
+// references are drawn faint.
 fn edit_layouter(
     rich: Option<&RichText>,
     font: EditFont,
-    faint_breaks: bool,
+    faint_marks: bool,
 ) -> impl FnMut(&egui::Ui, &dyn egui::TextBuffer, f32) -> std::sync::Arc<egui::Galley> + '_ {
     move |ui, text, wrap_width| {
         let text = text.as_str();
@@ -173,8 +156,12 @@ fn edit_layouter(
             .override_text_color
             .unwrap_or_else(|| ui.visuals().widgets.inactive.text_color());
         let styles = rich.map(|rich| frame_styles(rich, text));
-        let faint = if faint_breaks && !text.starts_with('=') {
-            crate::markdown_adapter::markdown_break_ranges(text)
+        // The source is edited as written, so its marks stay text, only faint.
+        let faint = if faint_marks && !text.starts_with('=') {
+            crate::markdown_adapter::markdown_source_marks(text)
+                .into_iter()
+                .map(|(range, _)| range)
+                .collect()
         } else {
             Vec::new()
         };
@@ -261,8 +248,15 @@ fn styled_layout_job(
     while start < characters.len() {
         let style = style_at(start);
         let is_faint = faint_at(start);
+        // Marks drawn as lines run apart from faint text, which the fonts draw.
+        let is_shape = |index: usize| is_faint && SHAPE_MARKS.contains(&characters[index].1);
+        let shape = is_shape(start);
         let mut end = start + 1;
-        while end < characters.len() && style_at(end) == style && faint_at(end) == is_faint {
+        while end < characters.len()
+            && style_at(end) == style
+            && faint_at(end) == is_faint
+            && is_shape(end) == shape
+        {
             end += 1;
         }
         let byte_start = characters[start].0;
@@ -302,12 +296,8 @@ fn styled_layout_job(
             format.underline = Stroke::new(1.0, color);
         }
         let piece = &text[byte_start..byte_end];
-        // A line-break mark has no glyph in the fonts; it is drawn as lines over its place.
-        if is_faint
-            && piece
-                .chars()
-                .all(|character| SHAPE_MARKS.contains(&character))
-        {
+        // Marks such as `↲` have no glyph in the fonts; they are drawn as lines in their place.
+        if shape {
             shape_mark_format(&mut format);
             job.append(&shape_mark_placeholders(piece), 0.0, format);
         } else {

@@ -714,3 +714,23 @@ fn written_cells_follow_one_padding_rule() {
         "|a|b|\n|-|-|\n|c|e|\n"
     );
 }
+
+#[test]
+// The spans of a cell's source that stand for a line break, a space, or a tab are found;
+// escaped references and code are text.
+fn source_marks_find_breaks_and_space_and_tab_references() {
+    let source = r"&#32;a&#9;b<br>c&#x20;d \&#32; `&#32;`";
+    let marks = markdown_source_marks(source)
+        .into_iter()
+        .map(|(range, mark)| (&source[range], mark))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        marks,
+        [
+            ("&#32;", SourceMark::Space),
+            ("&#9;", SourceMark::Tab),
+            ("<br>", SourceMark::LineBreak),
+            ("&#x20;", SourceMark::Space),
+        ]
+    );
+}

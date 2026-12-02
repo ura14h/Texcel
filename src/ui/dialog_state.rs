@@ -155,8 +155,8 @@ pub(super) enum CellEditWidget {
 }
 
 impl CellEditWidget {
-    /// Whether the edited text belongs to a Markdown document, whose `<br>` tags show faint
-    /// while the source itself is edited.
+    /// Whether the edited text belongs to a Markdown document, whose `<br>` tags and space
+    /// and tab references show faint while the source itself is edited.
     pub(super) fn markdown(&self) -> bool {
         match self {
             Self::Cell { markdown, .. } | Self::FormulaBar { markdown, .. } => *markdown,

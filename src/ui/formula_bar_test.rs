@@ -205,3 +205,21 @@ fn formula_bar_grows_for_a_large_sheet_text_size() {
     harness.step();
     assert!(bar_height(&harness) > CHROME_CONTROL_HEIGHT);
 }
+
+#[test]
+// In Markdown source the bar shows a space reference as the faint space mark, and a click
+// on the text after it puts the caret after the whole reference in the source.
+fn formula_bar_preview_shows_space_references_as_marks() {
+    let preview = super::FormulaBarPreview::new("&#32;a<br>b", None, true, FontId::default());
+    assert_eq!(preview.shown, "·a<br>b");
+    let faint = preview
+        .faint
+        .iter()
+        .map(|range| preview.shown[range.clone()].to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(faint, ["·", "<br>"]);
+    // `·` is source character 0, `a` is 5, and the end of the text is its length.
+    assert_eq!(preview.source_char(0), 0);
+    assert_eq!(preview.source_char(1), 5);
+    assert_eq!(preview.source_char(7), "&#32;a<br>b".chars().count());
+}

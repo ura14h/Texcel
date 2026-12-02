@@ -39,7 +39,7 @@ use crate::file_worker::{
     LoadPreviewRow, LoadProgressKind, LoadStage, SaveExpectation, SubmitError,
 };
 use crate::i18n::{Language, Message, context_message, context_text, text};
-use crate::markdown_adapter::{MarkdownCellChange, MarkdownCellDisplay};
+use crate::markdown_adapter::{MarkdownCellChange, MarkdownCellDisplay, SourceMark};
 use crate::settings::{
     AppPreferences, LanguageChoice, SettingsEvent, SettingsFile, SettingsSubmitError,
     SettingsWorker, SheetFont, ThemeChoice, WrapMode, app_settings_path, normalize_recent_path,
