@@ -33,9 +33,7 @@ esac
 
 # Leftover temporary files of an interrupted settings save go too.
 rm -f "$file" "$dir"/.texcel-settings-*.tmp
-# The records of where the OS fonts and the sheet font were found are looked up again on the
-# next launch.
+# The record of where the OS fonts were found is looked up again on the next launch.
 rm -f "$dir/system-fonts.json" "$dir/system-fonts.json.tmp"
-rm -f "$dir/sheet-font.json" "$dir/sheet-font.json.tmp"
 echo "Deleted. Texcel starts with its default settings next time."
 echo "削除しました。次回の起動からTexcelは初期設定で動きます。"

@@ -81,12 +81,25 @@ fn family_faces_are_found_and_cached() {
         .expect("bold comes from the weight axis");
     assert_eq!(bold.variation_weight, Some(700.0));
 
-    let cache_path = directory.join("sheet-font.json");
-    cache::write_json(&cache_path, &file);
+    // The families share the one font cache with the UI's slots, which they leave alone.
+    let cache_path = directory.join("system-fonts.json");
+    let ui_slots = super::super::SLOTS
+        .iter()
+        .map(|slot| {
+            cache::Entry::describe(*slot, &directory.join("Inter-Variable.ttf"), 0, INTER, None)
+                .expect("describe")
+        })
+        .collect::<Vec<_>>();
+    cache::store(&cache_path, &ui_slots);
+    cache::store_sheet_family(&cache_path, file);
     let cached = load_cache(&cache_path, INTER).expect("the cache is valid");
     assert_eq!(cached.bold.unwrap().variation_weight, Some(700.0));
-    // The cache answers only for the family it was written for.
+    // The cache answers only for the families it recorded.
     assert!(load_cache(&cache_path, NOTO).is_none());
+    assert!(cache::load(&cache_path).is_some(), "the UI slots are kept");
+    // Writing the UI slots again keeps the sheet family.
+    cache::store(&cache_path, &ui_slots);
+    assert!(load_cache(&cache_path, INTER).is_some());
     assert!(find_family(&database, "Missing Sans").is_none());
     let _ = fs::remove_dir_all(directory);
 }

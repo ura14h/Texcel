@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 mod cache;
 #[path = "system_fonts/sheet.rs"]
 mod sheet;
-pub use sheet::{FontFamilyListLoader, SheetFontFaces, SheetFontLoader, sheet_font_cache_path};
+pub use sheet::{FontFamilyListLoader, SheetFontFaces, SheetFontLoader};
 
 #[cfg(test)]
 #[path = "system_fonts_test.rs"]

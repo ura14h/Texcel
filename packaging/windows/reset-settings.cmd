@@ -34,10 +34,8 @@ if /I not "%ANSWER%"=="y" (
 rem Leftover temporary files of an interrupted settings save go too.
 del /F /Q "%FILE%"
 del /F /Q "%DIR%\.texcel-settings-*.tmp" 2>nul
-rem The records of where the OS fonts and the sheet font were found are looked up again on the
-rem next launch.
+rem The record of where the OS fonts were found is looked up again on the next launch.
 del /F /Q "%DIR%\system-fonts.json" "%DIR%\system-fonts.json.tmp" 2>nul
-del /F /Q "%DIR%\sheet-font.json" "%DIR%\sheet-font.json.tmp" 2>nul
 echo Deleted. Texcel starts with its default settings next time.
 echo 削除しました。次回の起動からTexcelは初期設定で動きます。
 

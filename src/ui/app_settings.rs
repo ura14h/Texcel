@@ -110,7 +110,7 @@ impl TexcelApp {
                     {
                         self.sheet_font_loader = Some(crate::system_fonts::SheetFontLoader::start(
                             name.clone(),
-                            crate::system_fonts::sheet_font_cache_path(),
+                            crate::system_fonts::system_font_cache_path(),
                         ));
                     }
                     if self.installed_sheet_face.is_some() {

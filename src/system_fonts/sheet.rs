@@ -1,10 +1,9 @@
 //! Finds the faces of the installed font family chosen for the sheet, and lists the installed
-//! families for Settings. Both run on worker threads. The faces found are remembered in
-//! `sheet-font.json`, so the next launch reads only those files instead of every font.
+//! families for Settings. Both run on worker threads. The faces found are remembered in the
+//! font cache beside the settings, so the next launch reads only those files.
 
-use super::cache::{self, Entry};
+use super::cache::{self, Entry, FamilyEntry};
 use super::{Slot, SystemFont, load_face};
-use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -13,24 +12,12 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 #[path = "sheet_test.rs"]
 mod tests;
 
-/// Raised whenever the cache layout changes, so old answers are dropped.
-const SHEET_CACHE_VERSION: u32 = 1;
-
 /// The regular and bold faces of one installed family. Bold is `None` when the family has
 /// no bold face and no weight axis; the regular face then draws bold text too.
 #[derive(Clone)]
 pub struct SheetFontFaces {
     pub(crate) regular: SystemFont,
     pub(crate) bold: Option<SystemFont>,
-}
-
-/// The cache file: the family it describes and where its faces were found.
-#[derive(Debug, Deserialize, Serialize)]
-struct SheetCacheFile {
-    version: u32,
-    family: String,
-    regular: Entry,
-    bold: Option<Entry>,
 }
 
 /// Receives the faces of one family from the background search.
@@ -97,15 +84,6 @@ impl FontFamilyListLoader {
     }
 }
 
-/// The sheet font cache file beside the settings file.
-pub fn sheet_font_cache_path() -> Option<PathBuf> {
-    Some(
-        crate::settings::app_settings_path()?
-            .parent()?
-            .join("sheet-font.json"),
-    )
-}
-
 /// Lists each installed family once by its first (English) name, sorted alphabetically.
 /// Names that start with a dot are the OS's hidden UI fonts, which apps do not offer.
 pub(crate) fn family_names(database: &fontdb::Database) -> Vec<String> {
@@ -127,31 +105,25 @@ pub(crate) fn family_names(database: &fontdb::Database) -> Vec<String> {
     names
 }
 
-/// Loads the family from a valid cache; otherwise scans the installed fonts and rewrites it.
+/// Loads the family from a valid cache; otherwise scans the installed fonts and records it.
 fn resolve_sheet_font(family: &str, cache_path: Option<&Path>) -> Option<SheetFontFaces> {
     if let Some(faces) = cache_path.and_then(|path| load_cache(path, family)) {
         return Some(faces);
     }
     let mut database = fontdb::Database::new();
     database.load_system_fonts();
-    let (faces, file) = find_family(&database, family)?;
+    let (faces, entry) = find_family(&database, family)?;
     if let Some(path) = cache_path {
-        cache::write_json(path, &file);
+        cache::store_sheet_family(path, entry);
     }
     Some(faces)
 }
 
-/// Reads the cached faces when the cache names this family and its files are unchanged.
+/// Reads the recorded faces of the family when their files are unchanged.
 fn load_cache(path: &Path, family: &str) -> Option<SheetFontFaces> {
-    if std::fs::metadata(path).ok()?.len() > cache::MAX_CACHE_BYTES {
-        return None;
-    }
-    let file: SheetCacheFile = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
-    if file.version != SHEET_CACHE_VERSION || file.family != family {
-        return None;
-    }
-    let regular = cache::load_entry(&file.regular)?;
-    let bold = match &file.bold {
+    let entry = cache::sheet_family(path, family)?;
+    let regular = cache::load_entry(&entry.regular)?;
+    let bold = match &entry.bold {
         Some(entry) => Some(cache::load_entry(entry)?),
         None => None,
     };
@@ -159,10 +131,7 @@ fn load_cache(path: &Path, family: &str) -> Option<SheetFontFaces> {
 }
 
 /// Finds the regular and bold faces of `family` among the installed fonts.
-fn find_family(
-    database: &fontdb::Database,
-    family: &str,
-) -> Option<(SheetFontFaces, SheetCacheFile)> {
+fn find_family(database: &fontdb::Database, family: &str) -> Option<(SheetFontFaces, FamilyEntry)> {
     let (regular, regular_entry) = find_face(database, family, Slot::SheetRegular, 400)?;
     let bold = find_face(database, family, Slot::SheetBold, 700);
     // A bold query that only finds the regular face again has no bold to offer.
@@ -171,8 +140,7 @@ fn find_family(
             || entry.index != regular_entry.index
             || entry.variation_weight.is_some()
     });
-    let file = SheetCacheFile {
-        version: SHEET_CACHE_VERSION,
+    let entry = FamilyEntry {
         family: family.to_owned(),
         regular: regular_entry,
         bold: bold.as_ref().map(|(_, entry)| entry.clone()),
@@ -182,7 +150,7 @@ fn find_family(
             regular,
             bold: bold.map(|(face, _)| face),
         },
-        file,
+        entry,
     ))
 }
 
