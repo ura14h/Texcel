@@ -5,8 +5,12 @@
 //! one new viewport per pass and announces its role here first. The platform code then
 //! stores that role on the next new native window it sees, as an identifier that lives and
 //! dies with the window: the NSWindow identifier on macOS, a window property on Windows.
+//! macOS also keeps the viewport key of each document window, so a closing window can be
+//! found again.
 
 use std::sync::Mutex;
+
+use eframe::egui;
 
 /// What a native window shows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -35,8 +39,9 @@ impl WindowRole {
     }
 }
 
-/// The role of the window eframe is about to create, until the platform code takes it.
-static EXPECTED: Mutex<Option<WindowRole>> = Mutex::new(None);
+/// The role and viewport key of the window eframe is about to create, until the platform
+/// code takes them.
+static EXPECTED: Mutex<Option<(WindowRole, u64)>> = Mutex::new(None);
 
 /// Tells whether native windows are identified at all. Tests and Linux create no native
 /// window menus to tell apart, so their viewports need not wait for one another.
@@ -47,11 +52,17 @@ pub(crate) fn identification_active() -> bool {
     ))
 }
 
-/// Announces the role of the one window created after this pass.
-pub(crate) fn expect_new_window(role: WindowRole) {
+/// Announces the role and viewport of the one window created after this pass.
+pub(crate) fn expect_new_window(role: WindowRole, viewport: egui::ViewportId) {
     if identification_active() {
-        *EXPECTED.lock().unwrap_or_else(|poison| poison.into_inner()) = Some(role);
+        *EXPECTED.lock().unwrap_or_else(|poison| poison.into_inner()) =
+            Some((role, viewport_key(viewport)));
     }
+}
+
+/// The number that stands for a viewport in the platform code.
+pub(crate) fn viewport_key(viewport: egui::ViewportId) -> u64 {
+    viewport.0.value()
 }
 
 /// Tells whether an announced window has not been identified yet.
@@ -62,9 +73,9 @@ pub(crate) fn new_window_pending() -> bool {
         .is_some()
 }
 
-/// Takes the announced role for a newly seen native window.
+/// Takes the announced role and viewport key for a newly seen native window.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) fn take_expected_role() -> Option<WindowRole> {
+pub(crate) fn take_expected_window() -> Option<(WindowRole, u64)> {
     EXPECTED
         .lock()
         .unwrap_or_else(|poison| poison.into_inner())

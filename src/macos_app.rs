@@ -24,7 +24,7 @@ use objc2_foundation::{
 
 #[path = "macos_app/window_identity.rs"]
 mod window_identity;
-pub(crate) use window_identity::identify_new_window;
+pub(crate) use window_identity::{clear_closing_window, identify_new_window};
 
 // Pinned winit 0.30.13 uses this private class; review the hook on upgrades.
 const WINIT_DELEGATE_CLASS: &str = "WinitApplicationDelegate";

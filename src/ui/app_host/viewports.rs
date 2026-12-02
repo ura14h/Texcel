@@ -120,7 +120,7 @@ impl HostRuntime {
         {
             Admission::Registered => true,
             Admission::Create => {
-                native_window::expect_new_window(role);
+                native_window::expect_new_window(role, viewport);
                 true
             }
             Admission::Wait => false,

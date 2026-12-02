@@ -119,7 +119,8 @@ fn window_role(hwnd: windows_sys::Win32::Foundation::HWND) -> crate::native_wind
     if let Some(role) = stored.checked_sub(1).and_then(|index| roles.get(index)) {
         return *role;
     }
-    let role = crate::native_window::take_expected_role().unwrap_or(WindowRole::Document);
+    let role =
+        crate::native_window::take_expected_window().map_or(WindowRole::Document, |(role, _)| role);
     let index = roles.iter().position(|known| *known == role).unwrap_or(0);
     // SAFETY: as above; the property holds a small number, not a pointer.
     unsafe { SetPropW(hwnd, property.as_ptr(), (index + 1) as _) };

@@ -17,10 +17,8 @@ impl HostRuntime {
             // Child windows are registered and dropped in the root's pass, so a window whose
             // document closed (often from its own pass) waits for the root to run.
             ctx.request_repaint_of(self.root_viewport);
-            // Until then the window draws nothing, so eframe would paint it in its dark
-            // clear color; hiding it now skips those frames.
             for viewport in &self.retired_viewports {
-                ctx.send_viewport_cmd_to(*viewport, egui::ViewportCommand::Visible(false));
+                hide_closing_window(ctx, *viewport);
             }
         }
         if self.root_document.is_some() {
@@ -35,7 +33,7 @@ impl HostRuntime {
             .insert(document_id, self.root_viewport);
         self.root_document = Some(document_id);
         self.retired_viewports.insert(child);
-        ctx.send_viewport_cmd_to(child, egui::ViewportCommand::Visible(false));
+        hide_closing_window(ctx, child);
         // The root takes the place of the window it replaces, so the document stays put.
         let child_info = ctx.input(|input| input.raw.viewports.get(&child).cloned());
         if let Some(info) = child_info {
@@ -110,4 +108,14 @@ impl HostRuntime {
             ctx.request_repaint_after(Duration::from_millis(50));
         }
     }
+}
+
+/// Hides a window whose document has gone. Until the root's pass drops it, the window draws
+/// nothing, so eframe would paint it in its dark clear color; on macOS the window server also
+/// keeps showing a window's frame for a moment after it is hidden, with its contents black,
+/// so the window is first made transparent there.
+fn hide_closing_window(ctx: &egui::Context, viewport: egui::ViewportId) {
+    #[cfg(target_os = "macos")]
+    crate::macos_app::clear_closing_window(crate::native_window::viewport_key(viewport));
+    ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Visible(false));
 }
