@@ -30,9 +30,7 @@ struct KnownWindow {
 }
 
 thread_local! {
-    /// Every window seen so far. A new window is told apart by not being here rather than by
-    /// having no identifier: a document window gets its document's identifier as soon as it
-    /// is focused, which can happen before it is identified.
+    /// Every window seen so far; the window eframe has just created is the one not listed.
     static KNOWN_WINDOWS: RefCell<Vec<KnownWindow>> = const { RefCell::new(Vec::new()) };
 }
 

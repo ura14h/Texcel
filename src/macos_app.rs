@@ -10,12 +10,12 @@ use std::sync::{
 };
 
 use block2::RcBlock;
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyClass;
 use objc2::{ClassType, DeclaredClass, declare_class, mutability};
 use objc2_app_kit::{
     NSApplication, NSApplicationDelegate, NSApplicationDelegateReply, NSApplicationTerminateReply,
-    NSApplicationWillFinishLaunchingNotification, NSUserInterfaceItemIdentification, NSWindow,
+    NSApplicationWillFinishLaunchingNotification, NSWindow,
 };
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol,
@@ -174,6 +174,13 @@ pub(crate) fn minimize_key_window() {
     }
 }
 
+thread_local! {
+    /// The document each native window showed when it was last focused. It is kept beside
+    /// the window, not in its identifier, which holds the window's role.
+    static WINDOW_DOCUMENTS: RefCell<Vec<(Weak<NSWindow>, u64)>> =
+        const { RefCell::new(Vec::new()) };
+}
+
 /// Updates saved-state dots on the NSWindows that belong to open documents.
 pub(crate) fn sync_document_edited_states(states: &[(u64, bool)], focused_document: Option<u64>) {
     let Some(main_thread) = MainThreadMarker::new() else {
@@ -184,11 +191,11 @@ pub(crate) fn sync_document_edited_states(states: &[(u64, bool)], focused_docume
         && let Some(window) = application.keyWindow()
         && let Some((_, edited)) = states.iter().find(|(id, _)| *id == document_id)
     {
-        unsafe { window.setIdentifier(Some(&document_window_identifier(document_id))) };
+        set_window_document(&window, document_id);
         window.setDocumentEdited(*edited);
     }
     for window in application.windows().iter() {
-        let Some(document_id) = document_id_for_window(window) else {
+        let Some(document_id) = window_document(window) else {
             continue;
         };
         if let Some((_, edited)) = states.iter().find(|(id, _)| *id == document_id) {
@@ -197,21 +204,29 @@ pub(crate) fn sync_document_edited_states(states: &[(u64, bool)], focused_docume
     }
 }
 
-/// Gives each native document window a stable identity that does not depend on its title.
-fn document_window_identifier(document_id: u64) -> objc2::rc::Retained<NSString> {
-    NSString::from_str(&format!(
-        "net.homeunix.hio.app.Texcel.document.{document_id}"
-    ))
+/// Records the document a focused window shows, forgetting windows that are gone.
+fn set_window_document(window: &Retained<NSWindow>, document_id: u64) {
+    WINDOW_DOCUMENTS.with(|documents| {
+        let mut documents = documents.borrow_mut();
+        documents.retain(|(known, _)| {
+            known
+                .load()
+                .is_some_and(|known| !std::ptr::eq(&*known, &**window))
+        });
+        documents.push((Weak::from_retained(window), document_id));
+    });
 }
 
-/// Reads the stable document identity attached when its window became focused.
-fn document_id_for_window(window: &NSWindow) -> Option<u64> {
-    let identifier = unsafe { window.identifier()? };
-    identifier
-        .to_string()
-        .strip_prefix("net.homeunix.hio.app.Texcel.document.")?
-        .parse()
-        .ok()
+/// Reads the document a window showed when it was last focused.
+fn window_document(window: &NSWindow) -> Option<u64> {
+    WINDOW_DOCUMENTS.with(|documents| {
+        documents.borrow().iter().find_map(|(known, document_id)| {
+            known
+                .load()
+                .is_some_and(|known| std::ptr::eq(&*known, window))
+                .then_some(*document_id)
+        })
+    })
 }
 
 /// Drains paths delivered before the app creator or between UI frames.
