@@ -9,21 +9,17 @@
 use super::*;
 use std::collections::BTreeMap;
 
-/// The name a table takes from its section, and the heading that goes with it on deletion.
+/// The name a table takes from its section.
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct TableName {
     /// The section heading, numbered when the section holds several tables; `None` when no
     /// titled heading comes before the table.
     pub(super) name: Option<String>,
-    /// The heading to delete with the table: only one that names no other table and has
-    /// nothing but blank lines between it and the table.
-    pub(super) heading_range: Option<Range<usize>>,
 }
 
 /// Names each table, in document order, from the headings before it. `headings` and
-/// `tables` are byte ranges in `text`, both in document order.
+/// `tables` are byte ranges in the document, both in document order.
 pub(super) fn name_tables(
-    text: &str,
     headings: &[(Range<usize>, String)],
     tables: &[Range<usize>],
 ) -> Vec<TableName> {
@@ -43,32 +39,23 @@ pub(super) fn name_tables(
     let mut positions = BTreeMap::<usize, usize>::new();
     sections
         .iter()
-        .zip(tables)
-        .map(|(section, table)| {
+        .map(|section| {
             let titled = section.and_then(|index| {
                 let heading = headings.get(index)?;
                 (!heading.1.is_empty()).then_some((index, heading))
             });
-            let Some((index, (range, title))) = titled else {
-                return TableName {
-                    name: None,
-                    heading_range: None,
-                };
+            let Some((index, (_, title))) = titled else {
+                return TableName { name: None };
             };
             let size = section_sizes.get(&index).copied().unwrap_or(1);
             let position = positions.entry(index).or_default();
             *position += 1;
-            let shared = size > 1;
-            let adjacent = text
-                .get(range.end..table.start)
-                .is_some_and(|between| between.trim().is_empty());
             TableName {
-                name: Some(if shared {
+                name: Some(if size > 1 {
                     format!("{title} ({position})")
                 } else {
                     title.clone()
                 }),
-                heading_range: (!shared && adjacent).then(|| range.clone()),
             }
         })
         .collect()

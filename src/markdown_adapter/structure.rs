@@ -47,7 +47,8 @@ impl MarkdownDocument {
         Ok(updated)
     }
 
-    /// Removes the table and its name heading, leaving one blank line between the remaining text.
+    /// Removes the table and the blank lines between it and the text after it. Text outside
+    /// the tables is read-only: headings and paragraphs, its name heading too, stay as written.
     pub(crate) fn delete_table(&self, table_index: usize) -> Result<Self, MarkdownError> {
         if self.tables.len() <= 1 {
             return Err(MarkdownError::LastTable);
@@ -61,16 +62,15 @@ impl MarkdownDocument {
                 column: 0,
             })?;
         let text = std::str::from_utf8(&self.bytes).map_err(|_| MarkdownError::InvalidUtf8)?;
-        // The name heading goes with the table; other text outside the table stays unchanged.
-        let start = table
-            .heading_range
-            .as_ref()
-            .map_or(table.source_range.start, |range| range.start);
-        let before = without_trailing_blank_lines(&text[..start]);
+        let before = &text[..table.source_range.start];
         let after = without_leading_blank_lines(&text[table.source_range.end..]);
         let mut bytes = Vec::with_capacity(self.bytes.len());
         bytes.extend_from_slice(before.as_bytes());
-        if !before.is_empty() && !after.is_empty() {
+        // The text before and after stays apart by a blank line, so two paragraphs never join.
+        if !before.is_empty()
+            && !after.is_empty()
+            && without_trailing_blank_lines(before).len() == before.len()
+        {
             bytes.extend_from_slice(table.newline.as_bytes());
         }
         bytes.extend_from_slice(after.as_bytes());

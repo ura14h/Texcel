@@ -618,8 +618,9 @@ fn markdown_progress_cancels_after_a_confirmed_table_row() {
 }
 
 #[test]
-// Checks that deleting a table also removes its name heading and keeps one blank line.
-fn delete_table_removes_its_name_heading() {
+// Deleting a table removes the table and the blank lines after it; the text outside tables,
+// its name heading too, stays as written, with a blank line kept before the next text.
+fn delete_table_keeps_the_text_outside_tables() {
     let source =
         "Intro\n\n## Sales\n\n| A |\n| --- |\n| 1 |\n\n## Costs\n| B |\n| --- |\n\nOutro\n";
     let document = MarkdownDocument::parse(source.as_bytes().to_vec()).unwrap();
@@ -628,12 +629,27 @@ fn delete_table_removes_its_name_heading() {
     let first_removed = document.delete_table(0).unwrap();
     assert_eq!(
         std::str::from_utf8(first_removed.source_bytes()).unwrap(),
-        "Intro\n\n## Costs\n| B |\n| --- |\n\nOutro\n"
+        "Intro\n\n## Sales\n\n## Costs\n| B |\n| --- |\n\nOutro\n"
     );
+    assert_eq!(first_removed.tables[0].name, "Costs");
     let second_removed = document.delete_table(1).unwrap();
     assert_eq!(
         std::str::from_utf8(second_removed.source_bytes()).unwrap(),
-        "Intro\n\n## Sales\n\n| A |\n| --- |\n| 1 |\n\nOutro\n"
+        "Intro\n\n## Sales\n\n| A |\n| --- |\n| 1 |\n\n## Costs\n\nOutro\n"
+    );
+}
+
+#[test]
+// A table right below a paragraph line leaves a blank line in its place, so that line and
+// the text after the table do not become one paragraph.
+fn delete_table_keeps_paragraphs_apart() {
+    let source = "Before\n| A |\n| --- |\n\nAfter\n\n| B |\n| --- |\n";
+    let document = MarkdownDocument::parse(source.as_bytes().to_vec()).unwrap();
+    assert_eq!(document.tables.len(), 2);
+    let removed = document.delete_table(0).unwrap();
+    assert_eq!(
+        std::str::from_utf8(removed.source_bytes()).unwrap(),
+        "Before\n\nAfter\n\n| B |\n| --- |\n"
     );
 }
 

@@ -54,8 +54,8 @@ fn tables_without_a_titled_heading_get_the_default_name() {
 }
 
 #[test]
-/// Deletes a heading with its table only when the heading names that table alone, so the
-/// other tables of a shared section keep their name.
+/// Deleting a table keeps its section heading, so the other tables of the section keep
+/// their name.
 fn deleting_a_table_keeps_a_heading_its_section_shares() {
     let source = format!("## Sales\n\n{TABLE}\n{TABLE}");
     let document = MarkdownDocument::parse(source.into_bytes()).expect("the Markdown parses");

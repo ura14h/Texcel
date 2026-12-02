@@ -306,7 +306,7 @@ impl MarkdownDocument {
             .iter()
             .map(|(start, end, ..)| *start..*end)
             .collect::<Vec<_>>();
-        let names = table_names::name_tables(text, &heading_ranges, &table_ranges);
+        let names = table_names::name_tables(&heading_ranges, &table_ranges);
         for (index, ((start, end, rows, parser_width, row_syntax, alignments), name)) in
             raw_tables.into_iter().zip(names).enumerate()
         {
@@ -336,7 +336,6 @@ impl MarkdownDocument {
                 rows,
                 alignments,
                 source_range: start..end,
-                heading_range: name.heading_range,
                 parser_width,
                 row_syntax,
                 separator_line,
