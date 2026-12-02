@@ -14,12 +14,10 @@ use serde::{Deserialize, Serialize};
 mod path_serde;
 use self::path_serde::recent_paths_serde;
 
-/// Version 4 keeps no per-file view settings: Markdown and CSV cannot carry them, so a file
-/// opens the same way every time. It sets the sheet's text size instead of the UI's, which
-/// follows the OS, and names the sheet font as the default or an installed family. A file of
-/// another version, such as version 3 with font presets, version 2 with the UI text size, or
-/// version 1 with per-file view settings, is not read.
-const SETTINGS_VERSION: u32 = 4;
+/// The settings format stays at version 1 until Texcel 1.0.0. Until then the format keeps no
+/// compatibility: a field that is missing takes its default, and a file of any other version
+/// is not read.
+const SETTINGS_VERSION: u32 = 1;
 const MAX_SETTINGS_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]

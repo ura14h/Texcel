@@ -104,7 +104,7 @@ fn recent_paths_roundtrip_non_utf8_os_bytes() {
     assert_eq!(decoded.recent_files.as_slice(), std::slice::from_ref(&path));
 
     let plain: SettingsFile =
-        serde_json::from_str(r#"{"schema_version":2,"app":{},"recent_files":["/tmp/plain.csv"]}"#)
+        serde_json::from_str(r#"{"schema_version":1,"app":{},"recent_files":["/tmp/plain.csv"]}"#)
             .expect("UTF-8 recent paths are stored as plain strings");
     assert_eq!(plain.recent_files, [PathBuf::from("/tmp/plain.csv")]);
 }
@@ -130,8 +130,7 @@ fn missing_corrupt_and_other_version_settings_never_replace_source_data() {
 
     // Another version is not read and gives the defaults without an error, so nothing is
     // reported; the file stays until the next save writes the current format.
-    // Version 2 kept the UI text size, which now follows the OS.
-    for version in [1, 2, 99] {
+    for version in [0, 2, 99] {
         let other = format!(r#"{{"schema_version":{version},"app":{{"theme":"dark"}}}}"#);
         fs::write(&path, &other).expect("write settings of another version");
         let loaded = load_settings(&path).expect("another version gives the defaults");
