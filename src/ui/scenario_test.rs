@@ -2638,3 +2638,36 @@ fn macos_native_termination_accepts_saved_file_states() {
         }
     }
 }
+
+#[test]
+/// The import report lists its results in rows as compact as the other lists: one row height
+/// apart, with no gap between them.
+fn import_report_rows_are_as_compact_as_other_lists() {
+    let directory = ScenarioDirectory::new();
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    queue_open_and_wait(
+        &mut harness,
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("samples/workbook.xlsx"),
+    );
+    if harness.state().active_import_report.is_none() {
+        let document_id = harness.state().workspace.active_document.unwrap();
+        harness.state_mut().reopen_import_report(document_id);
+    }
+    harness.step();
+    harness.step();
+    let rows = harness
+        .query_all(By::new().role(egui::Role::Button).label_contains(" ×"))
+        .map(|node| node.rect())
+        .collect::<Vec<_>>();
+    assert!(
+        rows.len() >= 2,
+        "the report lists several results: {rows:?}"
+    );
+    for pair in rows.windows(2) {
+        assert!(
+            (pair[0].height() - visual::LIST_ROW_HEIGHT).abs() < 0.01,
+            "{rows:?}"
+        );
+        assert!((pair[1].top() - pair[0].bottom()).abs() < 0.5, "{rows:?}");
+    }
+}

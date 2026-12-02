@@ -11,8 +11,10 @@ pub(super) const SPACE_16: f32 = 16.0;
 pub(super) const DIALOG_MARGIN: f32 = 20.0;
 const DIALOG_FRAME_INSET: i8 = (DIALOG_MARGIN - 6.0) as i8;
 pub(super) const BUTTON_HEIGHT: f32 = 32.0;
-/// One context menu row, close to the native menu row height.
-const CONTEXT_MENU_ROW_HEIGHT: f32 = 24.0;
+/// One row of a list or context menu, close to the native menu row height. Rows follow
+/// each other without a gap.
+pub(super) const LIST_ROW_HEIGHT: f32 = 24.0;
+const CONTEXT_MENU_ROW_HEIGHT: f32 = LIST_ROW_HEIGHT;
 /// The text inset on both sides of a context menu row.
 const CONTEXT_MENU_SIDE_INSET: f32 = 14.0;
 

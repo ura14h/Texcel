@@ -89,11 +89,13 @@ pub(super) fn import_report_panes(
                         (REPORT_ROW_INSET + result_width, location_heading.as_str()),
                     ],
                 );
+                // Rows follow each other without gaps, like the other lists and menus.
                 egui::ScrollArea::vertical()
                     .id_salt(("import_report_groups", document_id))
                     .max_height(ui.available_height())
                     .auto_shrink([false, false])
-                    .show_rows(ui, visual::BUTTON_HEIGHT, groups.len(), |ui, rows| {
+                    .show_rows(ui, visual::LIST_ROW_HEIGHT, groups.len(), |ui, rows| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
                         for index in rows {
                             if report_group_row(
                                 ui,
@@ -165,7 +167,7 @@ fn report_group_row(
     result_width: f32,
     language: Language,
 ) -> egui::Response {
-    let size = egui::vec2(ui.available_width(), visual::BUTTON_HEIGHT);
+    let size = egui::vec2(ui.available_width(), visual::LIST_ROW_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
     // Screen readers hear the whole row as before: result, location, and count.
     let summary = group_summary(group, language, true);
