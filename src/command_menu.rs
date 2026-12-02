@@ -39,6 +39,12 @@ pub(crate) fn shortcut_text(ctx: &egui::Context, shortcut: MenuShortcut) -> Stri
         MenuShortcut::ZoomIn => {
             return key_symbols(ctx.format_shortcut(&egui::gui_zoom::kb_shortcuts::ZOOM_IN));
         }
+        MenuShortcut::LineBreak => {
+            return ctx.format_shortcut(&egui::KeyboardShortcut::new(
+                egui::Modifiers::ALT,
+                Key::Enter,
+            ));
+        }
         MenuShortcut::PasteSpecial => {
             let modifiers = if ctx.os().is_mac() {
                 egui::Modifiers::MAC_CMD | egui::Modifiers::CTRL

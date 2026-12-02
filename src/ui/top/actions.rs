@@ -128,6 +128,10 @@ impl TexcelApp {
             if state.edit_link {
                 self.start_cell_link_dialog();
             }
+            // The menu breaks the line where the caret is, as Alt+Enter does.
+            if state.insert_line_break && self.edit.is_editing() && !self.edit.composing {
+                self.insert_line_break(ctx);
+            }
             if state.open_link {
                 self.open_selected_link(ctx);
             }

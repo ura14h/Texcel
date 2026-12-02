@@ -155,7 +155,7 @@ Below, "Ctrl/Cmd" means Ctrl on Windows and Linux and Cmd on macOS.
 - Enter confirms and moves down; Tab confirms and moves right. Add Shift to move the other way. ✓ in the formula bar confirms without moving.
 - Esc or ✗ in the formula bar cancels the entry and restores the previous content.
 - While you edit in the formula bar, right-click the text to Undo, Redo, Cut, Copy, Paste, or Select All.
-- Alt+Enter starts a new line inside the cell. In Live Editing you get a real line break, saved in Markdown as `<br>`; in Source Editing it types `<br>`. Saving as CSV or TSV turns it into a line break.
+- Alt+Enter (Option+Return on macOS), or **Insert > Insert Line Break** while typing, starts a new line inside the cell at the caret. In Live Editing you get a real line break, saved in Markdown as `<br>`; in Source Editing it types `<br>`. Saving as CSV or TSV turns it into a line break.
 - Select text and press Ctrl/Cmd+B (bold) or Ctrl/Cmd+I (italic) to format it. With no text selected, the formatting applies to the whole cell: a cell that is only partly bold becomes all bold, and pressing again removes it. Formulas cannot be formatted. In Live Editing, Ctrl/Cmd+Z also undoes formatting changes. Marks such as `*` that you type in Live Editing are saved as plain characters.
 - Cells with images or HTML, and very long values, are edited as Markdown source even in Live Editing.
 - Delete or Backspace clears the selected cells.

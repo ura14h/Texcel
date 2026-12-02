@@ -80,6 +80,7 @@ impl TexcelApp {
             "view.freeze_rows" => state.layout_action = Some(LayoutAction::FreezeRows),
             "view.freeze_columns" => state.layout_action = Some(LayoutAction::FreezeColumns),
             "view.unfreeze" => state.layout_action = Some(LayoutAction::Unfreeze),
+            "insert.line_break" => state.insert_line_break = true,
             "insert.rows" => state.structure_action = Some(StructureAction::InsertRows),
             "insert.columns" => state.structure_action = Some(StructureAction::InsertColumns),
             "edit.table_add" => state.structure_action = Some(StructureAction::AddTable),

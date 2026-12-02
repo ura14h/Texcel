@@ -69,6 +69,39 @@ fn alt_enter_breaks_the_line_in_the_cell_editor() {
     assert!(editor_height(&harness) > one_line + 4.0);
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[test]
+// Insert > Insert Line Break works only while text is entered, and breaks the line at the
+// caret as Alt+Enter does.
+fn the_insert_line_break_menu_breaks_the_line_at_the_caret() {
+    let (_directory, mut harness) = typing_harness("ab");
+    let run = |harness: &mut Harness<'static, TexcelApp>| {
+        let target = harness.state().native_action_target(&harness.ctx, false);
+        harness.state_mut().native_menu_events_for_test =
+            vec![crate::native_menu::NativeMenuEvent {
+                id: "insert.line_break".to_owned(),
+                recent_path: None,
+                target,
+            }];
+        harness.step();
+    };
+    run(&mut harness);
+    scenario::send_event(&mut harness, egui::Event::Text("cd".to_owned()));
+    assert_eq!(harness.state().edit.editor_text(), "ab\ncd");
+
+    // Without text being entered there is nowhere to put a line break.
+    scenario::send_event(
+        &mut harness,
+        scenario::key_event(Key::Enter, egui::Modifiers::NONE),
+    );
+    assert!(!harness.state().edit.is_editing());
+    run(&mut harness);
+    assert!(
+        !harness.state().edit.is_editing(),
+        "the menu does not start an entry"
+    );
+}
+
 #[test]
 // A grown cell editor is outlined as a whole: no selection line crosses its lines of text.
 fn selection_outline_follows_the_grown_cell_editor() {

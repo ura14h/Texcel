@@ -104,6 +104,7 @@ format-link-open = リンクを開く
 format-align-markdown-left = 左揃え
 format-align-markdown-center = 中央揃え
 format-align-markdown-right = 右揃え
+insert-line-break = 改行を挿入
 insert-row = 選択行の上に挿入
 insert-column = 選択列の左に挿入
 delete-row = 選択行を削除

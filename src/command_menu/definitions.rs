@@ -11,6 +11,8 @@ pub(crate) enum MenuShortcut {
     Settings,
     /// Ctrl+Alt+V, or Cmd+Ctrl+V on macOS, like Excel's Paste Special.
     PasteSpecial,
+    /// Alt+Enter, or Option+Return on macOS: a line break inside the cell, as in Excel.
+    LineBreak,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

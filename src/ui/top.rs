@@ -37,6 +37,7 @@ pub(super) struct TopActionState {
     structure_action: Option<StructureAction>,
     edit_link: bool,
     open_link: bool,
+    insert_line_break: bool,
     zoom_action: Option<f32>,
     minimize_window: bool,
     toggle_window_zoom: bool,
@@ -62,6 +63,7 @@ impl TopActionState {
             || self.format_action.is_some()
             || self.layout_action.is_some()
             || self.edit_link
+            || self.insert_line_break
             || self.open_link
             || self.structure_action.is_some()
             || self.open_settings

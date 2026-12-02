@@ -166,6 +166,10 @@ fn accelerator(shortcut: MenuShortcut) -> Option<Accelerator> {
         };
         return Some(Accelerator::new(modifiers, Code::KeyV));
     }
+    if shortcut == MenuShortcut::LineBreak {
+        // Alt is Option on macOS.
+        return Some(Accelerator::new(Modifiers::ALT, Code::Enter));
+    }
     let (key, shift) = match shortcut {
         MenuShortcut::None => return None,
         MenuShortcut::Command('N') => (Code::KeyN, false),

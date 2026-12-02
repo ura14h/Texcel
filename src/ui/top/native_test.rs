@@ -56,6 +56,26 @@ fn test_app() -> (TexcelApp, egui::Context) {
 }
 
 #[test]
+// Alt+Enter (Option+Return) reaches Texcel through the Insert Line Break item, so egui does
+// not see it twice; Enter alone stays with the editor.
+fn line_break_accelerator_is_alt_enter() {
+    for is_mac in [false, true] {
+        assert!(native_accelerator_matches(
+            "insert.line_break",
+            egui::Key::Enter,
+            egui::Modifiers::ALT,
+            is_mac
+        ));
+        assert!(!native_accelerator_matches(
+            "insert.line_break",
+            egui::Key::Enter,
+            egui::Modifiers::NONE,
+            is_mac
+        ));
+    }
+}
+
+#[test]
 // Verify native edits use the live modal text owner and shared deferred command path.
 fn modal_text_commands_require_the_current_dialog_field() {
     let (mut app, context) = test_app();
@@ -164,6 +184,29 @@ fn native_accelerator_suppresses_only_its_matching_key() {
         }],
     );
     assert_eq!(context.input(|input| input.events.clone()), vec![unmatched]);
+}
+
+#[test]
+// Insert Line Break is enabled only while a cell or the formula bar takes text, and not
+// during IME conversion, which owns Enter.
+fn line_break_menu_follows_text_entry() {
+    let (mut app, _) = test_app();
+    let state = TopActionState {
+        has_table: true,
+        has_source: true,
+        command_owner: Some(InputOwner::Chrome),
+        ..TopActionState::default()
+    };
+    assert!(!app.menu_item_enabled("insert.line_break", &state, false));
+    app.edit.begin(
+        1,
+        CellAddress::default(),
+        CellInput::Text(String::new()),
+        crate::document::EditTarget::FormulaBar,
+    );
+    assert!(app.menu_item_enabled("insert.line_break", &state, false));
+    app.edit.composing = true;
+    assert!(!app.menu_item_enabled("insert.line_break", &state, false));
 }
 
 #[test]

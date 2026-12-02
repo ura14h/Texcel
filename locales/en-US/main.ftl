@@ -104,6 +104,7 @@ format-link-open = Open Link
 format-align-markdown-left = Align Left
 format-align-markdown-center = Align Center
 format-align-markdown-right = Align Right
+insert-line-break = Insert Line Break
 insert-row = Insert Above Selected Rows
 insert-column = Insert Left of Selected Columns
 delete-row = Delete Selected Row

@@ -147,3 +147,28 @@ fn punctuation_shortcuts_use_symbols() {
         assert!(!text.contains("Slash") && !text.contains("Minus") && !text.contains("Plus"));
     }
 }
+
+#[test]
+// Insert starts with Insert Line Break and its Alt+Enter shortcut, set apart by a separator.
+fn insert_menu_starts_with_the_line_break() {
+    let insert = MENUS
+        .iter()
+        .find(|menu| menu.id == "menu.insert")
+        .expect("the Insert menu exists");
+    assert!(matches!(
+        insert.entries[..3],
+        [
+            MenuEntry::Action(line_break),
+            MenuEntry::Separator,
+            MenuEntry::Action(rows),
+        ] if line_break.id == "insert.line_break"
+            && line_break.shortcut == MenuShortcut::LineBreak
+            && rows.id == "insert.rows"
+    ));
+    let ctx = egui::Context::default();
+    ctx.run_ui(egui::RawInput::default(), |_| ())
+        .textures_delta
+        .clear();
+    let text = shortcut_text(&ctx, MenuShortcut::LineBreak);
+    assert!(text.contains("Enter") || text.contains("Return"), "{text}");
+}

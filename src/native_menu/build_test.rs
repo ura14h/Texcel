@@ -131,3 +131,12 @@ fn entries_are_short(entries: &'static [MenuEntry]) -> bool {
 fn all_actions_contain(id: &str) -> bool {
     MENUS.iter().any(|menu| contains(menu.entries, id))
 }
+
+/// Insert Line Break takes Alt+Enter (Option+Return on macOS) as its native accelerator.
+#[test]
+fn native_line_break_uses_alt_enter() {
+    let line_break = super::accelerator(MenuShortcut::LineBreak)
+        .expect("the line break has a native accelerator");
+    assert_eq!(line_break.key(), muda::accelerator::Code::Enter);
+    assert_eq!(line_break.modifiers(), muda::accelerator::Modifiers::ALT);
+}

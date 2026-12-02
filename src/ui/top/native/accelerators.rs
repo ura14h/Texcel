@@ -20,6 +20,13 @@ pub(super) fn native_accelerator_matches(
                 modifiers.ctrl && modifiers.alt && !modifiers.mac_cmd
             };
     }
+    if action.shortcut == MenuShortcut::LineBreak {
+        return key == egui::Key::Enter
+            && modifiers.alt
+            && !modifiers.shift
+            && !modifiers.command
+            && !modifiers.ctrl;
+    }
     let (expected_key, shift) = match action.shortcut {
         MenuShortcut::Command(character) => {
             let Some(key) = key_for_character(character) else {
@@ -38,7 +45,10 @@ pub(super) fn native_accelerator_matches(
         MenuShortcut::Redo => (egui::Key::Z, true),
         MenuShortcut::ZoomIn => (egui::Key::Plus, true),
         MenuShortcut::Settings if is_mac => (egui::Key::Comma, false),
-        MenuShortcut::None | MenuShortcut::Settings | MenuShortcut::PasteSpecial => return false,
+        MenuShortcut::None
+        | MenuShortcut::Settings
+        | MenuShortcut::PasteSpecial
+        | MenuShortcut::LineBreak => return false,
     };
     key == expected_key
         && modifiers.command

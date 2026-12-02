@@ -164,6 +164,12 @@ impl TexcelApp {
                     && !state.structure_busy
                     && (id != "edit.table_delete" || state.table_count > 1)
             }
+            "insert.line_break" => {
+                !blocked
+                    && !state.document_edit_locked
+                    && self.edit.is_editing()
+                    && !self.edit.composing
+            }
             "insert.rows" | "insert.columns" => {
                 state.has_table
                     && state.has_source
