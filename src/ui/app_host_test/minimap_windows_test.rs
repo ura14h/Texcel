@@ -18,7 +18,10 @@ fn two_windows_each_show_their_own_minimap() {
         let path = directory.0.join(name);
         fs::write(
             &path,
-            format!("{note}\n\n| Name | Value |\n| --- | --- |\n| A | 1 |\n"),
+            // Two tables, since a document with one table shows no minimap.
+            format!(
+                "{note}\n\n| Name | Value |\n| --- | --- |\n| A | 1 |\n\n| X |\n| --- |\n| 2 |\n"
+            ),
         )
         .expect("write a Markdown fixture");
         fs::canonicalize(path).expect("canonicalize fixture")

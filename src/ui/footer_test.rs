@@ -839,3 +839,37 @@ fn buttons_wait_while_text_is_entered_and_selection_changes_commit_it() {
         Some("second")
     );
 }
+
+/// With one table there is nothing to choose: the list button is disabled, and for a Markdown
+/// file the minimap it would open stays closed.
+#[test]
+fn the_table_list_is_disabled_with_one_table() {
+    let directory = scenario::ScenarioDirectory::new();
+    let mut harness = scenario::scenario_harness(directory.0.join("settings.json"));
+    harness.step();
+    let list_label = crate::i18n::context_text(&harness.ctx, "dialog-table-list");
+    assert!(
+        button_disabled(&harness, &list_label),
+        "an untitled sheet has one table"
+    );
+
+    let source = directory.0.join("one.md");
+    fs::write(&source, "# Notes\n\n| A |\n| --- |\n| 1 |\n").expect("write the fixture");
+    scenario::queue_open_and_wait(&mut harness, source);
+    harness.state_mut().minimap_open = true;
+    harness.step();
+    assert!(button_disabled(&harness, &list_label));
+    let document_id = harness.state().workspace.active_document.unwrap();
+    assert!(harness.state().minimap_source(document_id).is_some());
+    // The minimap would add a box named after the table beside its tab.
+    assert_eq!(
+        harness
+            .query_all(By::new().role(egui::Role::Button).label_contains("Notes"))
+            .count(),
+        1,
+        "only the tab names the table; the minimap is not drawn"
+    );
+
+    let (harness, _directory) = three_table_harness();
+    assert!(!button_disabled(&harness, &list_label));
+}

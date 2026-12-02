@@ -47,6 +47,8 @@ pub(super) fn draw_sheet_band(
     // While text is entered in a cell or the formula bar, the band's buttons wait, as in
     // Excel; a tab can still be chosen, which finishes the entry first.
     let entering = app.edit.is_editing();
+    // The table list, or the minimap that stands for it, needs two tables to choose between.
+    let list_enabled = !entering && tabs.len() > 1;
     let management_enabled = can_manage_tables
         && !navigation_blocked
         && !entering
@@ -170,15 +172,14 @@ pub(super) fn draw_sheet_band(
                         ui,
                         &list_visible,
                         &list_label,
-                        app.minimap_open,
-                        !entering,
+                        app.minimap_open && list_enabled,
+                        list_enabled,
                     )
                     .clicked()
                     {
                         action = Some(SheetBandAction::ToggleMinimap);
                     }
                 } else {
-                    let list_enabled = !entering;
                     chrome::sheet_table_list_button(
                         ui,
                         &list_visible,

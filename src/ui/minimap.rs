@@ -56,7 +56,8 @@ impl TexcelApp {
     /// Draws the minimap panel at the right of the sheet and returns a table to switch to.
     pub(super) fn draw_minimap_panel(&mut self, root: &mut egui::Ui) -> Option<TableId> {
         let document_id = self.workspace.active_document?;
-        if !self.minimap_open {
+        // With one table there is nothing to choose, so the list button and its minimap rest.
+        if !self.minimap_open || self.workspace.documents.get(&document_id)?.tables.len() < 2 {
             return None;
         }
         let source = self.minimap_source(document_id)?;
