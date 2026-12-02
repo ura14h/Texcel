@@ -17,6 +17,11 @@ impl HostRuntime {
             // Child windows are registered and dropped in the root's pass, so a window whose
             // document closed (often from its own pass) waits for the root to run.
             ctx.request_repaint_of(self.root_viewport);
+            // Until then the window draws nothing, so eframe would paint it in its dark
+            // clear color; hiding it now skips those frames.
+            for viewport in &self.retired_viewports {
+                ctx.send_viewport_cmd_to(*viewport, egui::ViewportCommand::Visible(false));
+            }
         }
         if self.root_document.is_some() {
             return;
@@ -30,6 +35,7 @@ impl HostRuntime {
             .insert(document_id, self.root_viewport);
         self.root_document = Some(document_id);
         self.retired_viewports.insert(child);
+        ctx.send_viewport_cmd_to(child, egui::ViewportCommand::Visible(false));
         // The root takes the place of the window it replaces, so the document stays put.
         let child_info = ctx.input(|input| input.raw.viewports.get(&child).cloned());
         if let Some(info) = child_info {

@@ -693,9 +693,9 @@ fn opening_in_the_window_host_fits_every_table() {
 }
 
 #[test]
-/// Closing a child window wakes the root, whose pass is the one that drops the window, and
-/// sends the child no Close of its own: on Windows that Close only came back as another
-/// close request, and the empty window stayed until the root happened to repaint.
+/// Closing a child window hides it and wakes the root, whose pass is the one that drops the
+/// window, and sends the child no Close of its own: on Windows that Close only came back as
+/// another close request, and the empty window stayed until the root happened to repaint.
 fn closing_a_child_window_wakes_the_root_to_drop_it() {
     let directory = crate::ui::tests::TestDirectory::new();
     let (mut harness, paths) = host_with_three_documents(&directory.0);
@@ -728,6 +728,13 @@ fn closing_a_child_window_wakes_the_root_to_drop_it() {
         .get(&viewport)
         .is_some_and(|out| out.commands.contains(&egui::ViewportCommand::Close));
     assert!(!closes_itself, "the child sends itself no Close");
+    // Until the root drops it, the window has nothing to draw; it hides at once instead of
+    // showing eframe's dark clear color.
+    let hides_itself = output.viewport_output.get(&viewport).is_some_and(|out| {
+        out.commands
+            .contains(&egui::ViewportCommand::Visible(false))
+    });
+    assert!(hides_itself, "the closed window hides in its own pass");
 
     // The root's passes then hide the window and stop registering it.
     harness.run_steps(3);
