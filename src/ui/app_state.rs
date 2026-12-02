@@ -39,9 +39,21 @@ pub struct TexcelApp {
     pub(super) theme: ThemeChoice,
     pub(super) language_choice: LanguageChoice,
     pub(super) language: Language,
-    pub(super) font_preset: FontPreset,
-    /// The sheet preset whose fonts egui holds; `None` until the OS fonts are known.
-    pub(super) installed_font_preset: Option<FontPreset>,
+    pub(super) sheet_font: crate::settings::SheetFont,
+    /// The sheet faces egui holds; `None` until the OS fonts are known.
+    pub(super) installed_sheet_face: Option<InstalledSheetFace>,
+    /// The faces of the last installed family looked for, and the family's name. `None`
+    /// inside means the family is not installed.
+    pub(super) sheet_font_faces: Option<(
+        String,
+        Option<std::sync::Arc<crate::system_fonts::SheetFontFaces>>,
+    )>,
+    /// The search for the chosen family's faces, kept until it answers.
+    pub(super) sheet_font_loader: Option<crate::system_fonts::SheetFontLoader>,
+    /// The installed font families offered in Settings, listed once Settings first opens.
+    pub(super) font_family_names: Option<Vec<String>>,
+    /// The scan that lists the installed families, kept until it answers.
+    pub(super) font_family_loader: Option<crate::system_fonts::FontFamilyListLoader>,
     /// The OS standard fonts; `None` while the startup search is still running.
     pub(super) system_fonts: Option<crate::system_fonts::SystemFonts>,
     /// The startup font search, kept until it answers.

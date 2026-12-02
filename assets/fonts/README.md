@@ -1,4 +1,4 @@
-# Bundled grid fonts
+# Bundled sheet fonts
 
 Texcel bundles the Japanese Regular and Bold faces of Noto Sans CJK JP and
 Noto Sans Mono CJK JP from the official `notofonts/noto-cjk` repository:
@@ -17,3 +17,13 @@ monospace application text.
 
 Noto Sans CJK is developed by Google and Adobe; the font copyright is held by
 Adobe and the Noto Sans CJK name is a Google trademark.
+
+## Inter
+
+`Inter-Variable.ttf` is Inter from Google Fonts, taken from the
+[`ofl/inter`](https://github.com/google/fonts/tree/main/ofl/inter) folder of the
+official `google/fonts` repository (`Inter[opsz,wght].ttf`, renamed). It is a
+variable font with optical size and weight axes; Texcel reads it at weight 400
+for regular text and 700 for bold. It is the sheet's default font when the app
+is shown in English, with Noto Sans CJK JP drawing the characters Inter lacks.
+Its license is in `LICENSE-Inter.txt` (SIL Open Font License 1.1).

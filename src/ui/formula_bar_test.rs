@@ -35,7 +35,8 @@ fn painted_galleys(output: &egui::FullOutput, needle: &str) -> Vec<std::sync::Ar
 // editor does, instead of a second line cut off by the bar.
 fn formula_bar_shows_a_multi_line_value_on_one_line() {
     let (harness, _directory) = two_line_cell_harness();
-    let galleys = painted_galleys(harness.output(), "line 1↲line 2");
+    // The line-break mark has no glyph: an unseen `n` keeps its place and it is drawn as lines.
+    let galleys = painted_galleys(harness.output(), "line 1nline 2");
     assert!(
         galleys.iter().any(|galley| galley.rows.len() == 1),
         "the bar draws the value on one line with a line-break marker"

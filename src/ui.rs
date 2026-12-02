@@ -41,8 +41,8 @@ use crate::file_worker::{
 use crate::i18n::{Language, Message, context_message, context_text, text};
 use crate::markdown_adapter::{MarkdownCellChange, MarkdownCellDisplay};
 use crate::settings::{
-    AppPreferences, FontPreset, LanguageChoice, SettingsEvent, SettingsFile, SettingsSubmitError,
-    SettingsWorker, ThemeChoice, WrapMode, app_settings_path, normalize_recent_path,
+    AppPreferences, LanguageChoice, SettingsEvent, SettingsFile, SettingsSubmitError,
+    SettingsWorker, SheetFont, ThemeChoice, WrapMode, app_settings_path, normalize_recent_path,
     normalize_settings_path,
 };
 use crate::source::SourceDocument;
@@ -154,6 +154,7 @@ mod markdown_display;
 mod markdown_format;
 mod markdown_text_layout;
 mod startup_window;
+mod text_marks;
 pub use startup_window::{
     DOCUMENT_WINDOW_MIN_SIZE, DOCUMENT_WINDOW_SIZE, STARTUP_MESSAGE, STARTUP_WINDOW_SIZE,
 };
@@ -204,6 +205,7 @@ use self::markdown_display::*;
 use self::markdown_text_layout::*;
 use self::preferences::*;
 use self::row_selection::*;
+use self::text_marks::*;
 use self::virtual_grid::*;
 
 pub(crate) use self::cell_paint::{CellTextStyle, HorizontalAlignment};

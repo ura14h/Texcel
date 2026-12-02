@@ -287,7 +287,18 @@ fn styled_layout_job(
         if link {
             format.underline = Stroke::new(1.0, color);
         }
-        job.append(&text[byte_start..byte_end], 0.0, format);
+        let piece = &text[byte_start..byte_end];
+        // A line-break mark has no glyph in the fonts; it is drawn as lines over its place.
+        if is_faint
+            && piece
+                .chars()
+                .all(|character| SHAPE_MARKS.contains(&character))
+        {
+            shape_mark_format(&mut format);
+            job.append(&shape_mark_placeholders(piece), 0.0, format);
+        } else {
+            job.append(piece, 0.0, format);
+        }
         start = end;
     }
     if characters.is_empty() {

@@ -293,7 +293,7 @@ Settings… is in the Texcel menu on macOS (Cmd+,) and in the File menu on Windo
 | --- | --- |
 | App language | System, English, 日本語 |
 | Theme | System, Light, Dark |
-| Sheet font | System, Default, Noto Sans JP. Used for cells, row and column headers, the formula bar's text, and the minimap. The default, System, is the operating system's UI font (SF and Hiragino Sans on macOS, Segoe UI and Yu Gothic UI on Windows) |
+| Sheet font | Default, or one of the fonts installed on the computer, listed in alphabetical order below a line. Used for cells, row and column headers, the formula bar's text, and the minimap. Default is Inter when Texcel is shown in English and Noto Sans JP in Japanese; both come with Texcel. Characters a font lacks, such as Japanese in Inter, are drawn with Noto Sans JP |
 | Sheet text size | The box right of Sheet font. Text size in points of the sheet at 100% zoom. The sheet zoom applies on top of it |
 | Show invisible characters | Show spaces, tabs, and line breaks as marks |
 | Minimap width | Wide, Medium, Narrow |
@@ -361,7 +361,7 @@ On macOS, use Cmd instead of Ctrl, except where Control is written.
 | Windows | `%APPDATA%\Texcel\` |
 | Linux | `$XDG_CONFIG_HOME/Texcel/` (`~/.config/Texcel/` if unset) |
 
-`settings.json` holds the settings. `system-fonts.json` records where the operating system's fonts were found. The `recovery` folder holds work saved in case Texcel stops unexpectedly. The settings record only app-wide choices, such as the language, theme, sheet font, and sheet text size, and the recently used files. Nothing about how a single file is shown, such as its column widths, is recorded.
+`settings.json` holds the settings. `system-fonts.json` records where the operating system's fonts were found, and `sheet-font.json` where the chosen sheet font was found. The `recovery` folder holds work saved in case Texcel stops unexpectedly. The settings record only app-wide choices, such as the language, theme, sheet font, and sheet text size, and the recently used files. Nothing about how a single file is shown, such as its column widths, is recorded.
 
 ## 15. Uninstalling
 

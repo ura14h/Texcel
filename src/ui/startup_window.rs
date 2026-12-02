@@ -18,6 +18,7 @@ impl TexcelApp {
     /// Takes the font search result once it arrives and installs the fonts. Returns whether
     /// egui already draws with them; `set_fonts` takes effect on the next frame.
     pub(super) fn poll_system_fonts(&mut self, ctx: &egui::Context) -> bool {
+        self.poll_sheet_font(ctx);
         if self.system_fonts.is_none() {
             let fonts = match &self.system_font_loader {
                 Some(loader) => loader.poll(),

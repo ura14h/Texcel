@@ -8,6 +8,9 @@ use std::time::{Duration, Instant};
 
 #[path = "system_fonts/cache.rs"]
 mod cache;
+#[path = "system_fonts/sheet.rs"]
+mod sheet;
+pub use sheet::{FontFamilyListLoader, SheetFontFaces, SheetFontLoader, sheet_font_cache_path};
 
 #[cfg(test)]
 #[path = "system_fonts_test.rs"]
@@ -36,7 +39,8 @@ pub struct SystemFonts {
     pub(crate) japanese_bold: Option<SystemFont>,
 }
 
-/// The four slots, in the order they are resolved and cached.
+/// The four slots, in the order they are resolved and cached, and the two faces of the
+/// family chosen for the sheet.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Slot {
@@ -44,6 +48,8 @@ enum Slot {
     LatinBold,
     Japanese,
     JapaneseBold,
+    SheetRegular,
+    SheetBold,
 }
 
 const SLOTS: [Slot; 4] = [
@@ -55,15 +61,15 @@ const SLOTS: [Slot; 4] = [
 
 impl Slot {
     fn is_bold(self) -> bool {
-        matches!(self, Self::LatinBold | Self::JapaneseBold)
+        matches!(self, Self::LatinBold | Self::JapaneseBold | Self::SheetBold)
     }
 }
 
 impl SystemFonts {
     fn slot_mut(&mut self, slot: Slot) -> &mut Option<SystemFont> {
         match slot {
-            Slot::Latin => &mut self.latin,
-            Slot::LatinBold => &mut self.latin_bold,
+            Slot::Latin | Slot::SheetRegular => &mut self.latin,
+            Slot::LatinBold | Slot::SheetBold => &mut self.latin_bold,
             Slot::Japanese => &mut self.japanese,
             Slot::JapaneseBold => &mut self.japanese_bold,
         }
@@ -155,6 +161,7 @@ fn resolve_system_fonts(cache_path: Option<&Path>) -> SystemFonts {
 fn candidates(slot: Slot) -> (Vec<String>, u16) {
     let bold = slot.is_bold();
     let japanese = matches!(slot, Slot::Japanese | Slot::JapaneseBold);
+    debug_assert!(SLOTS.contains(&slot), "only the UI slots have candidates");
     let names: Vec<String> = if cfg!(target_os = "macos") {
         // The system UI font is SF (".SF NS"); Japanese UI text uses Hiragino Sans W3/W6.
         if japanese {
@@ -276,6 +283,14 @@ pub(crate) fn egui_font_data(font: &SystemFont) -> eframe::egui::FontData {
 /// instead of sharing the baseline, so a face with a large line gap, such as Hiragino Sans,
 /// would sit about a quarter of the size too high beside SF.
 pub(crate) fn baseline_shift(primary: &SystemFont, fallback: &SystemFont) -> Option<f32> {
+    baseline_shift_between(
+        (primary.bytes.as_slice(), primary.index),
+        (fallback.bytes.as_slice(), fallback.index),
+    )
+}
+
+/// The same shift for two faces given as file bytes and the face index inside the file.
+pub(crate) fn baseline_shift_between(primary: (&[u8], u32), fallback: (&[u8], u32)) -> Option<f32> {
     Some(baseline_shift_from(
         vertical_metrics(primary)?,
         vertical_metrics(fallback)?,
@@ -290,9 +305,9 @@ pub(crate) fn baseline_shift_from(primary: (f32, f32), fallback: (f32, f32)) -> 
 }
 
 /// Ascent and line height in ems, read the way egui reads them: unscaled, default location.
-fn vertical_metrics(font: &SystemFont) -> Option<(f32, f32)> {
+fn vertical_metrics((bytes, index): (&[u8], u32)) -> Option<(f32, f32)> {
     use skrifa::MetadataProvider as _;
-    let face = skrifa::FontRef::from_index(font.bytes.as_slice(), font.index).ok()?;
+    let face = skrifa::FontRef::from_index(bytes, index).ok()?;
     let metrics = face.metrics(
         skrifa::instance::Size::unscaled(),
         skrifa::instance::LocationRef::default(),

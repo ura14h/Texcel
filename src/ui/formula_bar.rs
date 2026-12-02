@@ -273,6 +273,7 @@ impl TexcelApp {
                                 ui.visuals().text_color(),
                             );
                             paint_strikethroughs(&preview_painter, &galley, galley_pos);
+                            paint_text_marks(&preview_painter, &galley, galley_pos);
                             let response = response
                                 .on_hover_text(text(self.language, "formula-source-tooltip"));
                             response.widget_info(|| {

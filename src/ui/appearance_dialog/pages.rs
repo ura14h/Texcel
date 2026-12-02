@@ -60,11 +60,52 @@ pub(super) struct DisplayControls<'a> {
     pub(super) minimap_width: &'a mut crate::settings::MinimapWidth,
 }
 
+/// The sheet font choice and the installed families offered for it.
+pub(super) struct SheetFontControls<'a> {
+    pub(super) selected: &'a mut SheetFont,
+    /// The installed families, sorted; `None` while they are still being listed.
+    pub(super) families: Option<&'a [String]>,
+}
+
+/// Lists the default font of the display language, a separator, and the installed families.
+fn sheet_font_selector(
+    ui: &mut egui::Ui,
+    SheetFontControls { selected, families }: SheetFontControls<'_>,
+    width: f32,
+    language: Language,
+) {
+    let default_label = text(language, "settings-font-default");
+    let selected_text = match &*selected {
+        SheetFont::Default => default_label.clone(),
+        SheetFont::Family(name) => name.clone(),
+    };
+    egui::ComboBox::from_id_salt("texcel_sheet_font")
+        .selected_text(selected_text)
+        .width(width)
+        .height(360.0)
+        .show_ui(ui, |ui| {
+            visual::prepare_context_menu(ui);
+            ui.selectable_value(selected, SheetFont::Default, default_label);
+            ui.separator();
+            let Some(families) = families else {
+                ui.add_enabled(
+                    false,
+                    egui::Label::new(text(language, "settings-font-loading")),
+                );
+                return;
+            };
+            for family in families {
+                let choice = SheetFont::Family(family.clone());
+                ui.selectable_value(selected, choice, family.as_str());
+            }
+        });
+}
+
 /// Draws app-wide appearance controls in their own sections.
 pub(super) fn draw_appearance_page(
     ui: &mut egui::Ui,
     language_controls: LanguageControls<'_>,
-    font_preset: &mut FontPreset,
+    sheet_font: SheetFontControls<'_>,
     theme: &mut ThemeChoice,
     display: DisplayControls<'_>,
 ) {
@@ -105,31 +146,7 @@ pub(super) fn draw_appearance_page(
                 ui.spacing_mut().item_spacing.x = visual::SPACE_8;
                 let size_width = 84.0_f32.min(width / 3.0);
                 let font_width = (width - size_width - visual::SPACE_8).max(60.0);
-                egui::ComboBox::from_id_salt("texcel_font_preset")
-                    .selected_text(match font_preset {
-                        FontPreset::System => text(language, "settings-font-system"),
-                        FontPreset::Default => text(language, "settings-font-default"),
-                        FontPreset::NotoSansJp => text(language, "settings-font-noto"),
-                    })
-                    .width(font_width)
-                    .show_ui(ui, |ui| {
-                        visual::prepare_context_menu(ui);
-                        ui.selectable_value(
-                            font_preset,
-                            FontPreset::System,
-                            text(language, "settings-font-system"),
-                        );
-                        ui.selectable_value(
-                            font_preset,
-                            FontPreset::Default,
-                            text(language, "settings-font-default"),
-                        );
-                        ui.selectable_value(
-                            font_preset,
-                            FontPreset::NotoSansJp,
-                            text(language, "settings-font-noto"),
-                        );
-                    });
+                sheet_font_selector(ui, sheet_font, font_width, language);
                 sheet_font_points_selector(ui, sheet_font_points, size_width, language);
             });
             font_preview(ui, language);

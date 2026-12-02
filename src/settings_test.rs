@@ -64,7 +64,7 @@ fn settings_roundtrip_preserves_app_preferences() {
     let path = directory.0.join("settings.json");
     let mut settings = SettingsFile::default();
     settings.app.language = LanguageChoice::Japanese;
-    settings.app.font_preset = FontPreset::NotoSansJp;
+    settings.app.sheet_font = SheetFont::Family("Example Sans".to_owned());
     settings.app.sheet_font_points = 10.5;
     settings.app.minimap_width = MinimapWidth::Wide;
     settings.recent_files.push(PathBuf::from("/tmp/data.csv"));
@@ -77,7 +77,10 @@ fn settings_roundtrip_preserves_app_preferences() {
 
     let loaded = load_settings(&path).expect("load settings");
     assert_eq!(loaded.app.language, LanguageChoice::Japanese);
-    assert_eq!(loaded.app.font_preset, FontPreset::NotoSansJp);
+    assert_eq!(
+        loaded.app.sheet_font,
+        SheetFont::Family("Example Sans".to_owned())
+    );
     assert_eq!(loaded.app.sheet_font_points, 10.5);
     assert_eq!(loaded.app.minimap_width, MinimapWidth::Wide);
     assert_eq!(loaded.recent_files, [PathBuf::from("/tmp/data.csv")]);
@@ -114,7 +117,7 @@ fn missing_corrupt_and_other_version_settings_never_replace_source_data() {
     let missing = load_settings(&path).expect("missing settings are defaults");
     assert_eq!(missing.schema_version, SETTINGS_VERSION);
     assert_eq!(missing.app.theme, ThemeChoice::System);
-    assert_eq!(missing.app.font_preset, FontPreset::System);
+    assert_eq!(missing.app.sheet_font, SheetFont::Default);
 
     fs::write(&path, b"not-json").expect("write corrupt settings");
     assert!(

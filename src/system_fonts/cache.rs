@@ -10,7 +10,7 @@ use std::time::UNIX_EPOCH;
 /// Raised whenever the family-name table in `candidates` changes, so old answers are dropped.
 pub(super) const CACHE_VERSION: u32 = 1;
 /// A cache larger than this is not a file Texcel wrote.
-const MAX_CACHE_BYTES: u64 = 64 * 1024;
+pub(super) const MAX_CACHE_BYTES: u64 = 64 * 1024;
 
 /// The cache file: the table version and one entry per slot.
 #[derive(Debug, Deserialize, Serialize)]
@@ -84,7 +84,7 @@ pub(super) fn load(path: &Path) -> Option<SystemFonts> {
 }
 
 /// Reads one cached face after checking that its file and family are unchanged.
-fn load_entry(entry: &Entry) -> Option<SystemFont> {
+pub(super) fn load_entry(entry: &Entry) -> Option<SystemFont> {
     let (size, secs, nanos) = file_facts(&entry.path)?;
     if (size, secs, nanos) != (entry.size, entry.modified_secs, entry.modified_nanos) {
         return None;
@@ -108,11 +108,18 @@ fn load_entry(entry: &Entry) -> Option<SystemFont> {
 
 /// Writes the cache. A failure only means the next launch scans again.
 pub(super) fn store(path: &Path, entries: &[Entry]) {
-    let file = CacheFile {
-        version: CACHE_VERSION,
-        entries: entries.to_vec(),
-    };
-    let Ok(bytes) = serde_json::to_vec_pretty(&file) else {
+    write_json(
+        path,
+        &CacheFile {
+            version: CACHE_VERSION,
+            entries: entries.to_vec(),
+        },
+    );
+}
+
+/// Writes a cache file as JSON. A failure only means the next launch scans again.
+pub(super) fn write_json(path: &Path, file: &impl Serialize) {
+    let Ok(bytes) = serde_json::to_vec_pretty(file) else {
         return;
     };
     if let Some(parent) = path.parent() {

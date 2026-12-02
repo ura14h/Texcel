@@ -573,7 +573,7 @@ fn startup_waits_for_system_fonts_before_opening_documents() {
         "the startup window paints the theme background"
     );
     with_host(harness.state().id, |host| {
-        assert_eq!(host.app.installed_font_preset, None);
+        assert_eq!(host.app.installed_sheet_face, None);
         assert!(host.app.file_backings.is_empty(), "no file opens yet");
         assert_eq!(host.app.queued_open_paths.len(), 1);
     });
@@ -603,10 +603,7 @@ fn startup_waits_for_system_fonts_before_opening_documents() {
     harness.run_steps(2);
     assert!(harness.query_by_label(crate::ui::STARTUP_MESSAGE).is_none());
     with_host(harness.state().id, |host| {
-        assert_eq!(
-            host.app.installed_font_preset,
-            Some(crate::settings::FontPreset::System)
-        );
+        assert!(host.app.installed_sheet_face.is_some());
         assert!(!host.app.startup_window_shown);
     });
 }

@@ -512,6 +512,44 @@ fn clean_startup_close_waits_for_settings_without_a_document_prompt() {
 }
 
 #[test]
+/// The sheet font list starts with the default font of the display language, then the
+/// installed families, listed on a worker thread when Settings opens.
+fn settings_lists_the_default_font_before_the_installed_families() {
+    let directory = ScenarioDirectory::new();
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    open_settings(&mut harness);
+    wait_until(&mut harness, |app| app.font_family_names.is_some());
+    let combo = harness
+        .query_all(By::new().role(egui::Role::ComboBox))
+        .find(|node| node.accesskit_node().value().as_deref() == Some("Default (Inter)"))
+        .expect("the sheet font shows the default")
+        .rect()
+        .center();
+    click_point(&mut harness, combo);
+    harness.step();
+    let labels = harness
+        .query_all(By::new().role(egui::Role::Button))
+        .filter_map(|node| node.accesskit_node().label())
+        .collect::<Vec<_>>();
+    let default = labels
+        .iter()
+        .rposition(|label| label == "Default (Inter)")
+        .expect("the list offers the default font");
+    if let Some(first_family) = harness
+        .state()
+        .font_family_names
+        .as_ref()
+        .and_then(|names| names.first())
+    {
+        let family = labels
+            .iter()
+            .position(|label| label == first_family)
+            .expect("the list offers the installed families");
+        assert!(default < family, "the default comes first: {labels:?}");
+    }
+}
+
+#[test]
 /// Puts every Settings choice back to the app defaults from the dialog's reset button.
 fn settings_reset_restores_the_app_defaults() {
     let directory = ScenarioDirectory::new();
@@ -520,7 +558,7 @@ fn settings_reset_restores_the_app_defaults() {
     harness.step();
     click_button(&mut harness, "Dark");
     harness.state_mut().show_invisibles = true;
-    harness.state_mut().font_preset = crate::settings::FontPreset::NotoSansJp;
+    harness.state_mut().sheet_font = crate::settings::SheetFont::Family("Example Sans".to_owned());
     harness.state_mut().minimap_width = crate::settings::MinimapWidth::Narrow;
     harness.state_mut().sheet_font_points = 20.0;
     harness.step();
@@ -531,7 +569,7 @@ fn settings_reset_restores_the_app_defaults() {
     let app = harness.state();
     assert!(app.settings_window_open, "reset keeps the dialog open");
     assert_eq!(app.theme, defaults.theme);
-    assert_eq!(app.font_preset, defaults.font_preset);
+    assert_eq!(app.sheet_font, defaults.sheet_font);
     assert_eq!(app.language_choice, defaults.language);
     assert_eq!(app.show_invisibles, defaults.show_invisibles);
     assert_eq!(app.sheet_font_points, defaults.sheet_font_points);

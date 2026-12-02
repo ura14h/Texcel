@@ -66,6 +66,56 @@ fn is_strike_marker(stroke: Stroke) -> bool {
     stroke.width == 0.0 && stroke.color != Color32::TRANSPARENT
 }
 
+/// Finds the layout section of each glyph of a galley, visited in order. Glyphs do not
+/// carry their section, so each is matched to its character in the job's text.
+pub(super) struct GlyphSections<'a> {
+    job: &'a egui::text::LayoutJob,
+    characters: Vec<(usize, char)>,
+    next_char: usize,
+    section: usize,
+}
+
+impl<'a> GlyphSections<'a> {
+    pub(super) fn new(job: &'a egui::text::LayoutJob) -> Self {
+        Self {
+            job,
+            characters: job.text.char_indices().collect(),
+            next_char: 0,
+            section: 0,
+        }
+    }
+
+    /// The section of the next glyph; an overflow mark keeps the last section.
+    pub(super) fn section_of(&mut self, glyph: &egui::epaint::text::Glyph) -> usize {
+        let characters = &self.characters;
+        if let Some(offset) = characters[self.next_char.min(characters.len())..]
+            .iter()
+            .take(4)
+            .position(|(_, character)| *character == glyph.chr)
+        {
+            let byte = characters[self.next_char + offset].0;
+            self.next_char += offset + 1;
+            while self.section + 1 < self.job.sections.len()
+                && self.job.sections[self.section].byte_range.end.0 <= byte
+            {
+                self.section += 1;
+            }
+        }
+        self.section
+    }
+
+    /// Steps over the line break that ends a row; it has no glyph of its own.
+    pub(super) fn skip_newline(&mut self) {
+        if self
+            .characters
+            .get(self.next_char)
+            .is_some_and(|(_, character)| *character == '\n')
+        {
+            self.next_char += 1;
+        }
+    }
+}
+
 /// Draws the strikethrough of marked text through the middle of its drawn glyphs.
 pub(crate) fn paint_strikethroughs(
     painter: &egui::Painter,
@@ -80,9 +130,7 @@ pub(crate) fn paint_strikethroughs(
     {
         return;
     }
-    let characters = job.text.char_indices().collect::<Vec<_>>();
-    let mut next_char = 0;
-    let mut section = 0;
+    let mut sections = GlyphSections::new(job);
     for placed in &galley.rows {
         // One struck run: left, right, sum of glyph middles, glyph count, line stroke.
         let mut run: Option<(f32, f32, f32, f32, Stroke)> = None;
@@ -96,21 +144,7 @@ pub(crate) fn paint_strikethroughs(
             }
         };
         for glyph in &placed.row.glyphs {
-            // Match the glyph to its character; an overflow mark keeps the last section.
-            if let Some(offset) = characters[next_char.min(characters.len())..]
-                .iter()
-                .take(4)
-                .position(|(_, character)| *character == glyph.chr)
-            {
-                let byte = characters[next_char + offset].0;
-                next_char += offset + 1;
-                while section + 1 < job.sections.len()
-                    && job.sections[section].byte_range.end.0 <= byte
-                {
-                    section += 1;
-                }
-            }
-            let format = &job.sections[section].format;
+            let format = &job.sections[sections.section_of(glyph)].format;
             if !is_strike_marker(format.strikethrough) {
                 finish(run.take());
                 continue;
@@ -147,12 +181,8 @@ pub(crate) fn paint_strikethroughs(
             }
         }
         finish(run.take());
-        if placed.ends_with_newline
-            && characters
-                .get(next_char)
-                .is_some_and(|(_, character)| *character == '\n')
-        {
-            next_char += 1;
+        if placed.ends_with_newline {
+            sections.skip_newline();
         }
     }
 }
@@ -192,16 +222,31 @@ pub(super) fn append_visible_text(
         color: faint_mark_color(format.color),
         ..format.clone()
     };
+    // Marks the fonts lack are laid out unseen and drawn as lines by `paint_text_marks`.
+    let mut shape_format = faint_format.clone();
+    shape_mark_format(&mut shape_format);
     let mut run = String::new();
-    let mut run_faint = false;
-    // Starts a new run whenever the colour changes.
-    let mut push = |job: &mut egui::text::LayoutJob, piece: &str, faint: bool| {
-        if faint != run_faint && !run.is_empty() {
-            let format = if run_faint { &faint_format } else { &format };
-            job.append(&run, 0.0, format.clone());
+    let mut run_kind = RunKind::Text;
+    let format_of = |kind: RunKind| match kind {
+        RunKind::Text => format.clone(),
+        RunKind::Faint => faint_format.clone(),
+        RunKind::Shape => shape_format.clone(),
+    };
+    // Lays out one finished run; marks drawn as lines take their placeholders' places.
+    let append = |job: &mut egui::text::LayoutJob, run: &str, kind: RunKind| {
+        if kind == RunKind::Shape {
+            job.append(&shape_mark_placeholders(run), 0.0, format_of(kind));
+        } else {
+            job.append(run, 0.0, format_of(kind));
+        }
+    };
+    // Starts a new run whenever the kind of text changes.
+    let mut push = |job: &mut egui::text::LayoutJob, piece: &str, kind: RunKind| {
+        if kind != run_kind && !run.is_empty() {
+            append(job, &run, run_kind);
             run.clear();
         }
-        run_faint = faint;
+        run_kind = kind;
         run.push_str(piece);
     };
     let mut characters = text.char_indices().peekable();
@@ -222,16 +267,29 @@ pub(super) fn append_visible_text(
             _ => None,
         };
         match mark {
-            Some(mark) => push(job, mark, true),
+            Some(mark) if mark.starts_with(SHAPE_MARKS) => push(job, mark, RunKind::Shape),
+            Some(mark) => push(job, mark, RunKind::Faint),
             None => {
-                let in_faint_range = faint.iter().any(|range| range.contains(&index));
-                push(job, character.encode_utf8(&mut [0; 4]), in_faint_range);
+                let kind = if faint.iter().any(|range| range.contains(&index)) {
+                    RunKind::Faint
+                } else {
+                    RunKind::Text
+                };
+                push(job, character.encode_utf8(&mut [0; 4]), kind);
             }
         }
     }
     if !run.is_empty() || job.sections.is_empty() {
-        job.append(&run, 0.0, if run_faint { faint_format } else { format });
+        append(job, &run, run_kind);
     }
+}
+
+/// How one run of [`append_visible_text`] is drawn.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum RunKind {
+    Text,
+    Faint,
+    Shape,
 }
 
 /// Uses the grid monospace font for code text.

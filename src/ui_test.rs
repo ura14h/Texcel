@@ -322,7 +322,7 @@ fn both_mode_and_markdown_breaks_expand_automatic_row_height() {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        FontPreset::Default,
+        SheetFaces::Inter,
         &crate::system_fonts::SystemFonts::default(),
     );
     let mut output = ctx.run_ui(egui::RawInput::default(), |_| ());
@@ -505,7 +505,7 @@ fn appearance_changes_keep_the_active_edit_session_and_selection_state() {
     );
     app.edit.buffer = "編集中の下書き".to_owned();
     let session_id = app.edit.session_id;
-    app.font_preset = FontPreset::NotoSansJp;
+    app.language = crate::i18n::Language::Japanese;
     app.sheet_font_points = 17.0;
     app.theme = ThemeChoice::Dark;
     app.apply_appearance(&ctx);
@@ -537,7 +537,7 @@ fn appearance_changes_keep_the_active_edit_session_and_selection_state() {
     assert_eq!(document.view(table_id).unwrap().scroll, scroll);
     assert_eq!(app.edit.session_id, session_id);
     assert_eq!(app.edit.buffer, "編集中の下書き");
-    assert_eq!(app.installed_font_preset, Some(FontPreset::NotoSansJp));
+    assert_eq!(app.installed_sheet_face, Some(InstalledSheetFace::Noto));
 }
 
 #[test]
@@ -1706,7 +1706,7 @@ fn kittest_checks_appearance_and_saves_pngs_when_wgpu_is_available() {
         );
         app.edit.buffer = "未確定の日本語入力".to_owned();
         let session_id = app.edit.session_id;
-        app.font_preset = FontPreset::NotoSansJp;
+        app.language = crate::i18n::Language::Japanese;
         app.theme = ThemeChoice::Dark;
         app.sheet_font_points = 16.0;
         let document = &app.workspace.documents[&document_id];
@@ -1776,7 +1776,7 @@ fn kittest_checks_appearance_and_saves_pngs_when_wgpu_is_available() {
         assert_eq!(document.view(table_id).unwrap().scroll, scroll);
         assert_eq!(app.edit.session_id, session_id);
         assert_eq!(app.edit.buffer, "未確定の日本語入力");
-        assert_eq!(app.installed_font_preset, Some(FontPreset::NotoSansJp));
+        assert_eq!(app.installed_sheet_face, Some(InstalledSheetFace::Noto));
     }
 
     let render_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1828,31 +1828,53 @@ fn invisible_markers_and_font_fallback_order_are_display_only() {
         append_visible_text(&mut job, source, egui::TextFormat::default(), show, &[]);
         job.text
     };
-    assert_eq!(visible(true), "A·B⇥日本↲\nあ⍽⟂");
+    // Marks without glyphs are laid out as unseen letters and drawn as lines over them.
+    assert_eq!(visible(true), "A·Bt日本n\nあsz");
     assert_eq!(visible(false), source);
     assert_eq!(source, "A B\t日本\r\nあ\u{00a0}\u{200b}");
-
-    let fallback = vec!["egui-latin".to_owned(), "egui-mono".to_owned()];
-    assert_eq!(
-        font_fallback_order(FontPreset::Default, &fallback, "noto", &[], false),
-        ["egui-latin", "egui-mono", "noto"]
-    );
-    assert_eq!(
-        font_fallback_order(FontPreset::Default, &fallback, "noto-bold", &[], true),
-        ["noto-bold", "egui-latin", "egui-mono"]
-    );
-    assert_eq!(
-        font_fallback_order(FontPreset::NotoSansJp, &fallback, "noto", &[], false),
-        ["noto", "egui-latin", "egui-mono"]
-    );
 }
 
 #[test]
-// Verify that the sheet font no longer follows the language: the OS preset and explicit choices
-// stay as chosen in either language.
-fn sheet_font_preset_does_not_follow_language_changes() {
+// The default sheet font follows the display language: Inter in English, Noto Sans JP in
+// Japanese. A chosen family stays whatever the language.
+fn default_sheet_font_follows_the_language() {
     let ctx = egui::Context::default();
     let mut app = new_app(&ctx);
+    app.system_fonts = Some(crate::system_fonts::SystemFonts::default());
+    for (language, face) in [
+        (
+            crate::settings::LanguageChoice::Japanese,
+            InstalledSheetFace::Noto,
+        ),
+        (
+            crate::settings::LanguageChoice::English,
+            InstalledSheetFace::Inter,
+        ),
+    ] {
+        app.apply_app_preferences(
+            &ctx,
+            &AppPreferences {
+                language,
+                ..AppPreferences::default()
+            },
+        );
+        assert_eq!(app.installed_sheet_face, Some(face));
+    }
+
+    // A family whose faces are already known is installed at once in either language.
+    app.sheet_font_faces = Some((
+        "Example Sans".to_owned(),
+        Some(std::sync::Arc::new(crate::system_fonts::SheetFontFaces {
+            regular: crate::system_fonts::SystemFont {
+                bytes: std::sync::Arc::new(
+                    include_bytes!("../assets/fonts/NotoSansCJKjp-Regular.otf").to_vec(),
+                ),
+                index: 0,
+                variation_weight: None,
+            },
+            bold: None,
+        })),
+    ));
     for language in [
         crate::settings::LanguageChoice::Japanese,
         crate::settings::LanguageChoice::English,
@@ -1861,22 +1883,28 @@ fn sheet_font_preset_does_not_follow_language_changes() {
             &ctx,
             &AppPreferences {
                 language,
-                font_preset: FontPreset::System,
+                sheet_font: SheetFont::Family("Example Sans".to_owned()),
                 ..AppPreferences::default()
             },
         );
-        assert_eq!(app.installed_font_preset, Some(FontPreset::System));
+        assert_eq!(
+            app.installed_sheet_face,
+            Some(InstalledSheetFace::Family("Example Sans".to_owned()))
+        );
+        assert!(app.sheet_font_settled());
     }
 
+    // A family that is not installed shows the default font of the language.
+    app.sheet_font_faces = Some(("Missing Sans".to_owned(), None));
     app.apply_app_preferences(
         &ctx,
         &AppPreferences {
             language: crate::settings::LanguageChoice::Japanese,
-            font_preset: FontPreset::Default,
+            sheet_font: SheetFont::Family("Missing Sans".to_owned()),
             ..AppPreferences::default()
         },
     );
-    assert_eq!(app.installed_font_preset, Some(FontPreset::Default));
+    assert_eq!(app.installed_sheet_face, Some(InstalledSheetFace::Noto));
 }
 
 #[test]
@@ -3422,7 +3450,7 @@ fn wrapped_rows_keep_the_view_anchor_and_selected_row_position() {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        FontPreset::Default,
+        SheetFaces::Inter,
         &crate::system_fonts::SystemFonts::default(),
     );
     ctx.run_ui(egui::RawInput::default(), |_| ())

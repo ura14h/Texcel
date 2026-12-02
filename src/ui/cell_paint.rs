@@ -157,6 +157,7 @@ pub(super) fn paint_cell_text(
     let painter = painter.with_clip_rect(rect.shrink(3.0 * scale));
     painter.galley(position, galley.clone(), base_color);
     paint_strikethroughs(&painter, &galley, position);
+    paint_text_marks(&painter, &galley, position);
     if !style.wrap_text && has_explicit_lines {
         paint_horizontal_overflow_markers(
             &painter,

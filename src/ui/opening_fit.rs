@@ -91,10 +91,11 @@ impl TexcelApp {
     }
 
     /// Tells whether the inputs of a document's widths are final: the app settings are read
-    /// (they choose the fonts measured with), and no calculation is running, so the formula
-    /// results the columns show are known.
+    /// and the sheet fonts they choose are installed (they are measured with), and no
+    /// calculation is running, so the formula results the columns show are known.
     fn opening_fit_inputs_settled(&self, document_id: DocumentId) -> bool {
         self.settings_loaded
+            && self.sheet_font_settled()
             && !self.pending_calculations.contains_key(&document_id)
             && !self.pending_initial_calculations.contains_key(&document_id)
             && !self.calculation_retries.contains(&document_id)

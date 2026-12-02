@@ -15,7 +15,8 @@ impl TexcelApp {
         if !self.settings_window_open {
             return;
         }
-        let before_font = self.font_preset;
+        self.poll_font_family_names(ctx);
+        let before_font = self.sheet_font.clone();
         let before_font_size = self.sheet_font_points;
         let before_theme = self.theme;
         let before_language = self.language_choice;
@@ -61,7 +62,10 @@ impl TexcelApp {
                                 current: language,
                                 selected: &mut self.language_choice,
                             },
-                            &mut self.font_preset,
+                            SheetFontControls {
+                                selected: &mut self.sheet_font,
+                                families: self.font_family_names.as_deref(),
+                            },
                             &mut self.theme,
                             DisplayControls {
                                 sheet_font_points: &mut next_font_size,
@@ -90,7 +94,7 @@ impl TexcelApp {
             let defaults = crate::settings::AppPreferences::default();
             self.language_choice = defaults.language;
             self.theme = defaults.theme;
-            self.font_preset = defaults.font_preset;
+            self.sheet_font = defaults.sheet_font;
             next_font_size = defaults.sheet_font_points;
             self.show_invisibles = defaults.show_invisibles;
             self.minimap_width = defaults.minimap_width;
@@ -100,8 +104,8 @@ impl TexcelApp {
         if (next_font_size - before_font_size).abs() > 0.001 {
             self.set_sheet_font_points(ctx, next_font_size);
         }
-        if self.font_preset != before_font {
-            self.mark_app_preference_change(AppPreferenceField::FontPreset);
+        if self.sheet_font != before_font {
+            self.mark_app_preference_change(AppPreferenceField::SheetFont);
         }
         if self.theme != before_theme {
             self.mark_app_preference_change(AppPreferenceField::Theme);
@@ -118,7 +122,7 @@ impl TexcelApp {
             self.mark_app_preference_change(AppPreferenceField::MinimapWidth);
         }
         self.apply_appearance(ctx);
-        let other_appearance_changed = self.font_preset != before_font
+        let other_appearance_changed = self.sheet_font != before_font
             || self.theme != before_theme
             || self.language_choice != before_language
             || self.show_invisibles != before_invisibles;

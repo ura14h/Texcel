@@ -53,7 +53,7 @@ fn grid_character_width_measures_the_bundled_monospace_font() {
     );
     install_texcel_fonts(
         &ctx,
-        crate::settings::FontPreset::NotoSansJp,
+        SheetFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );
     let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});

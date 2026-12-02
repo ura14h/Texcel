@@ -56,12 +56,11 @@ fn invisible_marks_are_drawn_faint() {
         ..Default::default()
     };
     append_visible_text(&mut job, "a b\tc\nd", format, true, &[]);
-    assert_eq!(job.text, "a·b⇥c↲\nd");
+    // The tab and line-break marks have no glyphs; unseen letters keep their places.
+    assert_eq!(job.text, "a·btcn\nd");
     assert_eq!(sections_in(&job, Color32::BLACK), ["a", "b", "c", "d"]);
-    assert_eq!(
-        sections_in(&job, faint_mark_color(Color32::BLACK)),
-        ["·", "⇥", "↲\n"]
-    );
+    assert_eq!(sections_in(&job, faint_mark_color(Color32::BLACK)), ["·"]);
+    assert_eq!(sections_in(&job, Color32::TRANSPARENT), ["t", "n\n"]);
 }
 
 #[test]

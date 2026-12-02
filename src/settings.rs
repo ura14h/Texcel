@@ -14,11 +14,12 @@ use serde::{Deserialize, Serialize};
 mod path_serde;
 use self::path_serde::recent_paths_serde;
 
-/// Version 3 keeps no per-file view settings: Markdown and CSV cannot carry them, so a file
+/// Version 4 keeps no per-file view settings: Markdown and CSV cannot carry them, so a file
 /// opens the same way every time. It sets the sheet's text size instead of the UI's, which
-/// follows the OS. A file of another version, such as version 2 with the UI text size or
+/// follows the OS, and names the sheet font as the default or an installed family. A file of
+/// another version, such as version 3 with font presets, version 2 with the UI text size, or
 /// version 1 with per-file view settings, is not read.
-const SETTINGS_VERSION: u32 = 3;
+const SETTINGS_VERSION: u32 = 4;
 const MAX_SETTINGS_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -30,14 +31,15 @@ pub enum ThemeChoice {
     Dark,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+/// The sheet's font: the bundled default of the display language, or an installed family.
+#[derive(Clone, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum FontPreset {
-    /// The OS standard UI fonts, with Noto for any glyph they lack.
+pub enum SheetFont {
+    /// Inter when the app is shown in English, Noto Sans CJK JP in Japanese; both bundled.
     #[default]
-    System,
     Default,
-    NotoSansJp,
+    /// An installed OS font family, by name. The bundled Noto draws the glyphs it lacks.
+    Family(String),
 }
 
 /// Names the saved system, English, or Japanese language preference.
@@ -86,7 +88,7 @@ pub struct AppPreferences {
     #[serde(default)]
     pub language: LanguageChoice,
     pub theme: ThemeChoice,
-    pub font_preset: FontPreset,
+    pub sheet_font: SheetFont,
     /// The sheet's text size at 100% zoom, in typographic points. `font_points_to_logical`
     /// turns it into egui's logical points.
     pub sheet_font_points: f32,
@@ -153,7 +155,7 @@ impl Default for AppPreferences {
         Self {
             language: LanguageChoice::System,
             theme: ThemeChoice::System,
-            font_preset: FontPreset::System,
+            sheet_font: SheetFont::Default,
             sheet_font_points: default_sheet_font_points(),
             show_invisibles: false,
             minimap_width: MinimapWidth::default(),

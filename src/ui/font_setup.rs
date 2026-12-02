@@ -1,8 +1,11 @@
 //! Installs two sets of fonts into egui: the UI's, fixed to the OS standard fonts, and the
-//! sheet's, chosen in Settings. Bundled Noto fonts fill any glyph the first choices lack.
+//! sheet's, chosen in Settings: the bundled default of the display language or an installed
+//! family. Bundled Noto fonts fill any glyph the first choices lack.
 
 use super::*;
-use crate::system_fonts::{SystemFont, SystemFonts, baseline_shift, egui_font_data};
+use crate::system_fonts::{
+    SheetFontFaces, SystemFont, SystemFonts, baseline_shift, baseline_shift_between, egui_font_data,
+};
 
 #[cfg(test)]
 #[path = "font_setup_test.rs"]
@@ -56,18 +59,48 @@ pub(crate) fn ui_mono_font_family(bold: bool) -> FontFamily {
     }
 }
 
-/// Installs the UI fonts and the sheet fonts for `preset`.
-pub(super) fn install_texcel_fonts(ctx: &egui::Context, preset: FontPreset, system: &SystemFonts) {
-    let mut definitions = egui::FontDefinitions::default();
+/// Which sheet faces egui holds, to tell whether they must be installed again.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum InstalledSheetFace {
+    Inter,
+    Noto,
+    Family(String),
+}
+
+/// The sheet's regular text faces as installed: a bundled default or an installed family.
+#[derive(Clone, Copy)]
+pub(crate) enum SheetFaces<'a> {
+    /// Inter, the default in English, with Noto for Japanese and other missing glyphs.
+    Inter,
+    /// Noto Sans CJK JP, the default in Japanese.
+    Noto,
+    /// An installed family chosen in Settings, with Noto for the glyphs it lacks.
+    Os(&'a SheetFontFaces),
+}
+
+/// Bundled Inter: one variable file read at two weights.
+const INTER_BYTES: &[u8] = include_bytes!("../../assets/fonts/Inter-Variable.ttf");
+const INTER_REGULAR: &str = "texcel-inter-regular";
+const INTER_BOLD: &str = "texcel-inter-bold";
+const SHEET_OS_REGULAR: &str = "texcel-sheet-os-regular";
+const SHEET_OS_BOLD: &str = "texcel-sheet-os-bold";
+/// Noto entries that follow another face, moved onto that face's baseline.
+const NOTO_AFTER_SHEET_REGULAR: &str = "texcel-noto-after-sheet-regular";
+const NOTO_AFTER_SHEET_BOLD: &str = "texcel-noto-after-sheet-bold";
+
+/// Installs the UI fonts and the sheet fonts. egui's own fonts are not installed: they are
+/// only for the startup message, shown before these fonts are ready.
+pub(super) fn install_texcel_fonts(
+    ctx: &egui::Context,
+    sheet: SheetFaces<'_>,
+    system: &SystemFonts,
+) {
+    let mut definitions = egui::FontDefinitions::empty();
+    let noto_regular = include_bytes!("../../assets/fonts/NotoSansCJKjp-Regular.otf").as_slice();
+    let noto_bold = include_bytes!("../../assets/fonts/NotoSansCJKjp-Bold.otf").as_slice();
     for (name, bytes) in [
-        (
-            NOTO_REGULAR,
-            include_bytes!("../../assets/fonts/NotoSansCJKjp-Regular.otf").as_slice(),
-        ),
-        (
-            NOTO_BOLD,
-            include_bytes!("../../assets/fonts/NotoSansCJKjp-Bold.otf").as_slice(),
-        ),
+        (NOTO_REGULAR, noto_regular),
+        (NOTO_BOLD, noto_bold),
         (
             NOTO_MONO_REGULAR,
             include_bytes!("../../assets/fonts/NotoSansMonoCJKjp-Regular.otf").as_slice(),
@@ -119,109 +152,114 @@ pub(super) fn install_texcel_fonts(ctx: &egui::Context, preset: FontPreset, syst
         }
     }
 
-    let proportional_fallback = definitions
-        .families
-        .get(&FontFamily::Proportional)
-        .cloned()
-        .unwrap_or_default();
-    let monospace_fallback = definitions
-        .families
-        .get(&FontFamily::Monospace)
-        .cloned()
-        .unwrap_or_default();
-
-    // The UI always uses the OS fonts; it has no setting of its own.
-    let ui = [
+    let (sheet_regular, sheet_bold) = install_sheet_faces(&mut definitions, sheet);
+    let families = [
+        // The UI always uses the OS fonts; it has no setting of its own.
         (
             ui_font_family(false),
-            ui_font_order(&system_regular, NOTO_REGULAR, &proportional_fallback),
+            ui_font_order(&system_regular, NOTO_REGULAR),
         ),
-        (
-            ui_font_family(true),
-            ui_font_order(&system_bold, NOTO_BOLD, &proportional_fallback),
-        ),
+        (ui_font_family(true), ui_font_order(&system_bold, NOTO_BOLD)),
         (
             ui_mono_font_family(false),
-            ui_font_order(&[], NOTO_MONO_REGULAR, &monospace_fallback),
+            vec![NOTO_MONO_REGULAR.to_owned()],
         ),
-        (
-            ui_mono_font_family(true),
-            ui_font_order(&[], NOTO_MONO_BOLD, &monospace_fallback),
-        ),
-    ];
-    // The sheet follows the preset. Its monospace font stays Noto under the OS preset, so the
-    // column width unit and the double width of Japanese characters do not vary by OS.
-    let sheet = [
-        (
-            grid_font_family(false),
-            font_fallback_order(
-                preset,
-                &proportional_fallback,
-                NOTO_REGULAR,
-                &system_regular,
-                false,
-            ),
-        ),
-        (
-            grid_font_family(true),
-            font_fallback_order(
-                preset,
-                &proportional_fallback,
-                NOTO_BOLD,
-                &system_bold,
-                true,
-            ),
-        ),
+        (ui_mono_font_family(true), vec![NOTO_MONO_BOLD.to_owned()]),
+        (grid_font_family(false), sheet_regular),
+        (grid_font_family(true), sheet_bold),
+        // The sheet's monospace font stays Noto, so the column width unit and the double
+        // width of Japanese characters do not vary with the chosen font.
         (
             grid_mono_font_family(false),
-            font_fallback_order(preset, &monospace_fallback, NOTO_MONO_REGULAR, &[], false),
+            vec![NOTO_MONO_REGULAR.to_owned()],
         ),
-        (
-            grid_mono_font_family(true),
-            font_fallback_order(preset, &monospace_fallback, NOTO_MONO_BOLD, &[], true),
-        ),
+        (grid_mono_font_family(true), vec![NOTO_MONO_BOLD.to_owned()]),
     ];
-    for (family, mut order) in ui.into_iter().chain(sheet) {
-        // Hack, egui's own monospace font, is the last resort for marks such as ↲.
-        if !order.iter().any(|name| name == "Hack") {
-            order.push("Hack".to_owned());
-        }
+    for (family, order) in families {
         definitions.families.insert(family, order);
     }
     ctx.set_fonts(definitions);
 }
 
-/// The UI's order: OS fonts, then Noto, then egui's own fonts for emoji and symbols.
-pub(super) fn ui_font_order(system: &[String], noto: &str, fallback: &[String]) -> Vec<String> {
+/// Adds the sheet's text faces and returns its regular and bold font orders. Noto follows a
+/// face that is not Noto, moved onto that face's baseline, for the glyphs the face lacks.
+fn install_sheet_faces(
+    definitions: &mut egui::FontDefinitions,
+    sheet: SheetFaces<'_>,
+) -> (Vec<String>, Vec<String>) {
+    let noto_regular = include_bytes!("../../assets/fonts/NotoSansCJKjp-Regular.otf").as_slice();
+    let noto_bold = include_bytes!("../../assets/fonts/NotoSansCJKjp-Bold.otf").as_slice();
+    // Each primary face: its egui data, the bytes and face index its baseline is read from.
+    let (regular, bold) = match sheet {
+        SheetFaces::Noto => {
+            return (vec![NOTO_REGULAR.to_owned()], vec![NOTO_BOLD.to_owned()]);
+        }
+        SheetFaces::Inter => {
+            let weighted = |weight: f32| {
+                let mut data = egui::FontData::from_static(INTER_BYTES);
+                data.tweak.coords = egui::epaint::text::VariationCoords::new([(b"wght", weight)]);
+                data
+            };
+            (
+                (INTER_REGULAR, weighted(400.0), INTER_BYTES, 0),
+                (INTER_BOLD, weighted(700.0), INTER_BYTES, 0),
+            )
+        }
+        SheetFaces::Os(faces) => {
+            // A family without a bold face draws bold text with its regular face.
+            let bold = faces.bold.as_ref().unwrap_or(&faces.regular);
+            (
+                (
+                    SHEET_OS_REGULAR,
+                    egui_font_data(&faces.regular),
+                    faces.regular.bytes.as_slice(),
+                    faces.regular.index,
+                ),
+                (
+                    SHEET_OS_BOLD,
+                    egui_font_data(bold),
+                    bold.bytes.as_slice(),
+                    bold.index,
+                ),
+            )
+        }
+    };
+    (
+        add_with_noto(
+            definitions,
+            regular,
+            (NOTO_AFTER_SHEET_REGULAR, noto_regular),
+        ),
+        add_with_noto(definitions, bold, (NOTO_AFTER_SHEET_BOLD, noto_bold)),
+    )
+}
+
+/// Adds a primary face and a Noto entry moved onto its baseline; returns their order.
+fn add_with_noto(
+    definitions: &mut egui::FontDefinitions,
+    (name, data, bytes, index): (&str, egui::FontData, &[u8], u32),
+    (noto_name, noto_bytes): (&str, &'static [u8]),
+) -> Vec<String> {
+    let mut noto = egui::FontData::from_static(noto_bytes);
+    if let Some(shift) = baseline_shift_between((bytes, index), (noto_bytes, 0)) {
+        noto.tweak.y_offset_factor = shift;
+    }
+    definitions
+        .font_data
+        .insert(name.to_owned(), Arc::new(data));
+    definitions
+        .font_data
+        .insert(noto_name.to_owned(), Arc::new(noto));
+    vec![name.to_owned(), noto_name.to_owned()]
+}
+
+/// The UI's order: the OS fonts, then the bundled Noto for any glyph they lack.
+pub(super) fn ui_font_order(system: &[String], noto: &str) -> Vec<String> {
     system
         .iter()
         .cloned()
         .chain(std::iter::once(noto.to_owned()))
-        .chain(fallback.iter().cloned())
         .collect()
-}
-
-/// Returns the sheet's font order for one preset and weight.
-pub(super) fn font_fallback_order(
-    preset: FontPreset,
-    fallback: &[String],
-    noto: &str,
-    system: &[String],
-    bold: bool,
-) -> Vec<String> {
-    match preset {
-        // A missing OS font leaves Noto first, the same as the Noto preset.
-        FontPreset::System => ui_font_order(system, noto, fallback),
-        // egui's default fonts have no bold face, so bold starts with Noto.
-        FontPreset::Default if !bold => fallback
-            .iter()
-            .cloned()
-            .chain(std::iter::once(noto.to_owned()))
-            .collect(),
-        FontPreset::Default | FontPreset::NotoSansJp => std::iter::once(noto.to_owned())
-            .chain(fallback.iter().cloned())
-            .collect(),
-    }
 }
 
 /// The formula bar's text: the sheet's monospace font, at the UI's size. The bar belongs to

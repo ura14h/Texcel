@@ -54,7 +54,7 @@ fn long_table_cells_wrap_within_the_available_width() {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        crate::settings::FontPreset::Default,
+        SheetFaces::Inter,
         &crate::system_fonts::SystemFonts::default(),
     );
     let sentence = "a long sentence that keeps going ".repeat(12);
@@ -107,7 +107,7 @@ fn drawn_text_in(
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        crate::settings::FontPreset::Default,
+        SheetFaces::Inter,
         &crate::system_fonts::SystemFonts::default(),
     );
     let blocks = parse_markdown(markdown);

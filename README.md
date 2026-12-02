@@ -101,12 +101,13 @@ Texcel's own code is released under the [MIT License](LICENSE). That license cov
 | [`vendor/ironcalc_base`](vendor/ironcalc_base) 0.9.1 ([IronCalc](https://github.com/ironcalc/IronCalc)) | MIT OR Apache-2.0 | Patched; see its [`PATCHES.md`](vendor/ironcalc_base/PATCHES.md). Contains Unicode CLDR data under the Unicode License v3 ([notice](vendor/ironcalc_base/THIRD-PARTY-NOTICES.md)). |
 | [`vendor/umya-spreadsheet`](vendor/umya-spreadsheet) 3.1.1 | MIT | Patched; see its [`PATCHES.md`](vendor/umya-spreadsheet/PATCHES.md). |
 | Noto Sans CJK JP and Noto Sans Mono CJK JP in [`assets/fonts/`](assets/fonts) | SIL Open Font License 1.1 | [License text](assets/fonts/LICENSE-Noto-Sans-CJK.txt) and [sources](assets/fonts/README.md). |
+| Inter in [`assets/fonts/`](assets/fonts) | SIL Open Font License 1.1 | [License text](assets/fonts/LICENSE-Inter.txt) and [source](assets/fonts/README.md). |
 | egui's default fonts (`epaint_default_fonts`) | SIL Open Font License 1.1, Ubuntu Font Licence 1.0 | Inside the crate package. |
 | All other crates (about 320 on macOS) | Mostly MIT and/or Apache-2.0; a few Zlib, BSD, ISC, BSL-1.0, Unicode-3.0, or Unlicense | Pinned in `Cargo.lock`. |
 
 The two vendored crates keep their original license files, and the Texcel patches to them are offered under the same license as the crate they change, not under Texcel's license.
 
-The packaging scripts run `texcel-licenses`, which puts Texcel's `LICENSE`, the Noto font license, and the license, notice, and patch files of every crate built into that platform's release into a `licenses` folder next to the app, one folder per crate. A few crates (such as egui) publish no license file; for those the folder holds a note with the license and authors from their `Cargo.toml`, and the standard MIT and Apache-2.0 texts are in `licenses/common/`. When a shipped crate carries the Boost Software License 1.0 text, it is copied there as well; the Windows release needs it for `clipboard-win`, which names only BSL-1.0. To create the folder on its own:
+The packaging scripts run `texcel-licenses`, which puts Texcel's `LICENSE`, the Noto and Inter font licenses, and the license, notice, and patch files of every crate built into that platform's release into a `licenses` folder next to the app, one folder per crate. A few crates (such as egui) publish no license file; for those the folder holds a note with the license and authors from their `Cargo.toml`, and the standard MIT and Apache-2.0 texts are in `licenses/common/`. When a shipped crate carries the Boost Software License 1.0 text, it is copied there as well; the Windows release needs it for `clipboard-win`, which names only BSL-1.0. To create the folder on its own:
 
 ```sh
 cargo run --locked --bin texcel-licenses -- target/package/licenses

@@ -16,7 +16,7 @@ impl TexcelApp {
         match field {
             AppPreferenceField::Language => self.app_preference_changes.language = true,
             AppPreferenceField::Theme => self.app_preference_changes.theme = true,
-            AppPreferenceField::FontPreset => self.app_preference_changes.font_preset = true,
+            AppPreferenceField::SheetFont => self.app_preference_changes.sheet_font = true,
             AppPreferenceField::SheetFontSize => {
                 self.app_preference_changes.sheet_font_points = true
             }
@@ -37,15 +37,15 @@ impl TexcelApp {
         let before = (
             self.language_choice,
             self.language,
-            self.font_preset,
+            self.sheet_font.clone(),
             self.theme,
             self.sheet_font_points,
             self.show_invisibles,
         );
         self.language_choice = preferences.language;
         self.language = crate::i18n::resolve_language(self.language_choice);
-        if self.font_preset != preferences.font_preset {
-            self.font_preset = preferences.font_preset;
+        if self.sheet_font != preferences.sheet_font {
+            self.sheet_font = preferences.sheet_font.clone();
         }
         if (self.sheet_font_points - preferences.sheet_font_points).abs() > f32::EPSILON {
             self.sheet_font_points = preferences.sheet_font_points;
@@ -57,7 +57,7 @@ impl TexcelApp {
         self.apply_appearance(ctx);
         let changed = before.0 != self.language_choice
             || before.1 != self.language
-            || before.2 != self.font_preset
+            || before.2 != self.sheet_font
             || before.3 != self.theme
             || (before.4 - self.sheet_font_points).abs() > f32::EPSILON
             || before.5 != self.show_invisibles;
@@ -86,15 +86,101 @@ impl TexcelApp {
         ctx.request_repaint();
     }
 
-    /// Installs the UI and sheet fonts once the OS fonts are known or the sheet preset changes.
-    /// Until the startup search answers, egui keeps its own fonts.
+    /// Installs the UI and sheet fonts once the OS fonts are known, and again when the sheet
+    /// font changes, or the display language while the sheet uses the default font. A chosen
+    /// family is first looked for on a worker thread; the fonts installed so far stay until it
+    /// answers. Until the startup search answers, egui keeps its own fonts.
     pub(super) fn sync_fonts(&mut self, ctx: &egui::Context) {
-        if let Some(system) = &self.system_fonts
-            && self.installed_font_preset != Some(self.font_preset)
-        {
-            install_texcel_fonts(ctx, self.font_preset, system);
-            self.installed_font_preset = Some(self.font_preset);
-            self.font_layout_generation = self.font_layout_generation.saturating_add(1);
+        if self.system_fonts.is_none() {
+            return;
+        }
+        let wanted = match &self.sheet_font {
+            crate::settings::SheetFont::Default => self.default_sheet_face(),
+            crate::settings::SheetFont::Family(name) => match &self.sheet_font_faces {
+                Some((family, Some(_))) if family == name => {
+                    InstalledSheetFace::Family(name.clone())
+                }
+                // A family that is not installed shows the default font.
+                Some((family, None)) if family == name => self.default_sheet_face(),
+                _ => {
+                    if self
+                        .sheet_font_loader
+                        .as_ref()
+                        .is_none_or(|loader| loader.family() != name)
+                    {
+                        self.sheet_font_loader = Some(crate::system_fonts::SheetFontLoader::start(
+                            name.clone(),
+                            crate::system_fonts::sheet_font_cache_path(),
+                        ));
+                    }
+                    if self.installed_sheet_face.is_some() {
+                        return;
+                    }
+                    // The first install shows the default font while the family is found.
+                    self.default_sheet_face()
+                }
+            },
+        };
+        if self.installed_sheet_face.as_ref() == Some(&wanted) {
+            return;
+        }
+        let faces = match (&wanted, &self.sheet_font_faces) {
+            (InstalledSheetFace::Family(_), Some((_, Some(faces)))) => SheetFaces::Os(faces),
+            (InstalledSheetFace::Noto, _) => SheetFaces::Noto,
+            _ => SheetFaces::Inter,
+        };
+        let Some(system) = &self.system_fonts else {
+            return;
+        };
+        install_texcel_fonts(ctx, faces, system);
+        self.installed_sheet_face = Some(wanted);
+        self.font_layout_generation = self.font_layout_generation.saturating_add(1);
+    }
+
+    /// The sheet's default font for the display language: Noto in Japanese, Inter otherwise.
+    fn default_sheet_face(&self) -> InstalledSheetFace {
+        if self.language == Language::Japanese {
+            InstalledSheetFace::Noto
+        } else {
+            InstalledSheetFace::Inter
+        }
+    }
+
+    /// Takes the chosen family's faces once the search answers, and installs them.
+    pub(super) fn poll_sheet_font(&mut self, ctx: &egui::Context) {
+        let Some(loader) = &self.sheet_font_loader else {
+            return;
+        };
+        match loader.poll() {
+            Some(faces) => {
+                self.sheet_font_faces = Some((loader.family().to_owned(), faces));
+                self.sheet_font_loader = None;
+                self.sync_fonts(ctx);
+                self.invalidate_shared_window_appearance(ctx);
+            }
+            None => ctx.request_repaint_after(Duration::from_millis(50)),
+        }
+    }
+
+    /// Whether egui holds the sheet fonts the settings ask for, so text can be measured.
+    pub(super) fn sheet_font_settled(&self) -> bool {
+        self.sheet_font_loader.is_none() && self.installed_sheet_face.is_some()
+    }
+
+    /// Lists the installed font families for Settings, scanning them once on a worker thread.
+    pub(super) fn poll_font_family_names(&mut self, ctx: &egui::Context) {
+        if self.font_family_names.is_some() {
+            return;
+        }
+        let loader = self
+            .font_family_loader
+            .get_or_insert_with(crate::system_fonts::FontFamilyListLoader::start);
+        match loader.poll() {
+            Some(names) => {
+                self.font_family_names = Some(names);
+                self.font_family_loader = None;
+            }
+            None => ctx.request_repaint_after(Duration::from_millis(50)),
         }
     }
 
@@ -253,10 +339,10 @@ impl TexcelApp {
             } else {
                 loaded.theme
             },
-            font_preset: if self.app_preference_changes.font_preset {
-                self.font_preset
+            sheet_font: if self.app_preference_changes.sheet_font {
+                self.sheet_font.clone()
             } else {
-                loaded.font_preset
+                loaded.sheet_font.clone()
             },
             sheet_font_points: if self.app_preference_changes.sheet_font_points {
                 self.sheet_font_points
