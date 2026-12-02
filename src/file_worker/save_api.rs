@@ -23,28 +23,6 @@ impl FileWorker {
         )
     }
 
-    // Safely saves a load report as UTF-8 text on a worker.
-    pub fn save_report(
-        &self,
-        token: JobToken,
-        path: PathBuf,
-        source_path: PathBuf,
-        report: Arc<ImportReport>,
-        language: crate::i18n::Language,
-    ) -> Result<(), SubmitError> {
-        self.submit(
-            token,
-            WorkerMessage::SaveReport {
-                token,
-                path,
-                source_path,
-                report,
-                language,
-                cancelled: Arc::new(AtomicBool::new(false)),
-            },
-        )
-    }
-
     /// Saves prepared export files with their preflight-captured identities.
     /// Queue-full returns the artifact ownership so the UI can retry without cloning bytes.
     pub fn save_export(
@@ -84,28 +62,6 @@ impl FileWorker {
                 unreachable!("export message was submitted")
             }
         }
-    }
-
-    /// Saves the already-rendered export report without touching document save state.
-    pub fn save_export_report(
-        &self,
-        token: JobToken,
-        path: PathBuf,
-        source_path: Option<PathBuf>,
-        report: Arc<crate::conversion_report::ExportReport>,
-        language: crate::i18n::Language,
-    ) -> Result<(), SubmitError> {
-        self.submit(
-            token,
-            WorkerMessage::ExportReport {
-                token,
-                path,
-                source_path,
-                report,
-                language,
-                cancelled: Arc::new(AtomicBool::new(false)),
-            },
-        )
     }
 
     // Sends the CSV source and changed cells for patching and safe replacement on a worker.

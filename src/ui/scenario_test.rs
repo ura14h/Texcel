@@ -2663,6 +2663,17 @@ fn import_report_rows_are_as_compact_as_other_lists() {
         rows.len() >= 2,
         "the report lists several results: {rows:?}"
     );
+    // The report only informs: it closes, and offers no saving.
+    assert!(
+        harness
+            .query_all(
+                By::new()
+                    .role(egui::Role::Button)
+                    .label_contains("Save report")
+            )
+            .next()
+            .is_none()
+    );
     for pair in rows.windows(2) {
         assert!(
             (pair[0].height() - visual::LIST_ROW_HEIGHT).abs() < 0.01,

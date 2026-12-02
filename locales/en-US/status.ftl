@@ -9,14 +9,12 @@ status-settings-location-unavailable = The operating system settings location is
 status-paste-after-history-restore = Wait for Undo or Redo to finish restoring before pasting.
 status-import-formatting-only = Some formatting was not imported. Select Details to see the report.
 status-link-type-unavailable = This link type cannot be opened.
-status-report-save-in-progress = The report is currently being saved.
 status-single-range-required = Select one range for this command.
 status-document-save-in-progress = This document is currently being saved.
 status-export-in-progress = Another export is in progress.
 status-export-document-required = There is no document to export.
 status-export-cancel-failed = Could not cancel the export.
 status-export-file-not-created = No export file was created.
-status-export-report-txt-required = Save the export report as a .txt file.
 status-save-paused-during-export = This document cannot be saved while export is running.
 status-export-target-document-required = There is no export target document.
 status-copy-table-required = There is no table to copy.
@@ -29,7 +27,6 @@ status-filtered-copy-rows-empty = There are no rows to copy after filtering.
 status-fill-handle-direction = Drag the fill handle up, down, left, or right.
 status-link-edit-single-range-required = Select one range to edit a link.
 status-layout-unchanged = Layout was not changed.
-status-report-saving = Saving report…
 status-finish-bulk-operation-before-save = Finish preparing or restoring bulk edits before saving.
 status-fill-down-multiple-rows-required = Select multiple rows to fill downward.
 status-save-document-required = There is no document to save.
@@ -67,8 +64,6 @@ status-finish-row-column-preparation-before-layout-change = Finish preparing the
 status-xlsx-sheet-name-order-available = Sheet names and order can only be changed for XLSX sheets.
 status-table-management-format-required = Table management requires a Markdown or XLSX document.
 status-settings-save-failed-before-exit = Settings could not be saved. Try closing the window again to exit.
-status-import-report-txt-required = Save import reports as .txt files.
-status-source-file-info-unavailable = The source file information is unavailable.
 status-paste-target-table-unavailable = The paste target table is unavailable.
 status-paste-target-view-unavailable = The paste target view is unavailable.
 status-paste-target-single-rectangle-required = Select one rectangular range as the paste target.
@@ -81,7 +76,6 @@ status-done-exported = { $count ->
     [one] Exported 1 file.
    *[other] Exported { $count } files.
 }
-status-done-report-saved = Saved the report.
 status-done-data-edit-applied = Applied the data change.
 status-done-replaced = { $count ->
     [one] Replaced 1 match.

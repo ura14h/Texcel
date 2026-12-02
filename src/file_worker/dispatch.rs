@@ -83,14 +83,6 @@ pub(super) fn worker_loop(
                 expected,
                 cancelled,
             } => run_save_converted_csv(token, path, bytes, delimiter, expected, cancelled),
-            WorkerMessage::SaveReport {
-                token,
-                path,
-                source_path,
-                report,
-                language,
-                cancelled,
-            } => run_save_report(token, path, source_path, report, language, cancelled),
             WorkerMessage::PrepareExport {
                 token,
                 request,
@@ -155,14 +147,6 @@ pub(super) fn worker_loop(
                 artifacts,
                 cancelled,
             } => run_export(token, artifacts, cancelled),
-            WorkerMessage::ExportReport {
-                token,
-                path,
-                source_path,
-                report,
-                language,
-                cancelled,
-            } => run_save_export_report(token, path, source_path, report, language, cancelled),
             WorkerMessage::SaveCsv {
                 token,
                 path,

@@ -129,15 +129,6 @@ impl TexcelApp {
                     self.finish_app_close_save(document_id, job_token, true);
                 }
             }
-            FileResultKind::ReportSaved => {
-                if self.pending_report_saves.get(&document_id) == Some(&job_token) {
-                    self.pending_report_saves.remove(&document_id);
-                    self.status = Some(Message::new("status-done-report-saved"));
-                } else if self.pending_export_report_saves.get(&document_id) == Some(&job_token) {
-                    self.pending_export_report_saves.remove(&document_id);
-                    self.status = Some(Message::new("status-done-report-saved"));
-                }
-            }
             _ => unreachable!("file result was routed to the wrong handler"),
         }
         false

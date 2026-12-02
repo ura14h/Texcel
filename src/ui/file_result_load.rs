@@ -126,8 +126,7 @@ impl TexcelApp {
                         view.header_row = Some(0);
                     }
                 }
-                let mut report_state =
-                    ImportReportState::new(Arc::clone(&report), user_path.clone());
+                let mut report_state = ImportReportState::new(Arc::clone(&report));
                 if let Some(automatic) = report_state.take_automatic_dialog() {
                     self.queued_import_reports
                         .push_back((document_id, automatic));

@@ -515,7 +515,7 @@ fn import_report_shows_attention_once_and_can_be_reopened() {
             "対応範囲",
         )],
     );
-    let mut retained_state = ImportReportState::new(Arc::new(retained), "ok.xlsx".into());
+    let mut retained_state = ImportReportState::new(Arc::new(retained));
     assert!(retained_state.take_automatic_dialog().is_none());
 
     let formatting_report = ImportReport::new(
@@ -535,14 +535,14 @@ fn import_report_shows_attention_once_and_can_be_reopened() {
     );
     assert!(!formatting_report.requires_dialog());
     assert!(formatting_report.has_formatting_notes());
-    let mut formatting_state =
-        ImportReportState::new(Arc::new(formatting_report), "input.xlsx".into());
+    let mut formatting_state = ImportReportState::new(Arc::new(formatting_report));
     assert!(formatting_state.take_automatic_dialog().is_none());
     assert!(
-        formatting_state
-            .reopen()
-            .to_text(crate::i18n::Language::Japanese)
-            .contains("印刷設定")
+        super::reasons_text(
+            &formatting_state.reopen().entries,
+            crate::i18n::Language::Japanese
+        )
+        .contains("印刷設定")
     );
 
     let report = ImportReport::new(
@@ -557,14 +557,13 @@ fn import_report_shows_attention_once_and_can_be_reopened() {
             "値が失われます",
         )],
     );
-    let mut state = ImportReportState::new(Arc::new(report), "input.xlsx".into());
+    let mut state = ImportReportState::new(Arc::new(report));
     let first = state.take_automatic_dialog().expect("one automatic report");
     assert!(state.take_automatic_dialog().is_none());
     let reopened = state.reopen();
     assert!(Arc::ptr_eq(&first, &reopened));
     assert!(
-        reopened
-            .to_text(crate::i18n::Language::Japanese)
+        super::reasons_text(&reopened.entries, crate::i18n::Language::Japanese)
             .contains("値が失われます")
     );
 }
@@ -596,51 +595,6 @@ fn import_report_groups_ranges_deterministically_without_duplicates() {
 }
 
 #[test]
-// Verify that report reasons and export settings use the requested language at render time.
-fn report_text_resolves_typed_reasons_and_settings_for_each_language() {
-    let settings = crate::i18n::Message::new("report-settings-summary")
-        .with_text("path", "report.csv")
-        .with_message("scope", crate::i18n::Message::new("report-scope-all"))
-        .with_message(
-            "formulas",
-            crate::i18n::Message::new("report-formula-source"),
-        )
-        .with_message(
-            "modifiers",
-            crate::i18n::Message::new("report-modifiers-convert"),
-        )
-        .with_message(
-            "header",
-            crate::i18n::Message::new("report-markdown-header-first"),
-        );
-    let report = ExportReport::new(
-        2,
-        "CSV",
-        settings,
-        vec![
-            ConversionEntry::new(
-                ConversionClass::Converted,
-                Some(1),
-                Some("Sales".to_owned()),
-                Some("A1".to_owned()),
-                "型付きの値をCSV文字列に変換しました",
-            )
-            .with_message(crate::i18n::Message::new("report-reason-csv-typed-value")),
-        ],
-    );
-
-    let english = report.to_text(crate::i18n::Language::English);
-    let japanese = report.to_text(crate::i18n::Language::Japanese);
-    assert!(!english.contains('\u{2068}') && !english.contains('\u{2069}'));
-    assert!(!japanese.contains('\u{2068}') && !japanese.contains('\u{2069}'));
-    assert!(english.contains("Output: report.csv"));
-    assert!(english.contains("A typed value was converted to CSV text."));
-    assert!(!english.contains("型付きの値をCSV文字列に変換しました"));
-    assert!(japanese.contains("出力先: report.csv"));
-    assert!(japanese.contains("型付きの値をCSVの文字列に変換しました。"));
-}
-
-#[test]
 // Retains the UTC instant while both UI languages use the same OS-local timestamp.
 fn import_timestamp_keeps_its_instant_across_language_changes() {
     use chrono::TimeZone;
@@ -648,10 +602,14 @@ fn import_timestamp_keeps_its_instant_across_language_changes() {
     let instant = chrono::Utc.with_ymd_and_hms(2026, 11, 18, 3, 4, 5).unwrap();
     let report = ImportReport::new("sample.xlsx", instant, "XLSX", Vec::new());
     let formatted = report.formatted_imported_at();
-    let english = report.to_text(crate::i18n::Language::English);
-    let japanese = report.to_text(crate::i18n::Language::Japanese);
-
     assert_eq!(report.imported_at, instant);
-    assert!(english.contains(&formatted));
-    assert!(japanese.contains(&formatted));
+    for language in [
+        crate::i18n::Language::English,
+        crate::i18n::Language::Japanese,
+    ] {
+        let line = crate::i18n::Message::new("report-timestamp-line")
+            .with_text("timestamp", formatted.clone())
+            .resolve(language);
+        assert!(line.contains(&formatted));
+    }
 }

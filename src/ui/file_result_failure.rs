@@ -81,9 +81,6 @@ impl TexcelApp {
                         self.clear_recent_save_candidate(document_id, job_token);
                         self.pending_save_recovery_generations.remove(&document_id);
                     }
-                    FileOperation::SaveReport => {
-                        self.pending_report_saves.remove(&document_id);
-                    }
                     FileOperation::PrepareExport => {
                         self.pending_exports.remove(&document_id);
                         self.cancelling_exports.remove(&document_id);
@@ -148,9 +145,6 @@ impl TexcelApp {
                         self.cancelling_exports.remove(&document_id);
                         self.finish_save_intent_failed(document_id);
                     }
-                    FileOperation::ExportReport => {
-                        self.pending_export_report_saves.remove(&document_id);
-                    }
                     FileOperation::PrepareMarkdownDisplay => {
                         self.pending_markdown_displays
                             .retain(|_, pending| pending.0 != job_token);
@@ -202,9 +196,6 @@ impl TexcelApp {
                             }
                         }
                         self.status = Some(Message::new("status-save-cancelled"));
-                    }
-                    FileOperation::SaveReport => {
-                        self.pending_report_saves.remove(&document_id);
                     }
                     FileOperation::PrepareExport => {
                         self.pending_exports.remove(&document_id);
@@ -280,9 +271,6 @@ impl TexcelApp {
                         self.cancelling_exports.remove(&document_id);
                         self.finish_save_intent_failed(document_id);
                         self.status = Some(Message::new("status-export-cancelled"));
-                    }
-                    FileOperation::ExportReport => {
-                        self.pending_export_report_saves.remove(&document_id);
                     }
                     FileOperation::PrepareMarkdownDisplay => {
                         self.pending_markdown_displays

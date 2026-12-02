@@ -229,8 +229,7 @@ fn html_import_report_matches_the_nested_table_that_was_kept() {
     }));
     assert!(report.summary().omitted >= 1);
     assert!(
-        report
-            .to_text(crate::i18n::Language::English)
+        crate::conversion_report::reasons_text(&report.entries, crate::i18n::Language::English)
             .contains("outer HTML table was kept")
     );
 }

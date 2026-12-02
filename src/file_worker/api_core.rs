@@ -137,7 +137,6 @@ impl FileWorker {
             | WorkerMessage::ImportHtml { cancelled, .. }
             | WorkerMessage::ImportWorkbook { cancelled, .. }
             | WorkerMessage::SaveConvertedCsv { cancelled, .. }
-            | WorkerMessage::SaveReport { cancelled, .. }
             | WorkerMessage::PrepareExport { cancelled, .. }
             | WorkerMessage::Search { cancelled, .. }
             | WorkerMessage::DataEdit { cancelled, .. }
@@ -147,7 +146,6 @@ impl FileWorker {
             | WorkerMessage::PrepareTableStructure { cancelled, .. }
             | WorkerMessage::RestoreStructureHistory { cancelled, .. }
             | WorkerMessage::Export { cancelled, .. }
-            | WorkerMessage::ExportReport { cancelled, .. }
             | WorkerMessage::SaveCsv { cancelled, .. }
             | WorkerMessage::SaveMarkdown { cancelled, .. } => Arc::clone(cancelled),
             WorkerMessage::DiscardStructureTables { .. } => unreachable!(),

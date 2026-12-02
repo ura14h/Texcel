@@ -195,10 +195,11 @@ fn html_export_to_csv_uses_visible_cell_text() {
     assert_eq!(prepared.artifacts[0].bytes, b"A&B\n");
     assert!(prepared.report.summary().converted >= 1);
     assert!(
-        prepared
-            .report
-            .to_text(crate::i18n::Language::English)
-            .contains("HTML table attributes")
+        crate::conversion_report::reasons_text(
+            &prepared.report.entries,
+            crate::i18n::Language::English
+        )
+        .contains("HTML table attributes")
     );
 }
 
@@ -850,7 +851,10 @@ fn csv_formula_result_export_marks_equals_text_for_csv_and_markdown_sources() {
         assert!(
             prepared.report.can_export(),
             "{}",
-            prepared.report.to_text(crate::i18n::Language::English)
+            crate::conversion_report::reasons_text(
+                &prepared.report.entries,
+                crate::i18n::Language::English
+            )
         );
         assert_eq!(prepared.artifacts[0].bytes, expected_bytes);
         let reopened = CsvDocument::parse(
@@ -1078,10 +1082,11 @@ fn markdown_cell_export_uses_inline_display_text_and_breaks() {
     );
     let prepared = prepare_export(&request, None).expect("preflight");
     assert!(
-        prepared
-            .report
-            .to_text(crate::i18n::Language::Japanese)
-            .contains("リンク")
+        crate::conversion_report::reasons_text(
+            &prepared.report.entries,
+            crate::i18n::Language::Japanese
+        )
+        .contains("リンク")
     );
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(false)
@@ -1118,10 +1123,11 @@ fn same_markdown_export_preserves_source_alignment_and_reference_definitions() {
     request.options.modifiers = ModifierOutput::TextOnly;
     let prepared = prepare_export(&request, None).expect("fallback preflight");
     assert!(
-        prepared
-            .report
-            .to_text(crate::i18n::Language::Japanese)
-            .contains("リンク定義")
+        crate::conversion_report::reasons_text(
+            &prepared.report.entries,
+            crate::i18n::Language::Japanese
+        )
+        .contains("リンク定義")
     );
     let output = std::str::from_utf8(&prepared.artifacts[0].bytes).expect("Markdown output");
     assert!(output.contains("show"));

@@ -62,8 +62,7 @@ impl TexcelApp {
         self.edit_document_id = None;
         self.workspace.insert_loaded_document(recovered.document);
         if let Some(report) = recovered.import_report.take() {
-            let source_path = recovered.original_path.clone().unwrap_or_default();
-            let mut state = crate::conversion_report::ImportReportState::new(report, source_path);
+            let mut state = crate::conversion_report::ImportReportState::new(report);
             if let Some(automatic) = state.take_automatic_dialog() {
                 self.queued_import_reports
                     .push_back((document_id, automatic));

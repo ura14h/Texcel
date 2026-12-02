@@ -21,7 +21,6 @@ impl TexcelApp {
         let mut close = false;
         let mut continue_export = false;
         let mut refresh = false;
-        let mut save_report = false;
         let language = self.language;
         let modal_id = Id::unique(egui::IdSalt::new((
             "texcel_export_report",
@@ -170,12 +169,6 @@ impl TexcelApp {
                         true,
                     ));
                 }
-                actions.push(visual::DialogAction::other(
-                    context_text(ui.ctx(), "report-save"),
-                    !self
-                        .pending_export_report_saves
-                        .contains_key(&export.document_id),
-                ));
                 actions.push(visual::DialogAction::cancel(context_text(
                     ui.ctx(),
                     "action-cancel",
@@ -187,7 +180,6 @@ impl TexcelApp {
                 if stale {
                     refresh |= next_clicked();
                 }
-                save_report |= next_clicked();
                 close |= next_clicked();
             });
         });
@@ -200,10 +192,7 @@ impl TexcelApp {
         {
             continue_export = true;
         }
-        if save_report {
-            self.active_export_confirmation = Some(export);
-            self.save_active_export_report();
-        } else if refresh {
+        if refresh {
             self.export_configs.insert(
                 export.document_id,
                 (export.options, export.destination.clone()),
@@ -229,13 +218,12 @@ impl TexcelApp {
         let summary = report.summary();
         let groups = report.groups();
         let mut close = false;
-        let mut save = false;
         let language = self.language;
         let modal_id = Id::unique(egui::IdSalt::new(("xlsx_import_report", document_id)));
+        // The report only informs, so both Esc and Enter close it.
         let close_key =
-            self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Escape, self.edit.composing);
-        let save_key =
-            self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Enter, self.edit.composing);
+            self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Escape, self.edit.composing)
+                || self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Enter, self.edit.composing);
         egui::Modal::new(modal_id).show(ctx, |ui| {
             let width = (ctx.content_rect().width() - 40.0).clamp(400.0, 840.0);
             ui.set_min_width(width.min(600.0));
@@ -288,27 +276,15 @@ impl TexcelApp {
                 let responses = visual::dialog_actions(
                     ui,
                     144.0,
-                    &[
-                        visual::DialogAction::other(
-                            context_text(ui.ctx(), "report-save"),
-                            !self.pending_report_saves.contains_key(&document_id),
-                        ),
-                        visual::DialogAction::cancel(context_text(ui.ctx(), "action-close")),
-                    ],
+                    &[visual::DialogAction::cancel(context_text(
+                        ui.ctx(),
+                        "action-close",
+                    ))],
                 );
-                save |= responses[0].clicked();
-                close |= responses[1].clicked();
+                close |= responses[0].clicked();
             });
         });
-        if save_key && !self.pending_report_saves.contains_key(&document_id) {
-            save = true;
-        } else if close_key {
-            close = true;
-        }
-        if save {
-            self.save_active_import_report();
-        }
-        if close {
+        if close || close_key {
             self.active_import_report = None;
             self.activate_next_import_report();
         }

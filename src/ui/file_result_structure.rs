@@ -25,7 +25,7 @@ impl TexcelApp {
             "CSV",
             report.entries.clone(),
         ));
-        let mut state = ImportReportState::new(import_report, source_path);
+        let mut state = ImportReportState::new(import_report);
         if let Some(report) = state.take_automatic_dialog() {
             self.queued_import_reports.push_back((document_id, report));
         }

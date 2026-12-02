@@ -228,7 +228,7 @@ If some information could not be imported, Texcel reports it:
 - If values, formulas, or table structure were lost, the "XLSX Import Report", "ODS Import Report", or "HTML Import Report" dialog opens automatically.
 - If only visual formatting such as colors or borders was lost, the status bar shows a notice with a **Details** button that opens the report.
 
-The report has three columns: Result, Location, and Details. Select a row on the left to see its location, reason, and ranges under Details. **Save report…** writes the report to a text file.
+The report has three columns: Result, Location, and Details. Select a row on the left to see its location, reason, and ranges under Details.
 
 ## 7. Saving
 

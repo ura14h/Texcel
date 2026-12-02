@@ -36,14 +36,6 @@ pub(super) enum WorkerMessage {
         expected: SaveExpectation,
         cancelled: Arc<AtomicBool>,
     },
-    SaveReport {
-        token: JobToken,
-        path: PathBuf,
-        source_path: PathBuf,
-        report: Arc<ImportReport>,
-        language: crate::i18n::Language,
-        cancelled: Arc<AtomicBool>,
-    },
     PrepareExport {
         token: JobToken,
         request: ExportRequest,
@@ -96,14 +88,6 @@ pub(super) enum WorkerMessage {
     Export {
         token: JobToken,
         artifacts: Vec<ExportArtifact>,
-        cancelled: Arc<AtomicBool>,
-    },
-    ExportReport {
-        token: JobToken,
-        path: PathBuf,
-        source_path: Option<PathBuf>,
-        report: Arc<crate::conversion_report::ExportReport>,
-        language: crate::i18n::Language,
         cancelled: Arc<AtomicBool>,
     },
     SaveCsv {

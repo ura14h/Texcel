@@ -365,7 +365,7 @@ impl TexcelApp {
             | FileResultKind::LoadNeedsDelimiterChoice { .. }) => {
                 self.handle_load_result(document_id, token, result.path, user_path, kind)
             }
-            kind @ (FileResultKind::Saved { .. } | FileResultKind::ReportSaved) => {
+            kind @ FileResultKind::Saved { .. } => {
                 self.handle_save_result(document_id, token, result.path, kind)
             }
             FileResultKind::SaveConflict => self.handle_save_conflict(document_id, token),

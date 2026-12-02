@@ -214,7 +214,6 @@ pub enum FileOperation {
     LoadHtml,
     LoadWorkbook,
     Save,
-    SaveReport,
     PrepareExport,
     Search,
     DataEdit,
@@ -223,7 +222,6 @@ pub enum FileOperation {
     PrepareMarkdownDisplay,
     RestoreStructureHistory,
     Export,
-    ExportReport,
 }
 
 // The result of a background operation.
@@ -264,7 +262,6 @@ pub enum FileResultKind {
         text_overlay: Option<TextOverlaySnapshot>,
     },
     SaveConflict,
-    ReportSaved,
     ExportPrepared(PreparedExport),
     SearchPrepared(crate::structure::PreparedSearch),
     DataEditPrepared(crate::structure::PreparedDataEdit),

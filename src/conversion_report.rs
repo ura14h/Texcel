@@ -4,7 +4,6 @@
 //!  They do not load unknown XML into edit state or rebuild the package.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
@@ -202,35 +201,20 @@ impl ImportReport {
     pub fn formatted_imported_at(&self) -> String {
         import_time::format_local(self.imported_at)
     }
-
-    // Renders one complete report in the language captured when saving starts.
-    pub fn to_text(&self, language: crate::i18n::Language) -> String {
-        render::render_report(
-            language,
-            "report-title-import",
-            &self.file_name,
-            &self.formatted_imported_at(),
-            &self.input_format,
-            None,
-            &self.entries,
-        )
-    }
 }
 
 // State that allows one automatic display and can show the same report again after it is closed.
 #[derive(Clone, Debug)]
 pub struct ImportReportState {
     report: Arc<ImportReport>,
-    source_path: PathBuf,
     automatic_shown: bool,
 }
 
 impl ImportReportState {
     // Attaches the confirmed report to the document after a successful load.
-    pub fn new(report: Arc<ImportReport>, source_path: PathBuf) -> Self {
+    pub fn new(report: Arc<ImportReport>) -> Self {
         Self {
             report,
-            source_path,
             automatic_shown: false,
         }
     }
@@ -247,11 +231,6 @@ impl ImportReportState {
     // Shows the report from the same load again from the menu.
     pub fn reopen(&self) -> Arc<ImportReport> {
         Arc::clone(&self.report)
-    }
-
-    // The source path used to avoid overwriting the original XLSX.
-    pub fn source_path(&self) -> &Path {
-        &self.source_path
     }
 }
 
@@ -306,19 +285,6 @@ impl ExportReport {
     // Combines items with the same category, sheet, and reason for list display.
     pub fn groups(&self) -> &[ConversionGroup] {
         &self.groups
-    }
-
-    // Renders one complete report in the language captured when saving starts.
-    pub fn to_text(&self, language: crate::i18n::Language) -> String {
-        render::render_report(
-            language,
-            "report-title-export",
-            "",
-            "",
-            &self.output_format,
-            Some((&self.document_revision, &self.settings_summary)),
-            &self.entries,
-        )
     }
 }
 
@@ -439,7 +405,21 @@ fn parse_cell_reference(source: &str) -> Option<(usize, usize)> {
 }
 
 mod import_time;
-mod render;
+
+/// Every entry's reason in `language`, one per line, for tests to search.
+#[cfg(test)]
+pub(crate) fn reasons_text(entries: &[ConversionEntry], language: crate::i18n::Language) -> String {
+    entries
+        .iter()
+        .map(|entry| {
+            entry
+                .message
+                .as_ref()
+                .map_or_else(|| entry.reason.clone(), |message| message.resolve(language))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
 
 mod xlsx_scan;
 #[cfg(test)]

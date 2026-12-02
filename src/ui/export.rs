@@ -246,55 +246,6 @@ impl TexcelApp {
                 })
     }
 
-    // Save the conversion report for the latest export.
-    pub(super) fn save_active_export_report(&mut self) {
-        let Some(export) = self.active_export_confirmation.as_ref() else {
-            return;
-        };
-        let document_id = export.document_id;
-        let report = Arc::clone(&export.prepared.report);
-        let Some(path) = rfd::FileDialog::new()
-            .set_title(text(self.language, "dialog-save-export-report-title"))
-            .set_file_name(text(self.language, "dialog-save-export-report-name"))
-            .add_filter(text(self.language, "dialog-filter-text"), &["txt"])
-            .save_file()
-        else {
-            return;
-        };
-        if !path
-            .extension()
-            .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("txt"))
-        {
-            self.status = Some(Message::new("status-export-report-txt-required"));
-            return;
-        }
-        if self.pending_export_report_saves.contains_key(&document_id) {
-            self.status = Some(Message::new("status-report-saving"));
-            return;
-        }
-        let source_path = self
-            .file_backings
-            .get(&document_id)
-            .map(|backing| backing.path.clone());
-        let revision = report.document_revision;
-        let token = self.next_job_token(document_id, revision);
-        match self
-            .file_worker
-            .save_export_report(token, path, source_path, report, self.language)
-        {
-            Ok(()) => {
-                self.pending_export_report_saves.insert(document_id, token);
-                self.status = None;
-            }
-            Err(error) => {
-                self.status = Some(
-                    Message::new("status-report-save-failed")
-                        .with_message("detail", submit_error_message(error)),
-                )
-            }
-        }
-    }
-
     // Selects one pending report to display next.
     pub(super) fn activate_next_import_report(&mut self) {
         if self.active_import_report.is_none() {
@@ -312,56 +263,6 @@ impl TexcelApp {
         {
             self.queued_import_reports.push_back((document_id, report));
             self.activate_next_import_report();
-        }
-    }
-
-    // Chooses a report destination and asks the file worker to save its UTF-8 content.
-    pub(super) fn save_active_import_report(&mut self) {
-        let Some((document_id, report)) = self.active_import_report.clone() else {
-            return;
-        };
-        let Some(path) = rfd::FileDialog::new()
-            .set_title(text(self.language, "dialog-save-import-report-title"))
-            .set_file_name(text(self.language, "dialog-save-import-report-name"))
-            .add_filter(text(self.language, "dialog-filter-text"), &["txt"])
-            .save_file()
-        else {
-            return;
-        };
-        if !path
-            .extension()
-            .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("txt"))
-        {
-            self.status = Some(Message::new("status-import-report-txt-required"));
-            return;
-        }
-        if self.pending_report_saves.contains_key(&document_id) {
-            self.status = Some(Message::new("status-report-save-in-progress"));
-            return;
-        }
-        let revision = self
-            .workspace
-            .documents
-            .get(&document_id)
-            .map_or(0, |document| document.revision);
-        let token = self.next_job_token(document_id, revision);
-        let Some(source_path) = self
-            .import_reports
-            .get(&document_id)
-            .map(|state| state.source_path().to_path_buf())
-        else {
-            self.status = Some(Message::new("status-source-file-info-unavailable"));
-            return;
-        };
-        match self
-            .file_worker
-            .save_report(token, path, source_path, report, self.language)
-        {
-            Ok(()) => {
-                self.pending_report_saves.insert(document_id, token);
-                self.status = None;
-            }
-            Err(error) => self.status = Some(submit_error_message(error)),
         }
     }
 }
