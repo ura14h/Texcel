@@ -200,7 +200,12 @@ fn formula_bar_grows_for_a_large_sheet_text_size() {
         "zoom leaves the bar alone"
     );
     let ctx = harness.ctx.clone();
-    harness.state_mut().set_sheet_font_points(&ctx, 24.0);
+    let live = crate::settings::SheetFontChoice {
+        points: 24.0,
+        ..crate::settings::SheetFontChoice::default()
+    };
+    let source = harness.state().source_font.clone();
+    harness.state_mut().set_sheet_fonts(&ctx, live, source);
     harness.step();
     harness.step();
     assert!(bar_height(&harness) > CHROME_CONTROL_HEIGHT);

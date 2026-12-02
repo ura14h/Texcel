@@ -53,52 +53,94 @@ pub(super) struct LanguageControls<'a> {
     pub(super) selected: &'a mut LanguageChoice,
 }
 
-/// Sheet text size and editing-display choices edited on the settings page.
+/// Editing-display choices edited on the settings page.
 pub(super) struct DisplayControls<'a> {
-    pub(super) sheet_font_points: &'a mut f32,
     pub(super) show_invisibles: &'a mut bool,
     pub(super) minimap_width: &'a mut crate::settings::MinimapWidth,
 }
 
-/// The sheet font choice and the installed families offered for it.
+/// The sheet's fonts and sizes for live and source editing, and the families offered.
 pub(super) struct SheetFontControls<'a> {
-    pub(super) selected: &'a mut SheetFont,
+    pub(super) live: &'a mut crate::settings::SheetFontChoice,
+    pub(super) source: &'a mut crate::settings::SheetFontChoice,
     /// The installed families, sorted; `None` while they are still being listed.
-    pub(super) families: Option<&'a [String]>,
+    pub(super) families: Option<&'a crate::system_fonts::FontFamilies>,
 }
 
-/// Lists the default font of the display language, a separator, and the installed families.
+/// Which display mode a font row sets.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum FontRow {
+    Live,
+    Source,
+}
+
+/// Lists the default font, a separator, and the installed families: every family for live
+/// editing, the monospace ones for source editing.
 fn sheet_font_selector(
     ui: &mut egui::Ui,
-    SheetFontControls { selected, families }: SheetFontControls<'_>,
-    width: f32,
-    language: Language,
+    row: FontRow,
+    selected: &mut SheetFont,
+    families: Option<&crate::system_fonts::FontFamilies>,
+    (width, language): (f32, Language),
 ) {
-    let default_label = text(language, "settings-font-default");
+    let default_label = text(
+        language,
+        match row {
+            FontRow::Live => "settings-font-default",
+            FontRow::Source => "settings-source-font-default",
+        },
+    );
     let selected_text = match &*selected {
         SheetFont::Default => default_label.clone(),
         SheetFont::Family(name) => name.clone(),
     };
-    egui::ComboBox::from_id_salt("texcel_sheet_font")
-        .selected_text(selected_text)
-        .width(width)
-        .height(360.0)
-        .show_ui(ui, |ui| {
-            visual::prepare_context_menu(ui);
-            ui.selectable_value(selected, SheetFont::Default, default_label);
-            ui.separator();
-            let Some(families) = families else {
-                ui.add_enabled(
-                    false,
-                    egui::Label::new(text(language, "settings-font-loading")),
-                );
-                return;
-            };
-            for family in families {
-                let choice = SheetFont::Family(family.clone());
-                ui.selectable_value(selected, choice, family.as_str());
-            }
-        });
+    egui::ComboBox::from_id_salt(match row {
+        FontRow::Live => "texcel_live_font",
+        FontRow::Source => "texcel_source_font",
+    })
+    .selected_text(selected_text)
+    .width(width)
+    .height(360.0)
+    .show_ui(ui, |ui| {
+        visual::prepare_context_menu(ui);
+        ui.selectable_value(selected, SheetFont::Default, default_label);
+        ui.separator();
+        let Some(families) = families else {
+            ui.add_enabled(
+                false,
+                egui::Label::new(text(language, "settings-font-loading")),
+            );
+            return;
+        };
+        let names = match row {
+            FontRow::Live => &families.all,
+            FontRow::Source => &families.monospace,
+        };
+        for family in names {
+            let choice = SheetFont::Family(family.clone());
+            ui.selectable_value(selected, choice, family.as_str());
+        }
+    });
+}
+
+/// Draws one font row: the font, and its text size right of it as in a word processor.
+fn sheet_font_row(
+    ui: &mut egui::Ui,
+    row: FontRow,
+    choice: &mut crate::settings::SheetFontChoice,
+    families: Option<&crate::system_fonts::FontFamilies>,
+    language: Language,
+) {
+    let width = control_width(ui);
+    ui.horizontal(|ui| {
+        ui.set_min_width(width);
+        ui.set_max_width(width);
+        ui.spacing_mut().item_spacing.x = visual::SPACE_8;
+        let size_width = 84.0_f32.min(width / 3.0);
+        let font_width = (width - size_width - visual::SPACE_8).max(60.0);
+        sheet_font_selector(ui, row, &mut choice.font, families, (font_width, language));
+        sheet_font_points_selector(ui, row, &mut choice.points, size_width, language);
+    });
 }
 
 /// Draws app-wide appearance controls in their own sections.
@@ -114,7 +156,6 @@ pub(super) fn draw_appearance_page(
         selected: language_choice,
     } = language_controls;
     let DisplayControls {
-        sheet_font_points,
         show_invisibles,
         minimap_width,
     } = display;
@@ -136,19 +177,17 @@ pub(super) fn draw_appearance_page(
 
     ui.add_space(visual::SPACE_4);
     settings_section(ui, &text(language, "settings-font-section"));
-    settings_row(ui, &text(language, "settings-font"), |ui| {
+    let SheetFontControls {
+        live,
+        source,
+        families,
+    } = sheet_font;
+    settings_row(ui, &text(language, "settings-live-font"), |ui| {
+        sheet_font_row(ui, FontRow::Live, live, families, language);
+    });
+    settings_row(ui, &text(language, "settings-source-font"), |ui| {
         ui.vertical(|ui| {
-            let width = control_width(ui);
-            ui.set_min_width(width);
-            ui.set_max_width(width);
-            // The text size sits right of the font, as in a word processor's font bar.
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = visual::SPACE_8;
-                let size_width = 84.0_f32.min(width / 3.0);
-                let font_width = (width - size_width - visual::SPACE_8).max(60.0);
-                sheet_font_selector(ui, sheet_font, font_width, language);
-                sheet_font_points_selector(ui, sheet_font_points, size_width, language);
-            });
+            sheet_font_row(ui, FontRow::Source, source, families, language);
             font_preview(ui, language);
         });
     });
@@ -176,29 +215,39 @@ pub(super) fn draw_appearance_page(
     });
 }
 
-/// Picks the sheet text size in points from the offered list.
+/// Picks one display mode's text size in points from the offered list.
 fn sheet_font_points_selector(
     ui: &mut egui::Ui,
+    row: FontRow,
     sheet_font_points: &mut f32,
     width: f32,
     language: Language,
 ) {
-    let label = text(language, "settings-sheet-font-size");
+    let label = text(
+        language,
+        match row {
+            FontRow::Live => "settings-live-font-size",
+            FontRow::Source => "settings-source-font-size",
+        },
+    );
     let points_text = |points: f32| {
         Message::new("settings-sheet-font-points")
             .with_text("points", points_label(points))
             .resolve(language)
     };
-    let response = egui::ComboBox::from_id_salt("texcel_sheet_font_points")
-        .selected_text(points_text(*sheet_font_points))
-        .width(width)
-        .show_ui(ui, |ui| {
-            visual::prepare_context_menu(ui);
-            for points in crate::settings::sheet_font_point_choices() {
-                ui.selectable_value(sheet_font_points, points, points_text(points));
-            }
-        })
-        .response;
+    let response = egui::ComboBox::from_id_salt(match row {
+        FontRow::Live => "texcel_live_font_points",
+        FontRow::Source => "texcel_source_font_points",
+    })
+    .selected_text(points_text(*sheet_font_points))
+    .width(width)
+    .show_ui(ui, |ui| {
+        visual::prepare_context_menu(ui);
+        for points in crate::settings::sheet_font_point_choices() {
+            ui.selectable_value(sheet_font_points, points, points_text(points));
+        }
+    })
+    .response;
     response.on_hover_text(label);
 }
 

@@ -114,3 +114,23 @@ fn a_family_without_bold_offers_none() {
     assert!(file.bold.is_none());
     let _ = fs::remove_dir_all(directory);
 }
+
+#[test]
+// Source editing offers only monospace families: Noto Sans Mono CJK JP is one, while Noto
+// Sans CJK JP and Inter are proportional.
+fn monospace_families_are_told_apart_by_their_letter_widths() {
+    let directory = test_directory("monospace");
+    let database = database_of(
+        &directory,
+        &[
+            "NotoSansCJKjp-Regular.otf",
+            "NotoSansMonoCJKjp-Regular.otf",
+            "Inter-Variable.ttf",
+        ],
+    );
+    assert!(is_monospace_family(&database, "Noto Sans Mono CJK JP"));
+    assert!(!is_monospace_family(&database, NOTO));
+    assert!(!is_monospace_family(&database, INTER));
+    assert!(!is_monospace_family(&database, "Missing Mono"));
+    let _ = fs::remove_dir_all(directory);
+}

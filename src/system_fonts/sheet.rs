@@ -55,9 +55,17 @@ impl SheetFontLoader {
     }
 }
 
-/// Receives the names of the installed font families from the background scan.
+/// The installed font families offered in Settings: all of them for live editing, and the
+/// monospace ones for source editing. Both are sorted alphabetically.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct FontFamilies {
+    pub all: Vec<String>,
+    pub monospace: Vec<String>,
+}
+
+/// Receives the installed font families from the background scan.
 pub struct FontFamilyListLoader {
-    receiver: Receiver<Vec<String>>,
+    receiver: Receiver<FontFamilies>,
 }
 
 impl FontFamilyListLoader {
@@ -69,16 +77,22 @@ impl FontFamilyListLoader {
             .spawn(move || {
                 let mut database = fontdb::Database::new();
                 database.load_system_fonts();
-                let _ = sender.send(family_names(&database));
+                let all = family_names(&database);
+                let monospace = all
+                    .iter()
+                    .filter(|family| is_monospace_family(&database, family))
+                    .cloned()
+                    .collect();
+                let _ = sender.send(FontFamilies { all, monospace });
             });
         Self { receiver }
     }
 
-    /// `None` while the scan runs; then the sorted family names (empty if it stopped).
-    pub fn poll(&self) -> Option<Vec<String>> {
+    /// `None` while the scan runs; then the families (none if it stopped).
+    pub fn poll(&self) -> Option<FontFamilies> {
         match self.receiver.try_recv() {
-            Ok(names) => Some(names),
-            Err(TryRecvError::Disconnected) => Some(Vec::new()),
+            Ok(families) => Some(families),
+            Err(TryRecvError::Disconnected) => Some(FontFamilies::default()),
             Err(TryRecvError::Empty) => None,
         }
     }
@@ -103,6 +117,37 @@ pub(crate) fn family_names(database: &fontdb::Database) -> Vec<String> {
     });
     names.dedup();
     names
+}
+
+/// Tells whether a family is monospace: its regular face gives `i`, `M`, and `0` one advance
+/// width. The fonts' own fixed-pitch flag is not used, since Japanese monospace fonts, whose
+/// full-width characters are twice as wide, often leave it off.
+pub(crate) fn is_monospace_family(database: &fontdb::Database, family: &str) -> bool {
+    use skrifa::MetadataProvider as _;
+    let query = fontdb::Query {
+        families: &[fontdb::Family::Name(family)],
+        ..fontdb::Query::default()
+    };
+    let Some(id) = database.query(&query) else {
+        return false;
+    };
+    database
+        .with_face_data(id, |data, index| {
+            let face = skrifa::FontRef::from_index(data, index).ok()?;
+            let charmap = face.charmap();
+            let metrics = face.glyph_metrics(
+                skrifa::instance::Size::unscaled(),
+                skrifa::instance::LocationRef::default(),
+            );
+            let widths =
+                ['i', 'M', '0'].map(|character| metrics.advance_width(charmap.map(character)?));
+            let [Some(first), Some(second), Some(third)] = widths else {
+                return Some(false);
+            };
+            Some(first > 0.0 && first == second && first == third)
+        })
+        .flatten()
+        .unwrap_or(false)
 }
 
 /// Loads the family from a valid cache; otherwise scans the installed fonts and records it.

@@ -1344,7 +1344,12 @@ fn sheet_zoom_and_sheet_text_size_scale_only_the_sheet() {
     harness.state_mut().set_sheet_zoom(1.0);
     let ctx = harness.ctx.clone();
     let larger = crate::settings::default_sheet_font_points() * 1.5;
-    harness.state_mut().set_sheet_font_points(&ctx, larger);
+    let live = crate::settings::SheetFontChoice {
+        points: larger,
+        ..crate::settings::SheetFontChoice::default()
+    };
+    let source = harness.state().source_font.clone();
+    harness.state_mut().set_sheet_fonts(&ctx, live, source);
     harness.run_steps(3);
     assert!(
         (harness.ctx.zoom_factor() - ui_zoom()).abs() < 0.001,

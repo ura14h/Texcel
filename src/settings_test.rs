@@ -64,8 +64,14 @@ fn settings_roundtrip_preserves_app_preferences() {
     let path = directory.0.join("settings.json");
     let mut settings = SettingsFile::default();
     settings.app.language = LanguageChoice::Japanese;
-    settings.app.sheet_font = SheetFont::Family("Example Sans".to_owned());
-    settings.app.sheet_font_points = 10.5;
+    settings.app.live_font = SheetFontChoice {
+        font: SheetFont::Family("Example Sans".to_owned()),
+        points: 10.5,
+    };
+    settings.app.source_font = SheetFontChoice {
+        font: SheetFont::Family("Example Mono".to_owned()),
+        points: 16.0,
+    };
     settings.app.minimap_width = MinimapWidth::Wide;
     settings.recent_files.push(PathBuf::from("/tmp/data.csv"));
     save_settings(&path, settings).expect("save settings");
@@ -78,10 +84,17 @@ fn settings_roundtrip_preserves_app_preferences() {
     let loaded = load_settings(&path).expect("load settings");
     assert_eq!(loaded.app.language, LanguageChoice::Japanese);
     assert_eq!(
-        loaded.app.sheet_font,
+        loaded.app.live_font.font,
         SheetFont::Family("Example Sans".to_owned())
     );
-    assert_eq!(loaded.app.sheet_font_points, 10.5);
+    assert_eq!(loaded.app.live_font.points, 10.5);
+    assert_eq!(
+        loaded.app.source_font,
+        SheetFontChoice {
+            font: SheetFont::Family("Example Mono".to_owned()),
+            points: 16.0,
+        }
+    );
     assert_eq!(loaded.app.minimap_width, MinimapWidth::Wide);
     assert_eq!(loaded.recent_files, [PathBuf::from("/tmp/data.csv")]);
 }
@@ -117,7 +130,8 @@ fn missing_corrupt_and_other_version_settings_never_replace_source_data() {
     let missing = load_settings(&path).expect("missing settings are defaults");
     assert_eq!(missing.schema_version, SETTINGS_VERSION);
     assert_eq!(missing.app.theme, ThemeChoice::System);
-    assert_eq!(missing.app.sheet_font, SheetFont::Default);
+    assert_eq!(missing.app.live_font, SheetFontChoice::default());
+    assert_eq!(missing.app.source_font, SheetFontChoice::default());
 
     fs::write(&path, b"not-json").expect("write corrupt settings");
     assert!(
@@ -188,5 +202,5 @@ fn sheet_font_points_offer_the_platform_default_and_convert_per_platform() {
 fn removed_ui_text_size_is_not_read_as_the_sheet_size() {
     let preferences: AppPreferences =
         serde_json::from_str(r#"{"ui_font_points": 20.0}"#).expect("old settings still parse");
-    assert_eq!(preferences.sheet_font_points, default_sheet_font_points());
+    assert_eq!(preferences.live_font.points, default_sheet_font_points());
 }

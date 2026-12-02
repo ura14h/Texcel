@@ -16,13 +16,12 @@ impl TexcelApp {
             return;
         }
         self.poll_font_family_names(ctx);
-        let before_font = self.sheet_font.clone();
-        let before_font_size = self.sheet_font_points;
+        let before_fonts = (self.live_font.clone(), self.source_font.clone());
         let before_theme = self.theme;
         let before_language = self.language_choice;
         let before_invisibles = self.show_invisibles;
         let before_minimap = self.minimap_width;
-        let mut next_font_size = self.sheet_font_points;
+        let (mut next_live, mut next_source) = before_fonts.clone();
         let language = self.language;
         let content = ctx.content_rect();
         let max_width = (content.width() - 56.0).clamp(180.0, SETTINGS_MAX_WIDTH);
@@ -63,12 +62,12 @@ impl TexcelApp {
                                 selected: &mut self.language_choice,
                             },
                             SheetFontControls {
-                                selected: &mut self.sheet_font,
-                                families: self.font_family_names.as_deref(),
+                                live: &mut next_live,
+                                source: &mut next_source,
+                                families: self.font_families.as_ref(),
                             },
                             &mut self.theme,
                             DisplayControls {
-                                sheet_font_points: &mut next_font_size,
                                 show_invisibles: &mut self.show_invisibles,
                                 minimap_width: &mut self.minimap_width,
                             },
@@ -94,18 +93,16 @@ impl TexcelApp {
             let defaults = crate::settings::AppPreferences::default();
             self.language_choice = defaults.language;
             self.theme = defaults.theme;
-            self.sheet_font = defaults.sheet_font;
-            next_font_size = defaults.sheet_font_points;
+            next_live = defaults.live_font;
+            next_source = defaults.source_font;
             self.show_invisibles = defaults.show_invisibles;
             self.minimap_width = defaults.minimap_width;
         }
         close_requested |= close_key;
         self.settings_window_open = !close_requested;
-        if (next_font_size - before_font_size).abs() > 0.001 {
-            self.set_sheet_font_points(ctx, next_font_size);
-        }
-        if self.sheet_font != before_font {
-            self.mark_app_preference_change(AppPreferenceField::SheetFont);
+        let fonts_changed = (next_live.clone(), next_source.clone()) != before_fonts;
+        if fonts_changed {
+            self.set_sheet_fonts(ctx, next_live, next_source);
         }
         if self.theme != before_theme {
             self.mark_app_preference_change(AppPreferenceField::Theme);
@@ -122,11 +119,10 @@ impl TexcelApp {
             self.mark_app_preference_change(AppPreferenceField::MinimapWidth);
         }
         self.apply_appearance(ctx);
-        let other_appearance_changed = self.sheet_font != before_font
-            || self.theme != before_theme
+        let other_appearance_changed = self.theme != before_theme
             || self.language_choice != before_language
             || self.show_invisibles != before_invisibles;
-        if other_appearance_changed && (next_font_size - before_font_size).abs() <= 0.001 {
+        if other_appearance_changed && !fonts_changed {
             self.invalidate_shared_window_appearance(ctx);
         }
     }

@@ -293,14 +293,14 @@ Settings… is in the Texcel menu on macOS (Cmd+,) and in the File menu on Windo
 | --- | --- |
 | App language | System, English, 日本語 |
 | Theme | System, Light, Dark |
-| Sheet font | Default, or one of the fonts installed on the computer, listed in alphabetical order below a line. Used for cells, row and column headers, the formula bar's text, and the minimap. Default is Inter when Texcel is shown in English and Noto Sans JP in Japanese; both come with Texcel. Characters a font lacks, such as Japanese in Inter, are drawn with Noto Sans JP |
-| Sheet text size | The box right of Sheet font. Text size in points of the sheet at 100% zoom. The sheet zoom applies on top of it |
+| Live Editing font | Default, or one of the fonts installed on the computer, listed in alphabetical order below a line, with its text size in points at 100% zoom in the box to the right. Used for the sheet in Live Editing. Default is Inter when Texcel is shown in English and Noto Sans JP in Japanese; both come with Texcel. Characters a font lacks, such as Japanese in Inter, are drawn with Noto Sans JP |
+| Source Editing font | Default (Noto Sans Mono CJK JP, which comes with Texcel) or one of the installed monospace fonts, with its text size. Used for the sheet in Source Editing, for inline code, and as the unit of column widths. A monospace font without Japanese characters draws them with Noto, so a full-width character is no longer exactly two half-width ones |
 | Show invisible characters | Show spaces, tabs, and line breaks as marks |
 | Minimap width | Wide, Medium, Narrow |
 
 Restore Defaults, at the lower left of the dialog, puts every setting above back to its default.
 
-Text outside the sheet, such as menus, buttons, and dialogs, uses the operating system's UI font at its standard size (13 pt on macOS, 9 pt on Windows, 11 pt on Linux). Settings do not change it. The formula bar uses the sheet font and the sheet text size chosen in Settings, the size the cells have at 100% zoom; the sheet zoom does not change it.
+Text outside the sheet, such as menus, buttons, and dialogs, uses the operating system's UI font at its standard size (13 pt on macOS, 9 pt on Windows, 11 pt on Linux). Settings do not change it. The sheet and the formula bar use the font and text size of the current mode, the size the cells have at 100% zoom; the sheet zoom applies to the sheet only.
 
 ## 12. Closing, quitting, and recovered work
 

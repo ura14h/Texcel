@@ -29,15 +29,35 @@ pub enum ThemeChoice {
     Dark,
 }
 
-/// The sheet's font: the bundled default of the display language, or an installed family.
+/// A sheet font: the bundled default, or an installed family.
 #[derive(Clone, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SheetFont {
-    /// Inter when the app is shown in English, Noto Sans CJK JP in Japanese; both bundled.
+    /// For live editing, Inter in English and Noto Sans CJK JP in Japanese; for source
+    /// editing, Noto Sans Mono CJK JP. All are bundled.
     #[default]
     Default,
     /// An installed OS font family, by name. The bundled Noto draws the glyphs it lacks.
     Family(String),
+}
+
+/// The font and text size the sheet uses in one display mode.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(default)]
+pub struct SheetFontChoice {
+    pub font: SheetFont,
+    /// The text size at 100% zoom, in typographic points. `font_points_to_logical` turns it
+    /// into egui's logical points.
+    pub points: f32,
+}
+
+impl Default for SheetFontChoice {
+    fn default() -> Self {
+        Self {
+            font: SheetFont::Default,
+            points: default_sheet_font_points(),
+        }
+    }
 }
 
 /// Names the saved system, English, or Japanese language preference.
@@ -86,10 +106,10 @@ pub struct AppPreferences {
     #[serde(default)]
     pub language: LanguageChoice,
     pub theme: ThemeChoice,
-    pub sheet_font: SheetFont,
-    /// The sheet's text size at 100% zoom, in typographic points. `font_points_to_logical`
-    /// turns it into egui's logical points.
-    pub sheet_font_points: f32,
+    /// The sheet's font and size in live editing.
+    pub live_font: SheetFontChoice,
+    /// The sheet's monospace font and size in source editing.
+    pub source_font: SheetFontChoice,
     pub show_invisibles: bool,
     pub minimap_width: MinimapWidth,
 }
@@ -153,8 +173,8 @@ impl Default for AppPreferences {
         Self {
             language: LanguageChoice::System,
             theme: ThemeChoice::System,
-            sheet_font: SheetFont::Default,
-            sheet_font_points: default_sheet_font_points(),
+            live_font: SheetFontChoice::default(),
+            source_font: SheetFontChoice::default(),
             show_invisibles: false,
             minimap_width: MinimapWidth::default(),
         }
@@ -350,7 +370,14 @@ struct SettingsVersion {
 
 /// Rejects invalid setting values before they are saved.
 fn validate_settings(settings: &SettingsFile) -> Result<(), crate::i18n::Message> {
-    if !(MIN_SHEET_FONT_POINTS..=MAX_SHEET_FONT_POINTS).contains(&settings.app.sheet_font_points) {
+    let sizes = [
+        settings.app.live_font.points,
+        settings.app.source_font.points,
+    ];
+    if !sizes
+        .iter()
+        .all(|points| (MIN_SHEET_FONT_POINTS..=MAX_SHEET_FONT_POINTS).contains(points))
+    {
         return Err(crate::i18n::Message::new(
             "status-settings-sheet-font-size-out-of-range",
         ));

@@ -39,19 +39,20 @@ pub struct TexcelApp {
     pub(super) theme: ThemeChoice,
     pub(super) language_choice: LanguageChoice,
     pub(super) language: Language,
-    pub(super) sheet_font: crate::settings::SheetFont,
+    /// The sheet's font and text size in live editing.
+    pub(super) live_font: crate::settings::SheetFontChoice,
+    /// The sheet's monospace font and text size in source editing.
+    pub(super) source_font: crate::settings::SheetFontChoice,
     /// The sheet faces egui holds; `None` until the OS fonts are known.
-    pub(super) installed_sheet_face: Option<InstalledSheetFace>,
-    /// The faces of the last installed family looked for, and the family's name. `None`
-    /// inside means the family is not installed.
-    pub(super) sheet_font_faces: Option<(
-        String,
-        Option<std::sync::Arc<crate::system_fonts::SheetFontFaces>>,
-    )>,
-    /// The search for the chosen family's faces, kept until it answers.
-    pub(super) sheet_font_loader: Option<crate::system_fonts::SheetFontLoader>,
+    pub(super) installed_sheet_fonts: Option<InstalledSheetFonts>,
+    /// The faces of each installed family looked for, by name; `None` for a family that is
+    /// not installed.
+    pub(super) sheet_font_faces:
+        BTreeMap<String, Option<std::sync::Arc<crate::system_fonts::SheetFontFaces>>>,
+    /// The searches for chosen families' faces, kept until each answers.
+    pub(super) sheet_font_loaders: Vec<crate::system_fonts::SheetFontLoader>,
     /// The installed font families offered in Settings, listed once Settings first opens.
-    pub(super) font_family_names: Option<Vec<String>>,
+    pub(super) font_families: Option<crate::system_fonts::FontFamilies>,
     /// The scan that lists the installed families, kept until it answers.
     pub(super) font_family_loader: Option<crate::system_fonts::FontFamilyListLoader>,
     /// The OS standard fonts; `None` while the startup search is still running.
@@ -60,7 +61,6 @@ pub struct TexcelApp {
     pub(super) system_font_loader: Option<crate::system_fonts::SystemFontLoader>,
     /// The root shows the startup message instead of a document while the fonts load.
     pub(super) startup_window_shown: bool,
-    pub(super) sheet_font_points: f32,
     /// This window's sheet zoom; the sheet text size scales it, the UI never does.
     pub(super) sheet_zoom: SheetZoom,
     /// Width of one half-width grid monospace character at 100%, the column width unit.

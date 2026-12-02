@@ -4,8 +4,8 @@ use super::*;
 pub(super) enum AppPreferenceField {
     Language,
     Theme,
-    SheetFont,
-    SheetFontSize,
+    LiveFont,
+    SourceFont,
     ShowInvisibles,
     MinimapWidth,
 }
@@ -14,8 +14,8 @@ pub(super) enum AppPreferenceField {
 pub(super) struct AppPreferenceChanges {
     pub(super) language: bool,
     pub(super) theme: bool,
-    pub(super) sheet_font: bool,
-    pub(super) sheet_font_points: bool,
+    pub(super) live_font: bool,
+    pub(super) source_font: bool,
     pub(super) show_invisibles: bool,
     pub(super) minimap_width: bool,
 }

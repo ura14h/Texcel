@@ -590,7 +590,7 @@ fn zoom_button_applies_a_preset_from_the_dialog() {
     assert!(harness.state().sheet_zoom_dialog.is_none());
     assert_eq!(harness.state().sheet_zoom.0, 0.5);
     assert_eq!(
-        harness.state().snapshot_settings().app.sheet_font_points,
+        harness.state().snapshot_settings().app.live_font.points,
         crate::settings::default_sheet_font_points(),
         "the sheet zoom is not an app setting"
     );

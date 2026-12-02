@@ -326,6 +326,7 @@ fn both_mode_and_markdown_breaks_expand_automatic_row_height() {
     install_texcel_fonts(
         &ctx,
         SheetFaces::Inter,
+        MonoFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );
     let mut output = ctx.run_ui(egui::RawInput::default(), |_| ());
@@ -509,7 +510,7 @@ fn appearance_changes_keep_the_active_edit_session_and_selection_state() {
     app.edit.buffer = "編集中の下書き".to_owned();
     let session_id = app.edit.session_id;
     app.language = crate::i18n::Language::Japanese;
-    app.sheet_font_points = 17.0;
+    app.live_font.points = 17.0;
     app.theme = ThemeChoice::Dark;
     app.apply_appearance(&ctx);
     let mut output = ctx.run_ui(
@@ -540,7 +541,10 @@ fn appearance_changes_keep_the_active_edit_session_and_selection_state() {
     assert_eq!(document.view(table_id).unwrap().scroll, scroll);
     assert_eq!(app.edit.session_id, session_id);
     assert_eq!(app.edit.buffer, "編集中の下書き");
-    assert_eq!(app.installed_sheet_face, Some(InstalledSheetFace::Noto));
+    assert_eq!(
+        app.installed_sheet_fonts.as_ref().map(|fonts| &fonts.live),
+        Some(&InstalledFace::Noto)
+    );
 }
 
 #[test]
@@ -559,7 +563,7 @@ fn zoom_shortcuts_change_the_sheet_zoom_and_leave_cell_edits_untouched() {
     app.grid_row_layouts
         .insert((document_id, table_id), row_layout);
     let ui_zoom = app.ui_zoom();
-    let saved_font_size = app.snapshot_settings().app.sheet_font_points;
+    let saved_font_size = app.snapshot_settings().app.live_font.points;
     let mut frame = eframe::Frame::_new_kittest();
     let mut time = 0.0;
     run_frame(
@@ -577,7 +581,7 @@ fn zoom_shortcuts_change_the_sheet_zoom_and_leave_cell_edits_untouched() {
         "the UI scale stays"
     );
     assert_eq!(
-        app.snapshot_settings().app.sheet_font_points,
+        app.snapshot_settings().app.live_font.points,
         saved_font_size
     );
     let row_layout = &app.grid_row_layouts[&(document_id, table_id)];
@@ -1711,7 +1715,7 @@ fn kittest_checks_appearance_and_saves_pngs_when_wgpu_is_available() {
         let session_id = app.edit.session_id;
         app.language = crate::i18n::Language::Japanese;
         app.theme = ThemeChoice::Dark;
-        app.sheet_font_points = 16.0;
+        app.live_font.points = 16.0;
         let document = &app.workspace.documents[&document_id];
         let view = document.view(table_id).unwrap();
         (
@@ -1779,7 +1783,10 @@ fn kittest_checks_appearance_and_saves_pngs_when_wgpu_is_available() {
         assert_eq!(document.view(table_id).unwrap().scroll, scroll);
         assert_eq!(app.edit.session_id, session_id);
         assert_eq!(app.edit.buffer, "未確定の日本語入力");
-        assert_eq!(app.installed_sheet_face, Some(InstalledSheetFace::Noto));
+        assert_eq!(
+            app.installed_sheet_fonts.as_ref().map(|fonts| &fonts.live),
+            Some(&InstalledFace::Noto)
+        );
     }
 
     let render_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1838,20 +1845,22 @@ fn invisible_markers_and_font_fallback_order_are_display_only() {
 }
 
 #[test]
-// The default sheet font follows the display language: Inter in English, Noto Sans JP in
-// Japanese. A chosen family stays whatever the language.
-fn default_sheet_font_follows_the_language() {
+// The default live editing font follows the display language: Inter in English, Noto Sans JP
+// in Japanese. Source editing's default is Noto Sans Mono in both. A chosen family stays
+// whatever the language, and a family that is not installed shows the default.
+fn sheet_fonts_follow_the_language_and_the_chosen_families() {
     let ctx = egui::Context::default();
     let mut app = new_app(&ctx);
     app.system_fonts = Some(crate::system_fonts::SystemFonts::default());
+    let installed = |app: &TexcelApp| app.installed_sheet_fonts.clone().unwrap();
     for (language, face) in [
         (
             crate::settings::LanguageChoice::Japanese,
-            InstalledSheetFace::Noto,
+            InstalledFace::Noto,
         ),
         (
             crate::settings::LanguageChoice::English,
-            InstalledSheetFace::Inter,
+            InstalledFace::Inter,
         ),
     ] {
         app.apply_app_preferences(
@@ -1861,23 +1870,34 @@ fn default_sheet_font_follows_the_language() {
                 ..AppPreferences::default()
             },
         );
-        assert_eq!(app.installed_sheet_face, Some(face));
+        assert_eq!(
+            installed(&app),
+            InstalledSheetFonts {
+                live: face,
+                source: InstalledFace::NotoMono,
+            }
+        );
     }
 
-    // A family whose faces are already known is installed at once in either language.
-    app.sheet_font_faces = Some((
-        "Example Sans".to_owned(),
-        Some(std::sync::Arc::new(crate::system_fonts::SheetFontFaces {
-            regular: crate::system_fonts::SystemFont {
-                bytes: std::sync::Arc::new(
-                    include_bytes!("../assets/fonts/NotoSansCJKjp-Regular.otf").to_vec(),
-                ),
-                index: 0,
-                variation_weight: None,
-            },
-            bold: None,
-        })),
-    ));
+    // Families whose faces are already known are installed at once in either language.
+    let faces = Some(std::sync::Arc::new(crate::system_fonts::SheetFontFaces {
+        regular: crate::system_fonts::SystemFont {
+            bytes: std::sync::Arc::new(
+                include_bytes!("../assets/fonts/NotoSansCJKjp-Regular.otf").to_vec(),
+            ),
+            index: 0,
+            variation_weight: None,
+        },
+        bold: None,
+    }));
+    app.sheet_font_faces
+        .insert("Example Sans".to_owned(), faces.clone());
+    app.sheet_font_faces
+        .insert("Example Mono".to_owned(), faces);
+    let family = |name: &str| crate::settings::SheetFontChoice {
+        font: SheetFont::Family(name.to_owned()),
+        ..crate::settings::SheetFontChoice::default()
+    };
     for language in [
         crate::settings::LanguageChoice::Japanese,
         crate::settings::LanguageChoice::English,
@@ -1886,28 +1906,64 @@ fn default_sheet_font_follows_the_language() {
             &ctx,
             &AppPreferences {
                 language,
-                sheet_font: SheetFont::Family("Example Sans".to_owned()),
+                live_font: family("Example Sans"),
+                source_font: family("Example Mono"),
                 ..AppPreferences::default()
             },
         );
         assert_eq!(
-            app.installed_sheet_face,
-            Some(InstalledSheetFace::Family("Example Sans".to_owned()))
+            installed(&app),
+            InstalledSheetFonts {
+                live: InstalledFace::Family("Example Sans".to_owned()),
+                source: InstalledFace::Family("Example Mono".to_owned()),
+            }
         );
         assert!(app.sheet_font_settled());
     }
 
-    // A family that is not installed shows the default font of the language.
-    app.sheet_font_faces = Some(("Missing Sans".to_owned(), None));
+    // Families that are not installed show the defaults.
+    app.sheet_font_faces.insert("Missing Sans".to_owned(), None);
+    app.sheet_font_faces.insert("Missing Mono".to_owned(), None);
     app.apply_app_preferences(
         &ctx,
         &AppPreferences {
             language: crate::settings::LanguageChoice::Japanese,
-            sheet_font: SheetFont::Family("Missing Sans".to_owned()),
+            live_font: family("Missing Sans"),
+            source_font: family("Missing Mono"),
             ..AppPreferences::default()
         },
     );
-    assert_eq!(app.installed_sheet_face, Some(InstalledSheetFace::Noto));
+    assert_eq!(
+        installed(&app),
+        InstalledSheetFonts {
+            live: InstalledFace::Noto,
+            source: InstalledFace::NotoMono,
+        }
+    );
+}
+
+#[test]
+// Each display mode draws the sheet at its own text size: switching to source editing scales
+// the grid and the formula bar to the source size, and back.
+fn each_display_mode_uses_its_own_text_size() {
+    let ctx = egui::Context::default();
+    let mut app = new_app(&ctx);
+    app.live_font.points = 10.0;
+    app.source_font.points = 20.0;
+    let document_id = app.workspace.active_document.unwrap();
+    let live_scale = app.grid_scale();
+    let live_bar = app.active_formula_bar_font();
+    app.set_display_mode(
+        document_id,
+        crate::document::DocumentDisplayMode::Source,
+        &ctx,
+    );
+    let source_scale = app.grid_scale();
+    let source_bar = app.active_formula_bar_font();
+    assert!((source_scale / live_scale - 2.0).abs() < 0.001);
+    assert!((source_bar.size / live_bar.size - 2.0).abs() < 0.001);
+    assert_eq!(source_bar.family, grid_mono_font_family(false));
+    assert_eq!(live_bar.family, grid_font_family(false));
 }
 
 #[test]
@@ -3454,6 +3510,7 @@ fn wrapped_rows_keep_the_view_anchor_and_selected_row_position() {
     install_texcel_fonts(
         &ctx,
         SheetFaces::Inter,
+        MonoFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );
     ctx.run_ui(egui::RawInput::default(), |_| ())

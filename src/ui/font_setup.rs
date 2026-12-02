@@ -59,12 +59,29 @@ pub(crate) fn ui_mono_font_family(bold: bool) -> FontFamily {
     }
 }
 
-/// Which sheet faces egui holds, to tell whether they must be installed again.
+/// One sheet face egui holds, to tell whether the fonts must be installed again.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum InstalledSheetFace {
+pub(crate) enum InstalledFace {
     Inter,
     Noto,
+    NotoMono,
     Family(String),
+}
+
+/// The sheet faces egui holds for live editing and for source editing.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct InstalledSheetFonts {
+    pub(crate) live: InstalledFace,
+    pub(crate) source: InstalledFace,
+}
+
+/// The sheet's monospace faces for source editing, inline code, and the column width unit.
+#[derive(Clone, Copy)]
+pub(crate) enum MonoFaces<'a> {
+    /// Noto Sans Mono CJK JP, the default: a full-width character is two half-widths.
+    Noto,
+    /// An installed monospace family chosen in Settings, with Noto for the glyphs it lacks.
+    Os(&'a SheetFontFaces),
 }
 
 /// The sheet's regular text faces as installed: a bundled default or an installed family.
@@ -84,15 +101,20 @@ const INTER_REGULAR: &str = "texcel-inter-regular";
 const INTER_BOLD: &str = "texcel-inter-bold";
 const SHEET_OS_REGULAR: &str = "texcel-sheet-os-regular";
 const SHEET_OS_BOLD: &str = "texcel-sheet-os-bold";
+const SHEET_OS_MONO_REGULAR: &str = "texcel-sheet-os-mono-regular";
+const SHEET_OS_MONO_BOLD: &str = "texcel-sheet-os-mono-bold";
 /// Noto entries that follow another face, moved onto that face's baseline.
 const NOTO_AFTER_SHEET_REGULAR: &str = "texcel-noto-after-sheet-regular";
 const NOTO_AFTER_SHEET_BOLD: &str = "texcel-noto-after-sheet-bold";
+const NOTO_MONO_AFTER_SHEET_REGULAR: &str = "texcel-noto-mono-after-sheet-regular";
+const NOTO_MONO_AFTER_SHEET_BOLD: &str = "texcel-noto-mono-after-sheet-bold";
 
 /// Installs the UI fonts and the sheet fonts. egui's own fonts are not installed: they are
 /// only for the startup message, shown before these fonts are ready.
 pub(super) fn install_texcel_fonts(
     ctx: &egui::Context,
     sheet: SheetFaces<'_>,
+    mono: MonoFaces<'_>,
     system: &SystemFonts,
 ) {
     let mut definitions = egui::FontDefinitions::empty();
@@ -153,6 +175,7 @@ pub(super) fn install_texcel_fonts(
     }
 
     let (sheet_regular, sheet_bold) = install_sheet_faces(&mut definitions, sheet);
+    let (mono_regular, mono_bold) = install_mono_faces(&mut definitions, mono);
     let families = [
         // The UI always uses the OS fonts; it has no setting of its own.
         (
@@ -167,13 +190,9 @@ pub(super) fn install_texcel_fonts(
         (ui_mono_font_family(true), vec![NOTO_MONO_BOLD.to_owned()]),
         (grid_font_family(false), sheet_regular),
         (grid_font_family(true), sheet_bold),
-        // The sheet's monospace font stays Noto, so the column width unit and the double
-        // width of Japanese characters do not vary with the chosen font.
-        (
-            grid_mono_font_family(false),
-            vec![NOTO_MONO_REGULAR.to_owned()],
-        ),
-        (grid_mono_font_family(true), vec![NOTO_MONO_BOLD.to_owned()]),
+        // Source editing's font, also used for inline code and the column width unit.
+        (grid_mono_font_family(false), mono_regular),
+        (grid_mono_font_family(true), mono_bold),
     ];
     for (family, order) in families {
         definitions.families.insert(family, order);
@@ -231,6 +250,47 @@ fn install_sheet_faces(
             (NOTO_AFTER_SHEET_REGULAR, noto_regular),
         ),
         add_with_noto(definitions, bold, (NOTO_AFTER_SHEET_BOLD, noto_bold)),
+    )
+}
+
+/// Adds the sheet's monospace faces and returns their regular and bold font orders. Noto
+/// Sans Mono follows an installed family, moved onto its baseline, for the glyphs it lacks.
+fn install_mono_faces(
+    definitions: &mut egui::FontDefinitions,
+    mono: MonoFaces<'_>,
+) -> (Vec<String>, Vec<String>) {
+    let MonoFaces::Os(faces) = mono else {
+        return (
+            vec![NOTO_MONO_REGULAR.to_owned()],
+            vec![NOTO_MONO_BOLD.to_owned()],
+        );
+    };
+    let noto_regular =
+        include_bytes!("../../assets/fonts/NotoSansMonoCJKjp-Regular.otf").as_slice();
+    let noto_bold = include_bytes!("../../assets/fonts/NotoSansMonoCJKjp-Bold.otf").as_slice();
+    // A family without a bold face draws bold text with its regular face.
+    let bold = faces.bold.as_ref().unwrap_or(&faces.regular);
+    (
+        add_with_noto(
+            definitions,
+            (
+                SHEET_OS_MONO_REGULAR,
+                egui_font_data(&faces.regular),
+                faces.regular.bytes.as_slice(),
+                faces.regular.index,
+            ),
+            (NOTO_MONO_AFTER_SHEET_REGULAR, noto_regular),
+        ),
+        add_with_noto(
+            definitions,
+            (
+                SHEET_OS_MONO_BOLD,
+                egui_font_data(bold),
+                bold.bytes.as_slice(),
+                bold.index,
+            ),
+            (NOTO_MONO_AFTER_SHEET_BOLD, noto_bold),
+        ),
     )
 }
 

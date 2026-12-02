@@ -55,6 +55,7 @@ fn long_table_cells_wrap_within_the_available_width() {
     install_texcel_fonts(
         &ctx,
         SheetFaces::Inter,
+        MonoFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );
     let sentence = "a long sentence that keeps going ".repeat(12);
@@ -108,6 +109,7 @@ fn drawn_text_in(
     install_texcel_fonts(
         &ctx,
         SheetFaces::Inter,
+        MonoFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );
     let blocks = parse_markdown(markdown);

@@ -6,35 +6,69 @@ impl TexcelApp {
         ui_zoom()
     }
 
+    /// Whether the active document shows its source.
+    fn active_mode_is_source(&self) -> bool {
+        self.workspace.active_document().is_some_and(|document| {
+            document.display_mode == crate::document::DocumentDisplayMode::Source
+        })
+    }
+
+    /// The sheet font and size of the active document's display mode.
+    pub(super) fn mode_font(&self) -> &crate::settings::SheetFontChoice {
+        if self.active_mode_is_source() {
+            &self.source_font
+        } else {
+            &self.live_font
+        }
+    }
+
     /// The formula bar's font for the active document's display mode.
     pub(super) fn active_formula_bar_font(&self) -> FontId {
-        let source = self.workspace.active_document().is_some_and(|document| {
-            document.display_mode == crate::document::DocumentDisplayMode::Source
-        });
-        formula_bar_font(self.sheet_font_points, source)
+        formula_bar_font(self.mode_font().points, self.active_mode_is_source())
     }
 
-    /// Returns the factor the grid applies on top of the UI scale: the sheet text size and
-    /// this window's zoom. Dividing by the UI scale cancels the zoom egui applies everywhere.
+    /// Returns the factor the grid applies on top of the UI scale: the text size of the
+    /// current display mode and this window's zoom. Dividing by the UI scale cancels the zoom
+    /// egui applies everywhere.
     pub(super) fn grid_scale(&self) -> f32 {
-        sheet_scale(self.sheet_font_points, self.sheet_zoom.0) / self.ui_zoom()
+        sheet_scale(self.mode_font().points, self.sheet_zoom.0) / self.ui_zoom()
     }
 
-    /// Updates the app-wide sheet text size and applies it to every window.
-    pub(super) fn set_sheet_font_points(&mut self, ctx: &egui::Context, size: f32) {
-        if !size.is_finite() {
+    /// Updates the app-wide sheet fonts and sizes of both display modes and applies them to
+    /// every window.
+    pub(super) fn set_sheet_fonts(
+        &mut self,
+        ctx: &egui::Context,
+        live: crate::settings::SheetFontChoice,
+        source: crate::settings::SheetFontChoice,
+    ) {
+        let clamp = |mut choice: crate::settings::SheetFontChoice, current: f32| {
+            choice.points = if choice.points.is_finite() {
+                choice.points.clamp(
+                    crate::settings::MIN_SHEET_FONT_POINTS,
+                    crate::settings::MAX_SHEET_FONT_POINTS,
+                )
+            } else {
+                current
+            };
+            choice
+        };
+        let live = clamp(live, self.live_font.points);
+        let source = clamp(source, self.source_font.points);
+        if live == self.live_font && source == self.source_font {
             return;
         }
-        let next = size.clamp(
-            crate::settings::MIN_SHEET_FONT_POINTS,
-            crate::settings::MAX_SHEET_FONT_POINTS,
-        );
-        if (next - self.sheet_font_points).abs() < f32::EPSILON {
-            return;
+        if live.points != self.live_font.points || source.points != self.source_font.points {
+            self.font_layout_generation = self.font_layout_generation.saturating_add(1);
         }
-        self.sheet_font_points = next;
-        self.font_layout_generation = self.font_layout_generation.saturating_add(1);
-        self.mark_app_preference_change(AppPreferenceField::SheetFontSize);
+        if live != self.live_font {
+            self.live_font = live;
+            self.mark_app_preference_change(AppPreferenceField::LiveFont);
+        }
+        if source != self.source_font {
+            self.source_font = source;
+            self.mark_app_preference_change(AppPreferenceField::SourceFont);
+        }
         self.apply_appearance(ctx);
         self.invalidate_shared_window_appearance(ctx);
     }

@@ -4,7 +4,7 @@ use crate::system_fonts::SystemFont;
 /// Installs fonts and returns egui's fonts once they take effect on the next frame.
 fn installed_definitions(sheet: SheetFaces<'_>, system: &SystemFonts) -> egui::FontDefinitions {
     let ctx = egui::Context::default();
-    install_texcel_fonts(&ctx, sheet, system);
+    install_texcel_fonts(&ctx, sheet, MonoFaces::Noto, system);
     let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
     output.textures_delta.clear();
     ctx.fonts(|fonts| fonts.definitions().clone())
@@ -151,7 +151,7 @@ fn os_japanese_face_shares_the_latin_baseline() {
     let expected = crate::system_fonts::baseline_shift(&latin, &japanese).expect("metrics");
     let offset = |system: &SystemFonts| {
         let ctx = egui::Context::default();
-        install_texcel_fonts(&ctx, SheetFaces::Noto, system);
+        install_texcel_fonts(&ctx, SheetFaces::Noto, MonoFaces::Noto, system);
         let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
         output.textures_delta.clear();
         ctx.fonts(|fonts| {
@@ -171,4 +171,33 @@ fn os_japanese_face_shares_the_latin_baseline() {
         ..SystemFonts::default()
     };
     assert_eq!(offset(&alone), 0.0);
+}
+
+#[test]
+// A monospace family chosen for source editing becomes the sheet's monospace font, with Noto
+// Sans Mono behind it for the glyphs it lacks; the live editing font is left alone.
+fn a_chosen_source_font_becomes_the_sheet_monospace_font() {
+    let chosen = crate::system_fonts::SheetFontFaces {
+        regular: stand_in_face(),
+        bold: None,
+    };
+    let ctx = egui::Context::default();
+    install_texcel_fonts(
+        &ctx,
+        SheetFaces::Inter,
+        MonoFaces::Os(&chosen),
+        &SystemFonts::default(),
+    );
+    let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+    output.textures_delta.clear();
+    let families = ctx.fonts(|fonts| fonts.definitions().families.clone());
+    assert_eq!(
+        families[&grid_mono_font_family(false)],
+        [SHEET_OS_MONO_REGULAR, NOTO_MONO_AFTER_SHEET_REGULAR]
+    );
+    assert_eq!(
+        families[&grid_mono_font_family(true)],
+        [SHEET_OS_MONO_BOLD, NOTO_MONO_AFTER_SHEET_BOLD]
+    );
+    assert_eq!(families[&grid_font_family(false)][0], INTER_REGULAR);
 }

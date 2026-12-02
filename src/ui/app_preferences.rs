@@ -17,8 +17,8 @@ impl TexcelApp {
         AppPreferences {
             language: self.language_choice,
             theme: self.theme,
-            sheet_font: self.sheet_font.clone(),
-            sheet_font_points: self.sheet_font_points,
+            live_font: self.live_font.clone(),
+            source_font: self.source_font.clone(),
             show_invisibles: self.show_invisibles,
             minimap_width: self.minimap_width,
         }
