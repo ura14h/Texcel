@@ -21,9 +21,9 @@ pub(super) fn show_cell_edit_widget(
     // formulas are not Markdown.
     let faint_marks = rich.is_none() && widget.markdown();
     match widget {
-        CellEditWidget::Cell { width, .. } => {
+        CellEditWidget::Cell { width, source, .. } => {
             let font_size = egui::TextStyle::Body.resolve(ui.style()).size;
-            let mut layouter = edit_layouter(rich, EditFont::Grid(font_size), faint_marks);
+            let mut layouter = edit_layouter(rich, EditFont::Grid(font_size, source), faint_marks);
             // Enter commits through the app's key handling; Alt+Enter inserts line breaks.
             let output = egui::TextEdit::multiline(text)
                 .id(id)
@@ -134,10 +134,11 @@ fn formula_bar_max_height(ui: &egui::Ui, one_line_height: f32, font: &FontId) ->
     one_line_height.max(line_height * FORMULA_BAR_MAX_LINES + margins)
 }
 
-// The fonts an editor draws with: the sheet font at a size, or the formula bar's font.
+// The fonts an editor draws with: the sheet font at a size, monospace in source editing,
+// or the formula bar's font.
 #[derive(Clone)]
 enum EditFont {
-    Grid(f32),
+    Grid(f32, bool),
     FormulaBar(FontId),
 }
 
@@ -217,7 +218,7 @@ fn styled_layout_job(
     wrap_width: f32,
 ) -> egui::text::LayoutJob {
     let (size, monospace) = match font {
-        EditFont::Grid(size) => (size, false),
+        EditFont::Grid(size, monospace) => (size, monospace),
         // Source editing draws every character in the monospace font, as its cells do.
         EditFont::FormulaBar(font) => (font.size, font.family == grid_mono_font_family(false)),
     };

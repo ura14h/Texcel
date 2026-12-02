@@ -2508,3 +2508,63 @@ fn render_range_selection_fill_and_outer_edge() {
         .save(images.join("range-selection-en-light.png"))
         .expect("save the selected range image");
 }
+
+#[test]
+// Source editing shows cells in the sheet's monospace font, so the in-cell editor uses it
+// too and the text keeps its place when editing starts; live editing keeps the sheet font.
+fn source_editing_cell_editor_uses_the_monospace_font() {
+    let directory = scenario::ScenarioDirectory::new();
+    let source = directory.0.join("mono.md");
+    fs::write(&source, "| A |\n| --- |\n| wide text |\n").expect("write the fixture");
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    scenario::queue_open_and_wait(&mut harness, source);
+    let document_id = harness.state().workspace.active_document.unwrap();
+    for (mode, family) in [
+        (
+            crate::document::DocumentDisplayMode::Source,
+            grid_mono_font_family(false),
+        ),
+        (
+            crate::document::DocumentDisplayMode::Live,
+            grid_font_family(false),
+        ),
+    ] {
+        let ctx = harness.ctx.clone();
+        harness
+            .state_mut()
+            .set_display_mode(document_id, mode, &ctx);
+        scenario::click_cell(&mut harness, "A2");
+        scenario::send_event(
+            &mut harness,
+            scenario::key_event(Key::F2, egui::Modifiers::NONE),
+        );
+        harness.step();
+        let app = harness.state();
+        assert_eq!(app.edit.target, Some(crate::document::EditTarget::Cell));
+        let id = editor_id(app.edit_document_id.unwrap(), app.edit.session_id);
+        let editor = harness
+            .ctx
+            .read_response(id)
+            .expect("the editor is open")
+            .rect;
+        // The editor's own text, not the formula bar's copy above the sheet.
+        let fonts = harness
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::epaint::Shape::Text(text)
+                    if text.galley.job.text == "wide text" && editor.contains(text.pos) =>
+                {
+                    Some(text.galley.job.sections[0].format.font_id.family.clone())
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(fonts, [family], "{mode:?}");
+        scenario::send_event(
+            &mut harness,
+            scenario::key_event(Key::Escape, egui::Modifiers::NONE),
+        );
+    }
+}

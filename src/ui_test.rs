@@ -215,6 +215,7 @@ fn long_cell_editor_replaces_the_full_selection_with_a_bounded_text_widget() {
             CellEditWidget::Cell {
                 width: 320.0,
                 markdown: false,
+                source: false,
             },
         );
     });
@@ -260,6 +261,7 @@ fn long_cell_editor_routes_left_before_text_through_the_absolute_selection() {
             CellEditWidget::Cell {
                 width: 320.0,
                 markdown: false,
+                source: false,
             },
         );
     });
@@ -302,6 +304,7 @@ fn bounded_cell_editor_moves_and_holds_its_utf8_window_during_ime() {
             CellEditWidget::Cell {
                 width: 320.0,
                 markdown: false,
+                source: false,
             },
         );
     });

@@ -144,7 +144,12 @@ pub(super) struct TextSelection {
 #[derive(Clone)]
 pub(super) enum CellEditWidget {
     /// The in-cell editor, without a frame, wrapping at the cell width.
-    Cell { width: f32, markdown: bool },
+    Cell {
+        width: f32,
+        markdown: bool,
+        /// Source editing draws the text in the sheet's monospace font, as its cells are.
+        source: bool,
+    },
     /// The formula bar editor: one line high, growing for more lines up to a limit.
     FormulaBar {
         width: f32,
