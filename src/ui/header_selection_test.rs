@@ -166,3 +166,33 @@ fn header_shift_click_and_drag_select_several_columns_and_rows() {
         "right-click keeps the selected rows"
     );
 }
+
+#[test]
+// Row numbers are centered in their header like the column letters above the cells.
+fn row_numbers_are_centered_like_the_column_letters() {
+    let directory = ScenarioDirectory::new();
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    harness.step();
+    let label = crate::i18n::context_text(&harness.ctx, "grid-select-all-corner");
+    // The corner above the row numbers spans their width.
+    let corner = harness
+        .query_all(By::new().role(egui::Role::Button).label(label.as_str()))
+        .next()
+        .expect("the header corner is visible")
+        .rect();
+    let number = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.job.text == "7" => {
+                Some(text.galley.rect.translate(text.pos.to_vec2()))
+            }
+            _ => None,
+        })
+        .expect("row 7 shows its number");
+    assert!(
+        (number.center().x - corner.center().x).abs() < 1.0,
+        "{number:?} is centered under {corner:?}"
+    );
+}

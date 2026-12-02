@@ -280,9 +280,10 @@ impl GridViewportFrame<'_> {
                 Stroke::new(0.75, self.palette.grid),
                 egui::StrokeKind::Inside,
             );
+            // Row numbers are centered, like the column letters.
             header_painter.text(
-                row_header.right_center() - Vec2::new(8.0 * self.grid.layout.scale(), 0.0),
-                Align2::RIGHT_CENTER,
+                row_header.center(),
+                Align2::CENTER_CENTER,
                 (*row + 1).to_string(),
                 FontId::proportional(grid_font_size(self.grid.layout.scale())),
                 header_text_color(
