@@ -5,6 +5,9 @@ use crate::markdown_adapter::{RichStyle, RichText};
 /// Most lines the formula bar grows to while editing; longer text scrolls inside it.
 const FORMULA_BAR_MAX_LINES: f32 = 5.0;
 
+/// Space between the formula bar's scroll bar and the right side of its frame.
+const FORMULA_BAR_SCROLL_INSET: f32 = 3.0;
+
 /// Draws the requested editor and keeps its shared text behavior. `rich` is the styled
 /// text the editor started this frame with; `None` draws plain source text.
 pub(super) fn show_cell_edit_widget(
@@ -46,6 +49,8 @@ pub(super) fn show_cell_edit_widget(
             scroll.dormant_background_opacity = scroll.active_background_opacity;
             scroll.dormant_handle_opacity = scroll.active_handle_opacity;
             scroll.fade.strength = 0.0;
+            // Keep the bar off the frame's right side, inside its rounded corners.
+            scroll.bar_outer_margin = FORMULA_BAR_SCROLL_INSET;
             // The text leaves room for the bar, so the bar stays inside the frame.
             let bar_space = scroll.bar_width + scroll.bar_inner_margin + scroll.bar_outer_margin;
             let text_width = (width - 16.0 - bar_space).max(0.0);
@@ -93,16 +98,14 @@ pub(super) fn show_cell_edit_widget(
                 output.inner_rect.min,
                 Vec2::new(width, output.inner_rect.height().min(output.content_size.y)),
             );
+            let corner = egui::CornerRadius::same(FORMULA_BAR_CORNER_RADIUS);
             ui.painter().set(
                 background,
-                egui::epaint::RectShape::new(
-                    frame,
-                    egui::CornerRadius::same(FORMULA_BAR_CORNER_RADIUS),
-                    visuals.extreme_bg_color,
-                    stroke,
-                    egui::StrokeKind::Inside,
-                ),
+                egui::epaint::RectShape::filled(frame, corner, visuals.extreme_bg_color),
             );
+            // The outline goes over the scroll bar, so the bar never hides part of it.
+            ui.painter()
+                .rect_stroke(frame, corner, stroke, egui::StrokeKind::Inside);
             output.inner
         }
     }

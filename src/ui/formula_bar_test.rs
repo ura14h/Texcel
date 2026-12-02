@@ -111,3 +111,67 @@ fn formula_bar_preview_marks_line_breaks_faint() {
     let plain = super::FormulaBarPreview::new("a<br>b", None, false);
     assert!(plain.faint.is_empty());
 }
+
+#[test]
+// When more lines than the bar shows are typed, its scroll bar appears inside the frame, and
+// the frame's outline is drawn over it instead of being covered on the right side.
+fn formula_bar_scroll_bar_stays_inside_the_frame() {
+    let (mut harness, _directory) = two_line_cell_harness();
+    let bar = harness
+        .ctx
+        .interactive_rects_last_pass()
+        .into_iter()
+        .find(|rect| rect.width() > 300.0 && (rect.height() - CHROME_CONTROL_HEIGHT).abs() < 1.0)
+        .expect("the formula bar has a wide click area");
+    scenario::click_point(&mut harness, Pos2::new(bar.right() - 20.0, bar.center().y));
+    for line in 3..10 {
+        scenario::send_event(
+            &mut harness,
+            scenario::key_event(egui::Key::Enter, egui::Modifiers::ALT),
+        );
+        scenario::send_event(&mut harness, egui::Event::Text(format!("line {line}")));
+    }
+    harness.step();
+    let selection = harness.ctx.global_style().visuals.selection.stroke.color;
+    let shapes = &harness.output().shapes;
+    let (outline_index, frame) = shapes
+        .iter()
+        .enumerate()
+        .find_map(|(index, clipped)| match &clipped.shape {
+            egui::Shape::Rect(rect)
+                if rect.stroke.color == selection && rect.rect.height() > CHROME_CONTROL_HEIGHT =>
+            {
+                Some((index, rect.rect))
+            }
+            _ => None,
+        })
+        .expect("the grown editor has a focused outline");
+    // The scroll bar's track and handle: narrow filled shapes along the frame's right side.
+    let bar_parts = shapes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, clipped)| match &clipped.shape {
+            egui::Shape::Rect(rect)
+                if rect.fill != egui::Color32::TRANSPARENT
+                    && rect.rect.width() < 16.0
+                    && rect.rect.right() > frame.right() - 20.0
+                    && rect.rect.top() >= frame.top() - 1.0
+                    && rect.rect.bottom() <= frame.bottom() + 1.0 =>
+            {
+                Some((index, rect.rect))
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert!(!bar_parts.is_empty(), "the bar shows a scroll bar");
+    for (index, part) in bar_parts {
+        assert!(
+            part.right() <= frame.right() - 2.0,
+            "{part:?} inside {frame:?}"
+        );
+        assert!(
+            index < outline_index,
+            "the outline is drawn after the scroll bar"
+        );
+    }
+}
