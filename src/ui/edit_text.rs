@@ -143,7 +143,7 @@ pub(super) fn show_bounded_edit_text(
         );
     }
     if edit.rich.is_some()
-        && let Some(output) = rich::show_rich_edit_text(ui, ctx, id, edit, widget)
+        && let Some(output) = rich::show_rich_edit_text(ui, ctx, id, edit, widget.clone())
     {
         return output;
     }

@@ -77,7 +77,7 @@ fn formula_bar_preview_draws_live_formatting() {
     scenario::queue_open_and_wait(&mut harness, source);
     scenario::click_cell(&mut harness, "A2");
     harness.step();
-    let bar_bold = grid_mono_font_family(true);
+    let bar_bold = grid_font_family(true);
     let galleys = painted_galleys(harness.output(), "bold plain");
     assert!(
         galleys.iter().any(|galley| {
@@ -87,7 +87,7 @@ fn formula_bar_preview_draws_live_formatting() {
                         == "bold"
             })
         }),
-        "the bar draws the bold word in the bold formula bar font"
+        "the bar draws the bold word in the bold sheet font"
     );
     assert!(painted_galleys(harness.output(), "**bold**").is_empty());
 }
@@ -96,7 +96,7 @@ fn formula_bar_preview_draws_live_formatting() {
 // The one-line bar shows each line break as `↲`, and in Markdown source each `<br>` tag; both
 // are marks rather than content and are drawn faint.
 fn formula_bar_preview_marks_line_breaks_faint() {
-    let preview = super::FormulaBarPreview::new("a\nb", None, false);
+    let preview = super::FormulaBarPreview::new("a\nb", None, false, FontId::default());
     assert_eq!(preview.shown, "a↲b");
     let faint = |preview: &super::FormulaBarPreview| {
         preview
@@ -106,10 +106,10 @@ fn formula_bar_preview_marks_line_breaks_faint() {
             .collect::<Vec<_>>()
     };
     assert_eq!(faint(&preview), ["↲"]);
-    let source = super::FormulaBarPreview::new("a<br>b", None, true);
+    let source = super::FormulaBarPreview::new("a<br>b", None, true, FontId::default());
     assert_eq!(faint(&source), ["<br>"]);
     // CSV and formulas are not Markdown source, so the same characters are content.
-    let plain = super::FormulaBarPreview::new("a<br>b", None, false);
+    let plain = super::FormulaBarPreview::new("a<br>b", None, false, FontId::default());
     assert!(plain.faint.is_empty());
 }
 
@@ -175,4 +175,33 @@ fn formula_bar_scroll_bar_stays_inside_the_frame() {
             "the outline is drawn after the scroll bar"
         );
     }
+}
+
+#[test]
+// A large sheet text size makes the bar's row taller so its text fits; the sheet zoom does not
+// change the bar.
+fn formula_bar_grows_for_a_large_sheet_text_size() {
+    let (mut harness, _directory) = two_line_cell_harness();
+    let bar_height = |harness: &egui_kittest::Harness<'_, TexcelApp>| {
+        harness
+            .ctx
+            .interactive_rects_last_pass()
+            .into_iter()
+            .filter(|rect| rect.width() > 300.0 && rect.top() < 60.0)
+            .map(|rect| rect.height())
+            .fold(0.0, f32::max)
+    };
+    assert_eq!(bar_height(&harness), CHROME_CONTROL_HEIGHT);
+    harness.state_mut().sheet_zoom = crate::ui::grid_scale::SheetZoom(2.0);
+    harness.step();
+    assert_eq!(
+        bar_height(&harness),
+        CHROME_CONTROL_HEIGHT,
+        "zoom leaves the bar alone"
+    );
+    let ctx = harness.ctx.clone();
+    harness.state_mut().set_sheet_font_points(&ctx, 24.0);
+    harness.step();
+    harness.step();
+    assert!(bar_height(&harness) > CHROME_CONTROL_HEIGHT);
 }

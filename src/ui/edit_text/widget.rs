@@ -35,14 +35,19 @@ pub(super) fn show_cell_edit_widget(
             paint_editor_strikethroughs(ui, &output);
             output
         }
-        CellEditWidget::FormulaBar { width, height, .. } => {
-            let font = formula_bar_font();
+        CellEditWidget::FormulaBar {
+            width,
+            height,
+            font,
+            ..
+        } => {
             let line_height = ui.fonts_mut(|fonts| fonts.row_height(&font))
                 + ui.spacing().extra_text_line_spacing;
             // The first line sits where the one-line bar shows it; more lines go below it.
             let vertical = ((height - line_height) * 0.5).max(0.0).round() as i8;
-            let max_height = formula_bar_max_height(ui, height);
-            let mut layouter = edit_layouter(rich, EditFont::FormulaBar, faint_breaks);
+            let max_height = formula_bar_max_height(ui, height, &font);
+            let mut layouter =
+                edit_layouter(rich, EditFont::FormulaBar(font.clone()), faint_breaks);
             // When the text is taller than the editor, a solid scroll bar shows it at all
             // times, and without the edge fade every line keeps its colour.
             let mut scroll = egui::style::ScrollStyle::solid();
@@ -122,9 +127,9 @@ fn paint_editor_strikethroughs(ui: &egui::Ui, output: &egui::text_edit::TextEdit
 
 /// Returns the tallest the formula bar editor grows before its text scrolls: whole lines
 /// plus the margins that keep the first line where the one-line bar shows it.
-fn formula_bar_max_height(ui: &egui::Ui, one_line_height: f32) -> f32 {
-    let line_height = ui.fonts_mut(|fonts| fonts.row_height(&formula_bar_font()))
-        + ui.spacing().extra_text_line_spacing;
+fn formula_bar_max_height(ui: &egui::Ui, one_line_height: f32, font: &FontId) -> f32 {
+    let line_height =
+        ui.fonts_mut(|fonts| fonts.row_height(font)) + ui.spacing().extra_text_line_spacing;
     let margins = (one_line_height - line_height).max(0.0).round();
     one_line_height.max(line_height * FORMULA_BAR_MAX_LINES + margins)
 }
@@ -147,11 +152,11 @@ pub(in crate::ui) fn line_break_markers(text: &str) -> (String, Vec<std::ops::Ra
     (marked, marks)
 }
 
-// The fonts an editor draws with: the sheet font at a size, or the formula bar font.
-#[derive(Clone, Copy)]
+// The fonts an editor draws with: the sheet font at a size, or the formula bar's font.
+#[derive(Clone)]
 enum EditFont {
     Grid(f32),
-    FormulaBar,
+    FormulaBar(FontId),
 }
 
 // Lays out editor text, drawing each character in its live-editing style. With
@@ -180,7 +185,7 @@ fn edit_layouter(
                 styles: styles.as_deref(),
                 faint: &faint,
             },
-            font,
+            font.clone(),
             color,
             wrap_width,
         );
@@ -202,9 +207,17 @@ pub(in crate::ui) fn formula_bar_preview_job(
     ui: &egui::Ui,
     text: &str,
     styled: StyledText<'_>,
+    font: FontId,
     color: Color32,
 ) -> egui::text::LayoutJob {
-    styled_layout_job(ui, text, styled, EditFont::FormulaBar, color, f32::INFINITY)
+    styled_layout_job(
+        ui,
+        text,
+        styled,
+        EditFont::FormulaBar(font),
+        color,
+        f32::INFINITY,
+    )
 }
 
 // Builds a layout job that draws runs of equal style with the matching fonts and marks.
@@ -218,7 +231,8 @@ fn styled_layout_job(
 ) -> egui::text::LayoutJob {
     let (size, monospace) = match font {
         EditFont::Grid(size) => (size, false),
-        EditFont::FormulaBar => (formula_bar_font().size, true),
+        // Source editing draws every character in the monospace font, as its cells do.
+        EditFont::FormulaBar(font) => (font.size, font.family == grid_mono_font_family(false)),
     };
     let base_font = FontId::new(
         size,

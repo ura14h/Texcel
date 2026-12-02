@@ -141,7 +141,7 @@ pub(super) struct TextSelection {
     pub(super) end: usize,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) enum CellEditWidget {
     /// The in-cell editor, without a frame, wrapping at the cell width.
     Cell { width: f32, markdown: bool },
@@ -150,15 +150,16 @@ pub(super) enum CellEditWidget {
         width: f32,
         height: f32,
         markdown: bool,
+        font: FontId,
     },
 }
 
 impl CellEditWidget {
     /// Whether the edited text belongs to a Markdown document, whose `<br>` tags show faint
     /// while the source itself is edited.
-    pub(super) fn markdown(self) -> bool {
+    pub(super) fn markdown(&self) -> bool {
         match self {
-            Self::Cell { markdown, .. } | Self::FormulaBar { markdown, .. } => markdown,
+            Self::Cell { markdown, .. } | Self::FormulaBar { markdown, .. } => *markdown,
         }
     }
 }

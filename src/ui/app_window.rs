@@ -6,6 +6,14 @@ impl TexcelApp {
         ui_zoom()
     }
 
+    /// The formula bar's font for the active document's display mode.
+    pub(super) fn active_formula_bar_font(&self) -> FontId {
+        let source = self.workspace.active_document().is_some_and(|document| {
+            document.display_mode == crate::document::DocumentDisplayMode::Source
+        });
+        formula_bar_font(self.sheet_font_points, source)
+    }
+
     /// Returns the factor the grid applies on top of the UI scale: the sheet text size and
     /// this window's zoom. Dividing by the UI scale cancels the zoom egui applies everywhere.
     pub(super) fn grid_scale(&self) -> f32 {

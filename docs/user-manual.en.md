@@ -300,7 +300,7 @@ Settings… is in the Texcel menu on macOS (Cmd+,) and in the File menu on Windo
 
 Restore Defaults, at the lower left of the dialog, puts every setting above back to its default.
 
-Text outside the sheet, such as menus, buttons, and dialogs, uses the operating system's UI font at its standard size (13 pt on macOS, 9 pt on Windows, 11 pt on Linux). Settings do not change it. The formula bar uses the sheet font, but its size stays with the rest of the window and does not follow the sheet zoom.
+Text outside the sheet, such as menus, buttons, and dialogs, uses the operating system's UI font at its standard size (13 pt on macOS, 9 pt on Windows, 11 pt on Linux). Settings do not change it. The formula bar uses the sheet font and the sheet text size chosen in Settings, the size the cells have at 100% zoom; the sheet zoom does not change it.
 
 ## 12. Closing, quitting, and recovered work
 

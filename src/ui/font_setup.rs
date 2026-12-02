@@ -262,8 +262,28 @@ pub(super) fn ui_font_order(system: &[String], noto: &str) -> Vec<String> {
         .collect()
 }
 
-/// The formula bar's text: the sheet's monospace font, at the UI's size. The bar belongs to
-/// the window chrome, so sheet zoom never changes it.
-pub(crate) fn formula_bar_font() -> FontId {
-    FontId::new(visual::BODY_SIZE, grid_mono_font_family(false))
+/// The formula bar's text: the sheet's font and text size from Settings, the font the cells
+/// use in this display mode (monospace in source editing). The sheet zoom never changes it.
+pub(crate) fn formula_bar_font(sheet_font_points: f32, source: bool) -> FontId {
+    let size = grid_font_size(sheet_scale(sheet_font_points, 1.0) / ui_zoom());
+    FontId::new(
+        size,
+        if source {
+            grid_mono_font_family(false)
+        } else {
+            grid_font_family(false)
+        },
+    )
 }
+
+/// The formula bar's height for its font: the standard control height, or taller when a
+/// large sheet text size needs it.
+pub(crate) fn formula_bar_height(ui: &egui::Ui, font: &FontId) -> f32 {
+    let line = ui.fonts_mut(|fonts| fonts.row_height(font));
+    (line + FORMULA_BAR_VERTICAL_PADDING * 2.0)
+        .ceil()
+        .max(CHROME_CONTROL_HEIGHT)
+}
+
+/// Space above and below the formula bar's text line.
+const FORMULA_BAR_VERTICAL_PADDING: f32 = 5.0;

@@ -114,11 +114,23 @@ fn inter_is_read_at_two_weights_with_noto_on_its_baseline() {
 }
 
 #[test]
-// Verify that the formula bar uses the sheet's monospace family at the UI text size.
-fn formula_bar_uses_the_sheet_monospace_font() {
-    let font = formula_bar_font();
-    assert_eq!(font.family, grid_mono_font_family(false));
-    assert_eq!(font.size, visual::BODY_SIZE);
+// The formula bar uses the sheet's font and its text size from Settings, as the cells do at
+// 100%: proportional in live editing and monospace in source editing.
+fn formula_bar_uses_the_sheet_font_and_size() {
+    for points in [crate::settings::default_sheet_font_points(), 20.0] {
+        let live = formula_bar_font(points, false);
+        assert_eq!(live.family, grid_font_family(false));
+        // egui scales the UI by `ui_zoom`, so this is the sheet's size on screen.
+        let on_screen = live.size * ui_zoom();
+        let expected = crate::settings::font_points_to_logical(points);
+        assert!(
+            (on_screen - expected).abs() < 0.01,
+            "{on_screen} vs {expected}"
+        );
+        let source = formula_bar_font(points, true);
+        assert_eq!(source.family, grid_mono_font_family(false));
+        assert_eq!(source.size, live.size);
+    }
 }
 
 #[test]

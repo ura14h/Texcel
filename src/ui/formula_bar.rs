@@ -4,6 +4,9 @@ use super::*;
 impl TexcelApp {
     /// Keeps the selected cell address beside its editable source text.
     pub(super) fn draw_formula_bar(&mut self, ui: &mut egui::Ui, navigation_blocked: bool) {
+        // The bar's text uses the sheet font and size; a large size makes the bar taller.
+        let bar_font = self.active_formula_bar_font();
+        let bar_height = formula_bar_height(ui, &bar_font);
         let Some((
             document_id,
             table_id,
@@ -49,7 +52,12 @@ impl TexcelApp {
                 view.selection,
                 !view.additional_selections.is_empty(),
                 markdown,
-                FormulaBarPreview::new(&source, styles.as_deref(), markdown_source),
+                FormulaBarPreview::new(
+                    &source,
+                    styles.as_deref(),
+                    markdown_source,
+                    bar_font.clone(),
+                ),
             ))
         })
         else {
@@ -67,6 +75,7 @@ impl TexcelApp {
                 self.edit.editor_text(),
                 rich.map(|rich| rich.text.styles.as_slice()),
                 markdown && rich.is_none() && !formula,
+                bar_font.clone(),
             )
         } else {
             source_preview
@@ -83,7 +92,7 @@ impl TexcelApp {
             .fill(ui.visuals().extreme_bg_color)
             .inner_margin(egui::Margin::same(CHROME_EDGE_INSET))
             .show(ui, |ui| {
-                let row_size = Vec2::new(ui.available_width(), CHROME_CONTROL_HEIGHT);
+                let row_size = Vec2::new(ui.available_width(), bar_height);
                 ui.allocate_ui_with_layout(
                     row_size,
                     egui::Layout::left_to_right(egui::Align::Center),
@@ -184,7 +193,7 @@ impl TexcelApp {
                             // The bar keeps its one-line height; the editor floats over
                             // the sheet from this slot and grows down for more lines.
                             let (slot, _) = ui.allocate_exact_size(
-                                Vec2::new(edit_width, CHROME_CONTROL_HEIGHT),
+                                Vec2::new(edit_width, bar_height),
                                 Sense::hover(),
                             );
                             let editor = editor_id(document_id, self.edit.session_id);
@@ -203,8 +212,9 @@ impl TexcelApp {
                                             edit,
                                             CellEditWidget::FormulaBar {
                                                 width: edit_width,
-                                                height: CHROME_CONTROL_HEIGHT,
+                                                height: bar_height,
                                                 markdown,
+                                                font: bar_font.clone(),
                                             },
                                         )
                                     })
@@ -243,7 +253,7 @@ impl TexcelApp {
                             let (preview_rect, response) = ui
                                 .add_enabled_ui(!navigation_blocked, |ui| {
                                     ui.allocate_exact_size(
-                                        Vec2::new(preview_width, CHROME_CONTROL_HEIGHT),
+                                        Vec2::new(preview_width, bar_height),
                                         Sense::click(),
                                     )
                                 })
@@ -409,6 +419,8 @@ struct FormulaBarPreview {
     styles: Option<Vec<crate::markdown_adapter::RichStyle>>,
     /// Byte ranges of `shown` drawn faint: the `↲` marks and `<br>` tags in Markdown source.
     faint: Vec<std::ops::Range<usize>>,
+    /// The sheet font and size the bar draws with.
+    font: FontId,
 }
 
 impl FormulaBarPreview {
@@ -418,6 +430,7 @@ impl FormulaBarPreview {
         text: &str,
         styles: Option<&[crate::markdown_adapter::RichStyle]>,
         markdown_source: bool,
+        font: FontId,
     ) -> Self {
         let plain = text_preview(text, 120).to_owned();
         let count = plain.chars().count();
@@ -430,6 +443,7 @@ impl FormulaBarPreview {
             styles: styles.map(|styles| styles.iter().take(count).copied().collect()),
             plain,
             faint,
+            font,
         }
     }
 
@@ -442,6 +456,7 @@ impl FormulaBarPreview {
                 styles: self.styles.as_deref(),
                 faint: &self.faint,
             },
+            self.font.clone(),
             ui.visuals().text_color(),
         );
         ui.fonts_mut(|fonts| fonts.layout_job(job))
