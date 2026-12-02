@@ -218,6 +218,10 @@ fn draw_fixed_status_line(
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
         notice.spacing_mut().item_spacing.x = 2.0;
+        // While text is entered, the status buttons wait, as in Excel.
+        if app.edit.is_editing() {
+            notice.disable();
+        }
         if notice
             .add(egui::Button::new(details_label).small())
             .clicked()
@@ -242,11 +246,14 @@ fn draw_fixed_status_line(
     );
     controls.spacing_mut().item_spacing.x = 2.0;
     let document_id = app.workspace.active_document().map(|document| document.id);
+    let entering = app.edit.is_editing();
     let blocked = navigation_blocked
+        || entering
         || document_id
             .is_some_and(|id| app.cell_edit_locked(id) || app.close_after_save.contains(&id));
-    let cancel_blocked =
-        navigation_blocked || document_id.is_some_and(|id| app.close_after_save.contains(&id));
+    let cancel_blocked = navigation_blocked
+        || entering
+        || document_id.is_some_and(|id| app.close_after_save.contains(&id));
     if let Some(label) = selection_label {
         controls.add(egui::Label::new(label).truncate());
     }

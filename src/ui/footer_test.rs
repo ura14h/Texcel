@@ -740,3 +740,102 @@ fn choosing_from_the_table_list_scrolls_the_tab_into_view() {
         "the tab is near the middle of the strip: {after:?}"
     );
 }
+
+/// Opens the three-table Markdown sample with the table list as a menu, as for untitled and
+/// imported documents.
+fn three_table_harness() -> (Harness<'static, TexcelApp>, scenario::ScenarioDirectory) {
+    let directory = scenario::ScenarioDirectory::new();
+    let source = directory.0.join("interaction-workflow.md");
+    fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("samples")
+            .join("interaction-workflow.md"),
+        &source,
+    )
+    .expect("copy the production Markdown fixture");
+    let mut harness = scenario::scenario_harness(directory.0.join("settings.json"));
+    scenario::queue_open_and_wait(&mut harness, source);
+    let document_id = harness.state().workspace.active_document.unwrap();
+    harness.state_mut().file_backings.remove(&document_id);
+    harness.step();
+    (harness, directory)
+}
+
+/// Reports whether the button with this accessible name is disabled.
+fn button_disabled(harness: &Harness<'_, TexcelApp>, label: &str) -> bool {
+    harness
+        .query_all(By::new().role(egui::Role::Button).label_contains(label))
+        .next()
+        .unwrap_or_else(|| panic!("button {label:?} is visible"))
+        .accesskit_node()
+        .is_disabled()
+}
+
+/// While text is entered, the buttons outside the formula bar wait, as in Excel. Choosing
+/// another table or every cell changes the selection, so it finishes the entry first.
+#[test]
+fn buttons_wait_while_text_is_entered_and_selection_changes_commit_it() {
+    let (mut harness, _directory) = three_table_harness();
+    let document_id = harness.state().workspace.active_document.unwrap();
+    let add_label = crate::i18n::context_text(&harness.ctx, "dialog-add-table");
+    let list_label = crate::i18n::context_text(&harness.ctx, "dialog-table-list");
+    for label in [add_label.as_str(), list_label.as_str(), "Sheet zoom"] {
+        assert!(
+            !button_disabled(&harness, label),
+            "{label} works before typing"
+        );
+    }
+    scenario::click_cell(&mut harness, "B5");
+    scenario::send_event(&mut harness, egui::Event::Text("draft".to_owned()));
+    harness.step();
+    assert!(harness.state().edit.is_editing());
+    for label in [add_label.as_str(), list_label.as_str(), "Sheet zoom"] {
+        assert!(
+            button_disabled(&harness, label),
+            "{label} waits while typing"
+        );
+    }
+
+    // The corner above the row numbers selects every cell after keeping the entry.
+    let corner_label = text(harness.state().language, "grid-select-all-corner");
+    let corner = harness
+        .query_all(
+            By::new()
+                .role(egui::Role::Button)
+                .label(corner_label.as_str()),
+        )
+        .next()
+        .expect("the header corner is a button")
+        .rect()
+        .center();
+    scenario::click_point(&mut harness, corner);
+    let b5 = CellAddress { row: 4, column: 1 };
+    scenario::wait_until(&mut harness, |app| {
+        scenario::cell_text(app, document_id, b5).as_deref() == Some("draft")
+    });
+    assert!(!harness.state().edit.is_editing());
+
+    // A sheet tab switches tables after keeping the entry.
+    scenario::click_cell(&mut harness, "B5");
+    scenario::send_event(&mut harness, egui::Event::Text("second".to_owned()));
+    harness.step();
+    let first_table = harness.state().workspace.documents[&document_id].tables[0].id;
+    let sales_tab = button_rect(&harness, "Sales").center();
+    scenario::click_point(&mut harness, sales_tab);
+    scenario::wait_until(&mut harness, |app| {
+        !app.edit.is_editing() && app.workspace.documents[&document_id].active_table != first_table
+    });
+    let document = &harness.state().workspace.documents[&document_id];
+    let first = document
+        .tables
+        .iter()
+        .find(|table| table.id == first_table)
+        .unwrap();
+    assert_eq!(
+        first
+            .cell(b5)
+            .map(|cell| cell.input.source_text())
+            .as_deref(),
+        Some("second")
+    );
+}

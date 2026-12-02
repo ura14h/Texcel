@@ -44,8 +44,12 @@ pub(super) fn draw_sheet_band(
             Some(SourceDocument::Markdown(_) | SourceDocument::Csv(_))
         )
     });
+    // While text is entered in a cell or the formula bar, the band's buttons wait, as in
+    // Excel; a tab can still be chosen, which finishes the entry first.
+    let entering = app.edit.is_editing();
     let management_enabled = can_manage_tables
         && !navigation_blocked
+        && !entering
         && !document.is_some_and(|document| app.document_bulk_edit_pending(document.id));
     let mut action = None;
     let band_fill = GridThemePalette::from_visuals(ui.visuals()).header_background;
@@ -167,41 +171,52 @@ pub(super) fn draw_sheet_band(
                         &list_visible,
                         &list_label,
                         app.minimap_open,
+                        !entering,
                     )
                     .clicked()
                     {
                         action = Some(SheetBandAction::ToggleMinimap);
                     }
                 } else {
-                    chrome::sheet_table_list_button(ui, &list_visible, &list_label, |menu| {
-                        visual::prepare_context_menu(menu);
-                        let max_height =
-                            (menu.ctx().content_rect().height() - 48.0).clamp(120.0, 360.0);
-                        // Summaries are built only while the list is open.
-                        let empty = text(app.language, "dialog-empty-table");
-                        egui::ScrollArea::vertical()
-                            .id_salt("table_list_choices")
-                            .auto_shrink([true, true])
-                            .max_height(max_height)
-                            .show(menu, |menu| {
-                                let Some(document) = document else {
-                                    return;
-                                };
-                                for ((table_id, name, active), table) in
-                                    tabs.iter().zip(&document.tables)
-                                {
-                                    let summary =
-                                        table_summary(table).unwrap_or_else(|| empty.clone());
-                                    if menu
-                                        .selectable_label(*active, format!("{name} — {summary}"))
-                                        .clicked()
+                    let list_enabled = !entering;
+                    chrome::sheet_table_list_button(
+                        ui,
+                        &list_visible,
+                        &list_label,
+                        list_enabled,
+                        |menu| {
+                            visual::prepare_context_menu(menu);
+                            let max_height =
+                                (menu.ctx().content_rect().height() - 48.0).clamp(120.0, 360.0);
+                            // Summaries are built only while the list is open.
+                            let empty = text(app.language, "dialog-empty-table");
+                            egui::ScrollArea::vertical()
+                                .id_salt("table_list_choices")
+                                .auto_shrink([true, true])
+                                .max_height(max_height)
+                                .show(menu, |menu| {
+                                    let Some(document) = document else {
+                                        return;
+                                    };
+                                    for ((table_id, name, active), table) in
+                                        tabs.iter().zip(&document.tables)
                                     {
-                                        action = Some(SheetBandAction::Select(*table_id));
-                                        menu.close();
+                                        let summary =
+                                            table_summary(table).unwrap_or_else(|| empty.clone());
+                                        if menu
+                                            .selectable_label(
+                                                *active,
+                                                format!("{name} — {summary}"),
+                                            )
+                                            .clicked()
+                                        {
+                                            action = Some(SheetBandAction::Select(*table_id));
+                                            menu.close();
+                                        }
                                     }
-                                }
-                            });
-                    });
+                                });
+                        },
+                    );
                 }
                 // The sheet zoom of this window sits at the right end.
                 let zoom_name = context_message(
@@ -209,7 +224,7 @@ pub(super) fn draw_sheet_band(
                     &Message::new("view-sheet-zoom").with_text("zoom", zoom_label.clone()),
                 );
                 if ui
-                    .add_enabled_ui(!navigation_blocked, |ui| {
+                    .add_enabled_ui(!navigation_blocked && !entering, |ui| {
                         chrome::mode_tab_button(ui, false, &zoom_label, &zoom_name)
                     })
                     .inner

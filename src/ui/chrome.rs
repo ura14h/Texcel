@@ -78,9 +78,13 @@ pub(super) fn sheet_table_list_button(
     ui: &mut egui::Ui,
     visible_label: &str,
     label: &str,
+    enabled: bool,
     contents: impl FnOnce(&mut egui::Ui),
 ) -> egui::InnerResponse<Option<()>> {
     ui.scope(|ui| {
+        if !enabled {
+            ui.disable();
+        }
         ui.spacing_mut().button_padding = Vec2::new(CHROME_TEXT_PADDING, 0.0);
         ui.spacing_mut().interact_size.y = CHROME_TAB_HEIGHT;
         ui.set_min_height(CHROME_TAB_HEIGHT);
@@ -102,8 +106,12 @@ pub(super) fn sheet_minimap_button(
     visible_label: &str,
     label: &str,
     open: bool,
+    enabled: bool,
 ) -> egui::Response {
     ui.scope(|ui| {
+        if !enabled {
+            ui.disable();
+        }
         ui.spacing_mut().button_padding = Vec2::new(CHROME_TEXT_PADDING, 0.0);
         ui.spacing_mut().interact_size.y = CHROME_TAB_HEIGHT;
         let band_fill = GridThemePalette::from_visuals(ui.visuals()).header_background;
