@@ -230,8 +230,46 @@ impl GridViewportFrame<'_> {
             // The frame is drawn in front of the headers, as in Excel, so a cell next to them
             // keeps a frame as wide as on its other sides.
             overlay.clip = self.clip_over_headers(overlay.clip);
+            if let Some(handle) = overlay.fill_handle {
+                self.interact_fill_handle(grid_ui, handle.intersect(overlay.clip), outcome);
+            }
             paint_selection_overlay(painter, overlay, &palette);
         }
+    }
+
+    /// Makes the visible part of the fill handle draggable. It is registered after every cell,
+    /// so it wins over the neighbouring cells it overlaps.
+    fn interact_fill_handle(
+        &self,
+        grid_ui: &mut egui::Ui,
+        handle: Rect,
+        outcome: &mut GridOutcome,
+    ) {
+        if handle.width() <= 0.0 || handle.height() <= 0.0 {
+            return;
+        }
+        let selection = self.selection;
+        // Keep the fill handle draggable without adding it to keyboard focus order.
+        let response = grid_ui.interact(
+            handle,
+            Id::unique(egui::IdSalt::new((
+                "fill_handle",
+                self.document_id,
+                self.table_id,
+                selection.anchor.row,
+                selection.anchor.column,
+                selection.head.row,
+                selection.head.column,
+            ))),
+            Sense::DRAG,
+        );
+        if response.drag_started() {
+            outcome.fill_handle_started = Some(selection);
+        }
+        let _ = response.on_hover_text(crate::i18n::context_text(
+            grid_ui.ctx(),
+            "grid-fill-handle-help",
+        ));
     }
 
     /// Widens a pane's clip over the row and column headers it touches, by the frame's reach.

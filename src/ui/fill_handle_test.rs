@@ -17,13 +17,21 @@ fn cell_rect(harness: &egui_kittest::Harness<'_, TexcelApp>, label: &str) -> Rec
 /// Types 1 and 2 into A1:A2, selects them, and presses the fill handle without releasing it.
 /// Returns the press point and the center of A4.
 fn press_fill_handle_of_a1_a2(harness: &mut egui_kittest::Harness<'_, TexcelApp>) -> (Pos2, Pos2) {
+    press_fill_handle_of_a1_a2_at(harness, -Vec2::splat(3.0))
+}
+
+/// Like `press_fill_handle_of_a1_a2`, pressing at `offset` from A2's bottom-right corner.
+fn press_fill_handle_of_a1_a2_at(
+    harness: &mut egui_kittest::Harness<'_, TexcelApp>,
+    offset: Vec2,
+) -> (Pos2, Pos2) {
     click_cell(harness, "A1");
     for value in ["1", "2"] {
         send_batch(harness, [egui::Event::Text(value.to_owned())]);
         send_event(harness, key_event(Key::Enter, egui::Modifiers::NONE));
     }
     select_cell_by_name_box(harness, "A1:A2");
-    let start = cell_rect(harness, "A2").right_bottom() - Vec2::splat(3.0);
+    let start = cell_rect(harness, "A2").right_bottom() + offset;
     let end = cell_rect(harness, "A4").center();
     send_batch(harness, [egui::Event::PointerMoved(start)]);
     send_batch(
@@ -154,5 +162,36 @@ fn dragging_the_fill_handle_continues_a_number_sequence() {
     assert_eq!(
         values,
         ["1", "2", "3", "4"].map(|value| Some(value.to_owned()))
+    );
+}
+
+#[test]
+/// The handle is centered on the frame's corner, as in Excel, so its half over B3 still
+/// starts a fill instead of selecting B3.
+fn the_fill_handle_part_over_the_next_cell_starts_a_fill() {
+    let directory = ScenarioDirectory::new();
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    let (start, end) = press_fill_handle_of_a1_a2_at(&mut harness, Vec2::splat(3.0));
+    drag_pointer(&mut harness, start, end);
+    send_batch(
+        &mut harness,
+        [egui::Event::PointerButton {
+            pos: end,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    let document_id = harness.state().workspace.active_document.unwrap();
+    wait_until(&mut harness, |app| {
+        cell_text(app, document_id, CellAddress { row: 3, column: 0 }).is_some()
+    });
+    assert_eq!(
+        cell_text(
+            harness.state(),
+            document_id,
+            CellAddress { row: 3, column: 0 }
+        ),
+        Some("4".to_owned())
     );
 }

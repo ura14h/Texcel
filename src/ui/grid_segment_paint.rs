@@ -74,6 +74,9 @@ pub(in crate::ui) fn paint_selection_overlay(
     }
 }
 
+/// The fill handle's side in points at 100% sheet zoom.
+pub(in crate::ui) const FILL_HANDLE_SIZE: f32 = 8.0;
+
 /// The selection frame's width in points, before rounding to whole device pixels.
 const SELECTION_FRAME_WIDTH: f32 = 2.0;
 

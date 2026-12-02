@@ -6,7 +6,7 @@ mod formula_reference_paint;
 #[path = "grid_segment_paint.rs"]
 mod grid_segment_paint;
 pub(in crate::ui) use grid_segment_paint::{
-    SELECTION_FRAME_REACH, SelectionOverlay, paint_selection_overlay,
+    FILL_HANDLE_SIZE, SELECTION_FRAME_REACH, SelectionOverlay, paint_selection_overlay,
 };
 
 /// Grid-wide inputs one cell segment needs, borrowed from the frame for a single call.
@@ -330,32 +330,14 @@ pub(super) fn draw_grid_cell_segment(
             && !navigation_blocked
             && structure_block_reason.is_none()
         {
-            let handle = Rect::from_min_size(
-                rect.right_bottom() - Vec2::splat(8.0 * display.scale),
-                Vec2::splat(8.0 * display.scale),
-            )
-            .intersect(visible_rect);
-            if handle.width() > 0.0 && handle.height() > 0.0 {
-                // Keep the fill handle draggable without adding it to keyboard focus order.
-                let handle_response = grid_ui.interact(
-                    handle,
-                    Id::unique(egui::IdSalt::new((
-                        "fill_handle",
-                        document_id,
-                        table_id,
-                        selection_range.anchor.row,
-                        selection_range.anchor.column,
-                        selection_range.head.row,
-                        selection_range.head.column,
-                    ))),
-                    Sense::DRAG,
-                );
-                if handle_response.drag_started() {
-                    outcome.fill_handle_started = Some(selection_range);
-                }
-                let _ = handle_response
-                    .on_hover_text(context_text(grid_ui.ctx(), "grid-fill-handle-help"));
-                fill_handle_rect = Some(handle);
+            // Centered on the frame's bottom-right corner, as in Excel. It becomes draggable in
+            // the overlay pass after every cell, so the neighbours it covers cannot take it.
+            let corner = rect.right_bottom();
+            if visible_rect.expand(0.5).contains(corner) {
+                fill_handle_rect = Some(Rect::from_center_size(
+                    corner,
+                    Vec2::splat(FILL_HANDLE_SIZE * display.scale),
+                ));
             }
         }
         let keyboard_focus_cell = if selection_range.anchor == selection_range.head {
