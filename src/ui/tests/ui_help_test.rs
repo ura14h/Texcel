@@ -1,7 +1,7 @@
 use super::*;
 use egui_kittest::{
     Harness,
-    kittest::{By, Queryable},
+    kittest::{By, NodeT, Queryable},
 };
 
 /// Sends one Help menu command through the native adapter or the in-window menu.
@@ -167,6 +167,27 @@ fn about_shows_the_name_version_and_copyright() {
             "About shows {text}"
         );
     }
+    // The app icon stands left of the app name, and the dialog stays narrow.
+    let icon = harness
+        .query_all(By::new().role(egui::Role::Image).label("Texcel"))
+        .next()
+        .expect("About shows the app icon")
+        .rect();
+    let close = harness
+        .query_all(By::new().role(egui::Role::Button).label("Close"))
+        .next()
+        .expect("About has a Close button")
+        .rect();
+    let title = harness
+        .query_all(By::new().label("Texcel"))
+        .find(|node| node.accesskit_node().role() != egui::Role::Image)
+        .expect("About shows the app name")
+        .rect();
+    assert!(icon.right() <= title.left(), "{icon:?} left of {title:?}");
+    assert!(
+        close.right() - icon.left() < 360.0,
+        "the dialog is narrow: {icon:?} to {close:?}"
+    );
 }
 
 /// Describes exactly the functions that formulas calculate, in both languages.
