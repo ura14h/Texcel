@@ -35,6 +35,8 @@ pub(super) struct GridViewportFrame<'a> {
     pub(super) selected_ranges: Vec<(CellAddress, CellAddress)>,
     /// Normalized target of an active fill-handle drag, outlined instead of the selection.
     pub(super) fill_preview: Option<(CellAddress, CellAddress)>,
+    /// What that fill would write, drawn in the cells it covers until the handle is released.
+    pub(super) fill_values: Option<FillPreview>,
     pub(super) visuals: egui::Visuals,
     pub(super) palette: GridThemePalette,
     /// Height of the column-letter band at the current sheet zoom.

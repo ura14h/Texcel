@@ -177,7 +177,7 @@ To replace formulas with their results, choose Data > Replace formulas in select
 
 ### 5.4 Fill
 
-Drag the small square at the bottom right of the selection (the fill handle) to fill the cells you drag over.
+Drag the small square at the bottom right of the selection (the fill handle) to fill the cells you drag over. While you drag, the cells show the values they will get (a formula shows with its references moved). Press Esc before releasing the mouse button to stop without filling.
 
 - If two or more values in one row or column form an even sequence of numbers, dates, or text ending in a number (such as `Item1`, `Item2`), Texcel continues the sequence.
 - Anything else (a single cell, formulas, values without a clear sequence) is copied.

@@ -58,14 +58,32 @@ impl GridViewportFrame<'_> {
             else {
                 continue;
             };
-            let cell = self.grid.table.cell(cell_address);
-            let is_formula = cell.is_some_and(|cell| {
-                crate::structure::is_formula_cell(self.grid.table, cell_address, cell)
-            });
-            let calculation = self
-                .grid
-                .document
-                .calculation_result_for(self.table_id, cell_address);
+            // A cell a fill-handle drag would write shows what the fill would leave there.
+            let preview = self
+                .fill_values
+                .as_ref()
+                .filter(|preview| preview.covers(cell_address))
+                .map(|preview| preview.cell_at(self.grid.table, cell_address));
+            let cell = match &preview {
+                Some(preview) => preview.cell.as_ref(),
+                None => self.grid.table.cell(cell_address),
+            };
+            let is_formula = match &preview {
+                Some(preview) => preview
+                    .cell
+                    .as_ref()
+                    .is_some_and(|cell| matches!(cell.input, CellInput::Formula(_))),
+                None => cell.is_some_and(|cell| {
+                    crate::structure::is_formula_cell(self.grid.table, cell_address, cell)
+                }),
+            };
+            let calculation = if preview.is_some() {
+                None
+            } else {
+                self.grid
+                    .document
+                    .calculation_result_for(self.table_id, cell_address)
+            };
             let selected_range = self.selected_ranges.iter().find(|(start, end)| {
                 cell_address.row >= start.row
                     && cell_address.row <= end.row
@@ -177,10 +195,16 @@ impl GridViewportFrame<'_> {
                         self.state.markdown_cell_displays,
                     )
                 } else {
-                    cell.and_then(|cell| {
+                    // A copied cell reuses its source cell's parsed Markdown; a series value
+                    // is plain text.
+                    let display_address = match &preview {
+                        Some(preview) => preview.copied_from,
+                        None => Some(cell_address),
+                    };
+                    cell.zip(display_address).and_then(|(cell, address)| {
                         markdown_display_for_cell(
                             self.grid,
-                            cell_address,
+                            address,
                             cell,
                             self.state.markdown_cell_displays,
                             self.state.markdown_display_requests,

@@ -341,12 +341,25 @@ pub(super) fn draw_virtual_grid(
                 pane_zones,
                 selected_ranges,
                 fill_preview: None,
+                fill_values: None,
                 visuals,
                 palette,
                 header_height,
             };
             outcome.fill_handle_preview = frame.fill_handle_preview(grid_ui);
             frame.fill_preview = outcome.fill_handle_preview.map(CellRange::normalized);
+            frame.fill_values = outcome
+                .fill_handle_preview
+                .zip(frame.input.fill_handle_drag)
+                .and_then(|(target, drag)| {
+                    FillPreview::new(
+                        grid_ui.ctx(),
+                        frame.grid.document,
+                        frame.grid.table,
+                        drag.source,
+                        target,
+                    )
+                });
             frame.draw_column_headers(grid_ui, &painter, &mut outcome);
             frame.draw_row_headers(grid_ui, &painter, &mut outcome);
             frame.draw_visible_cells(grid_ui, &painter, &mut outcome);

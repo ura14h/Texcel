@@ -47,7 +47,7 @@ Formulas can use arithmetic (`+ - * / ^ %`), comparison, and text joining (`&`).
 
 ## Fill
 
-Drag the small square at the lower right of the selection to fill that range. Evenly spaced numbers, dates, and trailing numbers continue as a series; anything else is copied. Ctrl+D and Ctrl+R copy the cell above or to the left.
+Drag the small square at the lower right of the selection to fill that range. While you drag, the cells show the values they will get; press Esc before releasing to stop without filling. Evenly spaced numbers, dates, and trailing numbers continue as a series; anything else is copied. Ctrl+D and Ctrl+R copy the cell above or to the left.
 
 ## Rows, columns, and tables
 

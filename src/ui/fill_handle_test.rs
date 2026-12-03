@@ -17,16 +17,18 @@ fn cell_rect(harness: &egui_kittest::Harness<'_, TexcelApp>, label: &str) -> Rec
 /// Types 1 and 2 into A1:A2, selects them, and presses the fill handle without releasing it.
 /// Returns the press point and the center of A4.
 fn press_fill_handle_of_a1_a2(harness: &mut egui_kittest::Harness<'_, TexcelApp>) -> (Pos2, Pos2) {
-    press_fill_handle_of_a1_a2_at(harness, -Vec2::splat(3.0))
+    press_fill_handle_of_a1_a2_at(harness, ["1", "2"], -Vec2::splat(3.0))
 }
 
-/// Like `press_fill_handle_of_a1_a2`, pressing at `offset` from A2's bottom-right corner.
+/// Like `press_fill_handle_of_a1_a2` with `values` in A1:A2, pressing at `offset` from A2's
+/// bottom-right corner.
 fn press_fill_handle_of_a1_a2_at(
     harness: &mut egui_kittest::Harness<'_, TexcelApp>,
+    values: [&str; 2],
     offset: Vec2,
 ) -> (Pos2, Pos2) {
     click_cell(harness, "A1");
-    for value in ["1", "2"] {
+    for value in values {
         send_batch(harness, [egui::Event::Text(value.to_owned())]);
         send_event(harness, key_event(Key::Enter, egui::Modifiers::NONE));
     }
@@ -171,7 +173,7 @@ fn dragging_the_fill_handle_continues_a_number_sequence() {
 fn the_fill_handle_part_over_the_next_cell_starts_a_fill() {
     let directory = ScenarioDirectory::new();
     let mut harness = scenario_harness(directory.0.join("settings.json"));
-    let (start, end) = press_fill_handle_of_a1_a2_at(&mut harness, Vec2::splat(3.0));
+    let (start, end) = press_fill_handle_of_a1_a2_at(&mut harness, ["1", "2"], Vec2::splat(3.0));
     drag_pointer(&mut harness, start, end);
     send_batch(
         &mut harness,
@@ -193,5 +195,63 @@ fn the_fill_handle_part_over_the_next_cell_starts_a_fill() {
             CellAddress { row: 3, column: 0 }
         ),
         Some("4".to_owned())
+    );
+}
+
+/// True when the latest frame paints a text that reads exactly `label`.
+fn paints_text(harness: &egui_kittest::Harness<'_, TexcelApp>, label: &str) -> bool {
+    harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Text(text) if text.galley.job.text == label)
+    })
+}
+
+#[test]
+/// While the handle is dragged the cells it would fill show the values it would write, so a
+/// fill is told apart from a selection; Esc ends the drag, and its preview, without filling.
+fn dragging_the_fill_handle_previews_values_and_esc_cancels_it() {
+    let directory = ScenarioDirectory::new();
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    let (start, end) =
+        press_fill_handle_of_a1_a2_at(&mut harness, ["100", "200"], -Vec2::splat(3.0));
+    drag_pointer(&mut harness, start, end);
+    let document_id = harness.state().workspace.active_document.unwrap();
+    let revision = harness.state().workspace.documents[&document_id].revision;
+    assert!(paints_text(&harness, "300") && paints_text(&harness, "400"));
+    assert_eq!(
+        cell_text(
+            harness.state(),
+            document_id,
+            CellAddress { row: 2, column: 0 }
+        ),
+        None,
+        "the preview does not write the cell"
+    );
+
+    send_event(&mut harness, key_event(Key::Escape, egui::Modifiers::NONE));
+    assert!(harness.state().fill_handle_drag.is_none());
+    assert!(!paints_text(&harness, "300") && !paints_text(&harness, "400"));
+    send_batch(
+        &mut harness,
+        [egui::Event::PointerButton {
+            pos: end,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    send_batch(&mut harness, []);
+    assert!(harness.state().pending_structures.is_empty());
+    assert_eq!(
+        harness.state().workspace.documents[&document_id].revision,
+        revision,
+        "releasing after Esc fills nothing"
+    );
+    assert_eq!(
+        cell_text(
+            harness.state(),
+            document_id,
+            CellAddress { row: 2, column: 0 }
+        ),
+        None
     );
 }
