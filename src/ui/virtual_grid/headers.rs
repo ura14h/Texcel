@@ -23,6 +23,20 @@ fn header_text_color(selected: bool, saved: bool, strong: Color32, weak: Color32
     if selected || saved { strong } else { weak }
 }
 
+/// Picks the header fill: the selection's fills first, then the header color inside the
+/// saved range and a fainter one, nearer the sheet's, outside it.
+fn header_fill(active: bool, selected: bool, saved: bool, palette: &GridThemePalette) -> Color32 {
+    if active {
+        palette.active_header_fill
+    } else if selected {
+        palette.selection_fill
+    } else if saved {
+        palette.header_background
+    } else {
+        palette.outside_header_background
+    }
+}
+
 impl GridViewportFrame<'_> {
     /// Draws the visible column headers and records their selection actions.
     pub(super) fn draw_column_headers(
@@ -76,16 +90,11 @@ impl GridViewportFrame<'_> {
                 .selected_ranges
                 .iter()
                 .any(|(start, end)| *column >= start.column && *column <= end.column);
+            let saved_column = *column <= self.extent_end.column;
             header_painter.rect_filled(
                 rect,
                 0.0,
-                if active_column {
-                    self.palette.active_header_fill
-                } else if selected_column {
-                    self.palette.selection_fill
-                } else {
-                    self.palette.header_background
-                },
+                header_fill(active_column, selected_column, saved_column, &self.palette),
             );
             header_painter.rect_stroke(
                 rect,
@@ -95,7 +104,7 @@ impl GridViewportFrame<'_> {
             );
             let header_text_color = header_text_color(
                 active_column || selected_column,
-                *column <= self.extent_end.column,
+                saved_column,
                 self.palette.foreground,
                 self.visuals.weak_text_color(),
             );
@@ -263,16 +272,11 @@ impl GridViewportFrame<'_> {
                 .selected_ranges
                 .iter()
                 .any(|(start, end)| *row >= start.row && *row <= end.row);
+            let saved_row = *row <= self.extent_end.row;
             header_painter.rect_filled(
                 row_header,
                 0.0,
-                if active_row {
-                    self.palette.active_header_fill
-                } else if selected_row {
-                    self.palette.selection_fill
-                } else {
-                    self.palette.header_background
-                },
+                header_fill(active_row, selected_row, saved_row, &self.palette),
             );
             header_painter.rect_stroke(
                 row_header,
@@ -288,7 +292,7 @@ impl GridViewportFrame<'_> {
                 FontId::proportional(grid_font_size(self.grid.layout.scale())),
                 header_text_color(
                     active_row || selected_row,
-                    *row <= self.extent_end.row,
+                    saved_row,
                     self.palette.foreground,
                     self.visuals.weak_text_color(),
                 ),

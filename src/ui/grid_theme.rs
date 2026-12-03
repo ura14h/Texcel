@@ -4,6 +4,8 @@ use eframe::egui::{self, Color32};
 pub(super) struct GridThemePalette {
     pub(super) background: Color32,
     pub(super) header_background: Color32,
+    /// Headers of rows and columns past the saved range: between the header and the sheet.
+    pub(super) outside_header_background: Color32,
     pub(super) active_header_fill: Color32,
     pub(super) foreground: Color32,
     pub(super) grid: Color32,
@@ -38,6 +40,7 @@ impl GridThemePalette {
         Self {
             background,
             header_background,
+            outside_header_background: background.lerp_to_gamma(header_background, 0.5),
             active_header_fill: visuals.selection.bg_fill.gamma_multiply(0.48),
             foreground: if visuals.dark_mode {
                 Color32::from_rgb(226, 228, 232)

@@ -34,6 +34,33 @@ fn label_color(harness: &AppHarness, label: &str) -> Color32 {
         .unwrap_or_else(|| panic!("header label {label} is painted"))
 }
 
+/// Returns the fill painted last under the label that reads exactly `label`.
+fn label_fill(harness: &AppHarness, label: &str) -> Color32 {
+    let shapes = &harness.output().shapes;
+    let (index, position) = shapes
+        .iter()
+        .enumerate()
+        .find_map(|(index, clipped)| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.job.text == label => {
+                Some((index, text.pos + text.galley.rect.center().to_vec2()))
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("header label {label} is painted"));
+    shapes[..index]
+        .iter()
+        .rev()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect)
+                if rect.rect.contains(position) && rect.fill != Color32::TRANSPARENT =>
+            {
+                Some(rect.fill)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("header label {label} has a fill"))
+}
+
 #[test]
 /// Headers inside the saved range are strong, and follow typing and Undo right away.
 fn saved_range_headers_follow_edits_and_undo() {
@@ -50,6 +77,14 @@ fn saved_range_headers_follow_edits_and_undo() {
     let strong = label_color(&harness, "B");
     let weak = label_color(&harness, "D");
     assert_ne!(strong, weak, "saved and unsaved column headers differ");
+    // Past the saved range the header fill is fainter too, for rows and columns alike.
+    let palette = GridThemePalette::from_visuals(&harness.ctx.global_style().visuals);
+    assert_eq!(label_fill(&harness, "B"), palette.header_background);
+    assert_eq!(label_fill(&harness, "D"), palette.outside_header_background);
+    assert_eq!(label_fill(&harness, "2"), palette.header_background);
+    assert_eq!(label_fill(&harness, "4"), palette.outside_header_background);
+    assert_ne!(palette.header_background, palette.outside_header_background);
+    assert_ne!(palette.background, palette.outside_header_background);
     assert_eq!(
         label_color(&harness, "2"),
         strong,
