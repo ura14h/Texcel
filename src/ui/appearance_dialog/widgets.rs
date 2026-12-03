@@ -134,58 +134,6 @@ pub(super) fn theme_selector(ui: &mut egui::Ui, theme: &mut ThemeChoice, languag
         });
 }
 
-/// Keeps each font sample on its own bounded row.
-pub(super) fn font_preview(ui: &mut egui::Ui, language: Language) {
-    egui::Frame::new()
-        .fill(ui.visuals().faint_bg_color)
-        .inner_margin(egui::Margin::symmetric(8, 4))
-        .show(ui, |ui| {
-            let examples = [
-                (
-                    text(language, "settings-preview-regular"),
-                    grid_font_family(false),
-                ),
-                (
-                    text(language, "settings-preview-bold"),
-                    grid_font_family(true),
-                ),
-                (
-                    text(language, "settings-preview-mono"),
-                    grid_mono_font_family(false),
-                ),
-                (
-                    text(language, "settings-preview-mono-bold"),
-                    grid_mono_font_family(true),
-                ),
-            ];
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = visual::SPACE_4;
-                let sample_width = ((ui.available_width() - visual::SPACE_8) / 2.0).max(1.0);
-                for pair in examples.chunks(2) {
-                    ui.horizontal(|ui| {
-                        for (label, family) in pair {
-                            ui.allocate_ui_with_layout(
-                                egui::vec2(sample_width, CHROME_CONTROL_HEIGHT),
-                                egui::Layout::top_down(egui::Align::Min),
-                                |ui| {
-                                    ui.horizontal_centered(|ui| {
-                                        ui.label(label);
-                                        ui.label(
-                                            egui::RichText::new("Aあ12").font(FontId::new(
-                                                visual::BODY_SIZE,
-                                                family.clone(),
-                                            )),
-                                        );
-                                    });
-                                },
-                            );
-                        }
-                    });
-                }
-            });
-        });
-}
-
 /// Keeps menu controls within the same short width as their setting rows.
 pub(super) fn control_width(ui: &egui::Ui) -> f32 {
     ui.available_width().min(SETTINGS_CONTROL_WIDTH)

@@ -186,10 +186,7 @@ pub(super) fn draw_appearance_page(
         sheet_font_row(ui, FontRow::Live, live, families, language);
     });
     settings_row(ui, &text(language, "settings-source-font"), |ui| {
-        ui.vertical(|ui| {
-            sheet_font_row(ui, FontRow::Source, source, families, language);
-            font_preview(ui, language);
-        });
+        sheet_font_row(ui, FontRow::Source, source, families, language);
     });
 
     ui.add_space(visual::SPACE_4);
