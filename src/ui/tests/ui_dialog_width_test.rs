@@ -69,6 +69,20 @@ fn show_dialogs(
     let width = dialog_width(&harness, &text("export-settings-title"));
     each("save-as", &mut harness, width);
 
+    // Copy with Options and Paste Special share Save As's label column and choices.
+    let mut harness = wide_harness(language);
+    harness.state_mut().copy_options_dialog = Some(CopyOptionsDialog::default());
+    harness.step();
+    harness.step();
+    let width = dialog_width(&harness, &text("dialog-copy-options-title"));
+    each("copy-options", &mut harness, width);
+    let mut harness = wide_harness(language);
+    harness.state_mut().paste_special_dialog = Some(crate::clipboard::PasteOptions::default());
+    harness.step();
+    harness.step();
+    let width = dialog_width(&harness, &text("dialog-paste-special-title"));
+    each("paste-special", &mut harness, width);
+
     // CSV import settings with a preview of the chosen delimiter.
     let mut harness = wide_harness(language);
     let document_id = harness.state().workspace.active_document.unwrap();
@@ -168,6 +182,23 @@ fn dialogs_stay_narrow_in_a_wide_window() {
                 width <= limit,
                 "{name} is {width} points wide in {language:?}, more than {limit}"
             );
+            if matches!(name, "save-as" | "copy-options" | "paste-special") {
+                // The choices start just after the label column, not 180 points in.
+                let label = crate::i18n::text(language, "option-format-label");
+                let label_right = harness
+                    .query_all(By::new().label(&label))
+                    .map(|node| node.rect().right())
+                    .fold(f32::NEG_INFINITY, f32::max);
+                let choices_left = harness
+                    .query_all(By::new().role(egui::Role::RadioButton))
+                    .map(|node| node.rect().left())
+                    .fold(f32::INFINITY, f32::min);
+                let gap = choices_left - label_right;
+                assert!(
+                    (16.0..=40.0).contains(&gap),
+                    "{name}'s choices start {gap} points after its labels in {language:?}"
+                );
+            }
             if name == "sort" {
                 // The key row ends with the remove button, inside the actions' right edge.
                 let button_right = |label: &str| {

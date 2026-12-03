@@ -14,9 +14,9 @@ impl TexcelApp {
         let close_key =
             self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Escape, self.edit.composing);
         egui::Modal::new(modal_id).show(ctx, |ui| {
-            // Wide enough for the label-and-control rows shared with Save As.
-            let width = (ctx.content_rect().width() - 40.0).clamp(320.0, 560.0);
-            ui.set_min_width(width.min(480.0));
+            // Wide enough for the longest content choice beside the label column.
+            let width = (ctx.content_rect().width() - 40.0).clamp(320.0, 460.0);
+            ui.set_min_width(width.min(400.0));
             ui.set_max_width(width);
             ui.set_max_height((ctx.content_rect().height() - 40.0).max(200.0));
             visual::dialog_surface(ui, |ui| {
@@ -34,8 +34,14 @@ impl TexcelApp {
                         visual::group_gap(ui);
                         let language = self.language;
                         // Same rows and words as Save As and Paste Special.
-                        appearance_dialog::settings_row(
+                        let label_width = appearance_dialog::option_label_width(
                             ui,
+                            &["option-format-label", "option-content-label"]
+                                .map(|key| text(language, key)),
+                        );
+                        appearance_dialog::option_row(
+                            ui,
+                            label_width,
                             &text(language, "option-format-label"),
                             |ui| {
                                 appearance_dialog::compact_choices(ui);
@@ -54,8 +60,9 @@ impl TexcelApp {
                                 }
                             },
                         );
-                        appearance_dialog::settings_row(
+                        appearance_dialog::option_row(
                             ui,
+                            label_width,
                             &text(language, "option-content-label"),
                             |ui| {
                                 appearance_dialog::compact_choices(ui);

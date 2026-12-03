@@ -42,8 +42,8 @@ impl TexcelApp {
         let cancel_key =
             self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Escape, self.edit.composing);
         egui::Modal::new(modal_id).show(ctx, |ui| {
-            let width = (ctx.content_rect().width() - 40.0).clamp(360.0, 500.0);
-            ui.set_min_width(width.min(480.0));
+            let width = (ctx.content_rect().width() - 40.0).clamp(360.0, 460.0);
+            ui.set_min_width(width.min(400.0));
             ui.set_max_width(width);
             ui.set_max_height((ctx.content_rect().height() - 40.0).max(260.0));
             visual::dialog_surface(ui, |ui| {
@@ -57,9 +57,21 @@ impl TexcelApp {
                     .max_height(body_height)
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
-                        // Labels and controls share the settings dialog's row layout.
-                        appearance_dialog::settings_row(
+                        // Labels sit in one column as wide as the longest of them, as in Copy with Options.
+                        // The label column fits the longest label, shown or not, so the
+                        // choices do not move when the format changes.
+                        let label_width = appearance_dialog::option_label_width(
                             ui,
+                            &[
+                                "option-format-label",
+                                "export-scope-label",
+                                "option-content-label",
+                            ]
+                            .map(|key| context_text(ui.ctx(), key)),
+                        );
+                        appearance_dialog::option_row(
+                            ui,
+                            label_width,
                             &context_text(ui.ctx(), "option-format-label"),
                             |ui| {
                                 appearance_dialog::compact_choices(ui);
@@ -84,8 +96,9 @@ impl TexcelApp {
                             state.options.scope = ExportScope::AllTables;
                         }
                         if state.options.format.is_delimited() {
-                            appearance_dialog::settings_row(
+                            appearance_dialog::option_row(
                                 ui,
+                                label_width,
                                 &context_text(ui.ctx(), "export-scope-label"),
                                 |ui| {
                                     egui::ComboBox::from_id_salt((
@@ -116,8 +129,9 @@ impl TexcelApp {
                             .as_ref()
                             .is_none_or(|intent| intent.allow_formula_results);
                         if allow_formula_results {
-                            appearance_dialog::settings_row(
+                            appearance_dialog::option_row(
                                 ui,
+                                label_width,
                                 &context_text(ui.ctx(), "option-content-label"),
                                 |ui| {
                                     appearance_dialog::compact_choices(ui);

@@ -4,7 +4,7 @@ mod widgets;
 
 use pages::*;
 use widgets::*;
-pub(in crate::ui) use widgets::{compact_choices, settings_row};
+pub(in crate::ui) use widgets::{compact_choices, option_label_width, option_row, settings_row};
 
 const SETTINGS_MAX_WIDTH: f32 = 680.0;
 const SETTINGS_CONTROL_WIDTH: f32 = 360.0;
