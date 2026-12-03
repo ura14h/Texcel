@@ -23,6 +23,17 @@ fn header_text_color(selected: bool, saved: bool, strong: Color32, weak: Color32
     if selected || saved { strong } else { weak }
 }
 
+/// The center of the part of a header inside its clip, so a header that is scrolling out
+/// keeps its label in the middle of what is left of it.
+fn visible_center(header: Rect, clip: Rect) -> Pos2 {
+    let shown = header.intersect(clip);
+    if shown.is_positive() {
+        shown.center()
+    } else {
+        header.center()
+    }
+}
+
 /// Picks the header fill: the selection's fills first, then the header color inside the
 /// saved range and a fainter one, nearer the sheet's, outside it.
 fn header_fill(active: bool, selected: bool, saved: bool, palette: &GridThemePalette) -> Color32 {
@@ -108,8 +119,9 @@ impl GridViewportFrame<'_> {
                 self.palette.foreground,
                 self.visuals.weak_text_color(),
             );
+            // A header partly scrolled out keeps its letter centered in the part still shown.
             header_painter.text(
-                rect.center(),
+                visible_center(rect, header_clip),
                 Align2::CENTER_CENTER,
                 column_name(*column),
                 FontId::proportional(grid_font_size(self.grid.layout.scale())),
@@ -284,9 +296,9 @@ impl GridViewportFrame<'_> {
                 Stroke::new(0.75, self.palette.grid),
                 egui::StrokeKind::Inside,
             );
-            // Row numbers are centered, like the column letters.
+            // Row numbers are centered, like the column letters, in the part still shown.
             header_painter.text(
-                row_header.center(),
+                visible_center(row_header, header_clip),
                 Align2::CENTER_CENTER,
                 (*row + 1).to_string(),
                 FontId::proportional(grid_font_size(self.grid.layout.scale())),

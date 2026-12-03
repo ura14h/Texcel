@@ -116,3 +116,52 @@ fn saved_range_headers_follow_edits_and_undo() {
     assert_eq!(label_color(&harness, "C"), weak);
     assert_eq!(label_color(&harness, "4"), weak);
 }
+
+/// Returns the vertical center of the painted label that reads exactly `label`.
+fn label_center_y(harness: &AppHarness, label: &str) -> f32 {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.job.text == label => {
+                Some(text.pos.y + text.galley.rect.center().y)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("header label {label} is painted"))
+}
+
+#[test]
+/// A row header scrolling out at the top keeps its number in the middle of what is shown:
+/// scrolled by a third of a row, the number moves up by half of that, not all of it.
+fn a_row_number_stays_centered_while_its_row_scrolls_out() {
+    let directory = ScenarioDirectory::new();
+    let path = directory.0.join("scroll.md");
+    fs::write(&path, "| x |\n| --- |\n| x |\n").expect("write the input file");
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    queue_open_and_wait(&mut harness, path);
+    settle(&mut harness, 20);
+    select_cell_by_name_box(&mut harness, "A5");
+    settle(&mut harness, 10);
+    let before = label_center_y(&harness, "1");
+    let document_id = harness.state().workspace.active_document().unwrap().id;
+    let table_id = harness.state().workspace.documents[&document_id].active_table;
+    let shift = 10.0;
+    harness
+        .state_mut()
+        .workspace
+        .documents
+        .get_mut(&document_id)
+        .unwrap()
+        .view_mut(table_id)
+        .unwrap()
+        .scroll
+        .y = shift;
+    settle(&mut harness, 10);
+    let after = label_center_y(&harness, "1");
+    assert!(
+        (before - after - shift / 2.0).abs() < 1.0,
+        "the number moved from {before} to {after}"
+    );
+}
