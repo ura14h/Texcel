@@ -245,7 +245,6 @@ export-scope-label = 対象の表
 export-scope-all = 全ての表
 export-scope-selected = 選択した表
 export-csv-formula-warning = CSVを開くアプリが数式を実行する場合があります。
-export-document-line = 文書: { $name }
 export-choose-destination = 保存先を選ぶ…
 export-continue-save = 続行して保存
 dialog-export-cancelling = キャンセルしています…

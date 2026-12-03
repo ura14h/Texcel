@@ -33,7 +33,6 @@ impl TexcelApp {
         }
         let mut choose_destination = false;
         let mut close = false;
-        let language = self.language;
         let modal_id = Id::unique(egui::IdSalt::new((
             "texcel_save_as_options",
             state.document_id,
@@ -145,11 +144,6 @@ impl TexcelApp {
                                 context_text(ui.ctx(), "export-csv-formula-warning"),
                             );
                         }
-                        ui.label(
-                            Message::new("export-document-line")
-                                .with_text("name", &document_name)
-                                .resolve(language),
-                        );
                     });
                 ui.separator();
                 let responses = visual::dialog_actions(

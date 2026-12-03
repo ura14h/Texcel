@@ -245,7 +245,6 @@ export-scope-label = Table
 export-scope-all = All tables
 export-scope-selected = Selected table
 export-csv-formula-warning = The app receiving this CSV may evaluate formulas.
-export-document-line = Document: { $name }
 export-choose-destination = Choose destination…
 export-continue-save = Continue and save
 dialog-export-cancelling = Cancelling…
