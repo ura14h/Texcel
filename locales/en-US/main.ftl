@@ -169,6 +169,7 @@ grid-cell-a11y-selected = , selected
 grid-cell-a11y-unselected = , not selected
 grid-cell-a11y-editing = , editing
 document-default-name = Untitled
+file-filter-supported = All supported files
 file-filter-csv = CSV files
 file-filter-tsv = TSV files
 file-filter-markdown = Markdown files

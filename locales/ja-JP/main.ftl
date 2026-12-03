@@ -169,6 +169,7 @@ grid-cell-a11y-selected = 、選択中
 grid-cell-a11y-unselected = 、未選択
 grid-cell-a11y-editing = 、編集中
 document-default-name = 無題
+file-filter-supported = 対応するすべてのファイル
 file-filter-csv = CSVファイル
 file-filter-tsv = TSVファイル
 file-filter-markdown = Markdownファイル
