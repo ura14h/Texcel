@@ -33,8 +33,8 @@ pub enum ThemeChoice {
 #[derive(Clone, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SheetFont {
-    /// For live editing, Inter in English and Noto Sans CJK JP in Japanese; for source
-    /// editing, Noto Sans Mono CJK JP. All are bundled.
+    /// For live editing, Noto Sans CJK JP; for source editing, Noto Sans Mono CJK JP. Both
+    /// are bundled.
     #[default]
     Default,
     /// An installed OS font family, by name. The bundled Noto draws the glyphs it lacks.

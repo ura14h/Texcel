@@ -29,16 +29,9 @@ fn ui_and_sheet_fonts_are_set_apart() {
         latin: Some(stand_in_face()),
         ..SystemFonts::default()
     };
-    let families = installed_definitions(SheetFaces::Inter, &system).families;
+    let families = installed_definitions(SheetFaces::Noto, &system).families;
     assert_eq!(families[&ui_font_family(false)][0], "texcel-system-latin");
-    assert_eq!(
-        families[&grid_font_family(false)],
-        [INTER_REGULAR, NOTO_AFTER_SHEET_REGULAR]
-    );
-    assert_eq!(
-        families[&grid_font_family(true)],
-        [INTER_BOLD, NOTO_AFTER_SHEET_BOLD]
-    );
+    assert_eq!(families[&grid_font_family(false)], [NOTO_REGULAR]);
     assert_eq!(families[&grid_mono_font_family(false)], [NOTO_MONO_REGULAR]);
     // The missing OS bold leaves Noto bold first in the UI.
     assert_eq!(families[&ui_font_family(true)][0], NOTO_BOLD);
@@ -69,7 +62,7 @@ fn ui_and_sheet_fonts_are_set_apart() {
 // egui's own fonts are only for the startup message; once Texcel's fonts are installed every
 // family is built from the bundled and OS fonts alone.
 fn egui_default_fonts_are_not_installed() {
-    let definitions = installed_definitions(SheetFaces::Inter, &SystemFonts::default());
+    let definitions = installed_definitions(SheetFaces::Noto, &SystemFonts::default());
     let egui_fonts = egui::FontDefinitions::default()
         .font_data
         .into_keys()
@@ -87,30 +80,6 @@ fn egui_default_fonts_are_not_installed() {
             "{order:?}"
         );
     }
-}
-
-#[test]
-// Inter is one variable file read at two weights, and Noto behind it sits on Inter's baseline.
-fn inter_is_read_at_two_weights_with_noto_on_its_baseline() {
-    let definitions = installed_definitions(SheetFaces::Inter, &SystemFonts::default());
-    let weight = |name: &str| definitions.font_data[name].tweak.coords.clone();
-    assert_eq!(
-        weight(INTER_REGULAR),
-        egui::epaint::text::VariationCoords::new([(b"wght", 400.0)])
-    );
-    assert_eq!(
-        weight(INTER_BOLD),
-        egui::epaint::text::VariationCoords::new([(b"wght", 700.0)])
-    );
-    let noto = include_bytes!("../../assets/fonts/NotoSansCJKjp-Regular.otf").as_slice();
-    let expected = baseline_shift_between((INTER_BYTES, 0), (noto, 0)).expect("metrics");
-    assert_ne!(expected, 0.0);
-    assert_eq!(
-        definitions.font_data[NOTO_AFTER_SHEET_REGULAR]
-            .tweak
-            .y_offset_factor,
-        expected
-    );
 }
 
 #[test]
@@ -184,7 +153,7 @@ fn a_chosen_source_font_becomes_the_sheet_monospace_font() {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        SheetFaces::Inter,
+        SheetFaces::Noto,
         MonoFaces::Os(&chosen),
         &SystemFonts::default(),
     );
@@ -199,5 +168,5 @@ fn a_chosen_source_font_becomes_the_sheet_monospace_font() {
         families[&grid_mono_font_family(true)],
         [SHEET_OS_MONO_BOLD, NOTO_MONO_AFTER_SHEET_BOLD]
     );
-    assert_eq!(families[&grid_font_family(false)][0], INTER_REGULAR);
+    assert_eq!(families[&grid_font_family(false)][0], NOTO_REGULAR);
 }

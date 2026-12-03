@@ -1,7 +1,8 @@
 use super::*;
 use std::fs;
 
-/// The bundled fonts stand in for installed ones: their family names, as fontdb reads them.
+/// The bundled fonts and the tests' Inter stand in for installed ones: their family names,
+/// as fontdb reads them.
 const NOTO: &str = "Noto Sans CJK JP";
 const INTER: &str = "Inter";
 
@@ -14,18 +15,24 @@ fn test_directory(name: &str) -> PathBuf {
     directory
 }
 
-/// Copies bundled fonts into the folder and returns a database of just those files.
+/// Copies fonts into the folder and returns a database of just those files. Inter, a variable
+/// family, is kept with the tests because the app does not bundle it.
 fn database_of(directory: &Path, files: &[&str]) -> fontdb::Database {
     let mut database = fontdb::Database::new();
     for file in files {
         let target = directory.join(file);
+        let folder = if file.starts_with("Inter") {
+            "tests/fonts"
+        } else {
+            "assets/fonts"
+        };
         fs::copy(
             Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("assets/fonts")
+                .join(folder)
                 .join(file),
             &target,
         )
-        .expect("copy a bundled font");
+        .expect("copy a test font");
         database
             .load_font_file(&target)
             .expect("load the copied font");

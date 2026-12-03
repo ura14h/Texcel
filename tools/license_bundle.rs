@@ -211,12 +211,11 @@ fn write_bundle(root: &Path, output: &Path, crates: &[CrateLicense]) -> Result<(
         fs::remove_dir_all(output).map_err(|error| io_error(output, error))?;
     }
     copy(&root.join("LICENSE"), &output.join("LICENSE"))?;
-    for font_license in ["LICENSE-Noto-Sans-CJK.txt", "LICENSE-Inter.txt"] {
-        copy(
-            &root.join("assets/fonts").join(font_license),
-            &output.join("fonts").join(font_license),
-        )?;
-    }
+    let font_license = "LICENSE-Noto-Sans-CJK.txt";
+    copy(
+        &root.join("assets/fonts").join(font_license),
+        &output.join("fonts").join(font_license),
+    )?;
 
     // Copy each crate's files into its own folder, keeping sub-folder names apart.
     let mut missing = Vec::new();

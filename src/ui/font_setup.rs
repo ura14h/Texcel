@@ -1,6 +1,6 @@
 //! Installs two sets of fonts into egui: the UI's, fixed to the OS standard fonts, and the
-//! sheet's, chosen in Settings: the bundled default of the display language or an installed
-//! family. Bundled Noto fonts fill any glyph the first choices lack.
+//! sheet's, chosen in Settings: the bundled Noto default or an installed family. Bundled Noto
+//! fonts fill any glyph the first choices lack.
 
 use super::*;
 use crate::system_fonts::{
@@ -62,7 +62,6 @@ pub(crate) fn ui_mono_font_family(bold: bool) -> FontFamily {
 /// One sheet face egui holds, to tell whether the fonts must be installed again.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum InstalledFace {
-    Inter,
     Noto,
     NotoMono,
     Family(String),
@@ -84,21 +83,15 @@ pub(crate) enum MonoFaces<'a> {
     Os(&'a SheetFontFaces),
 }
 
-/// The sheet's regular text faces as installed: a bundled default or an installed family.
+/// The sheet's regular text faces as installed: the bundled default or an installed family.
 #[derive(Clone, Copy)]
 pub(crate) enum SheetFaces<'a> {
-    /// Inter, the default in English, with Noto for Japanese and other missing glyphs.
-    Inter,
-    /// Noto Sans CJK JP, the default in Japanese.
+    /// Noto Sans CJK JP, the default in every display language.
     Noto,
     /// An installed family chosen in Settings, with Noto for the glyphs it lacks.
     Os(&'a SheetFontFaces),
 }
 
-/// Bundled Inter: one variable file read at two weights.
-const INTER_BYTES: &[u8] = include_bytes!("../../assets/fonts/Inter-Variable.ttf");
-const INTER_REGULAR: &str = "texcel-inter-regular";
-const INTER_BOLD: &str = "texcel-inter-bold";
 const SHEET_OS_REGULAR: &str = "texcel-sheet-os-regular";
 const SHEET_OS_BOLD: &str = "texcel-sheet-os-bold";
 const SHEET_OS_MONO_REGULAR: &str = "texcel-sheet-os-mono-regular";
@@ -212,17 +205,6 @@ fn install_sheet_faces(
     let (regular, bold) = match sheet {
         SheetFaces::Noto => {
             return (vec![NOTO_REGULAR.to_owned()], vec![NOTO_BOLD.to_owned()]);
-        }
-        SheetFaces::Inter => {
-            let weighted = |weight: f32| {
-                let mut data = egui::FontData::from_static(INTER_BYTES);
-                data.tweak.coords = egui::epaint::text::VariationCoords::new([(b"wght", weight)]);
-                data
-            };
-            (
-                (INTER_REGULAR, weighted(400.0), INTER_BYTES, 0),
-                (INTER_BOLD, weighted(700.0), INTER_BYTES, 0),
-            )
         }
         SheetFaces::Os(faces) => {
             // A family without a bold face draws bold text with its regular face.

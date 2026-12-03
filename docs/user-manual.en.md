@@ -293,7 +293,7 @@ Settings… is in the Texcel menu on macOS (Cmd+,) and in the File menu on Windo
 | --- | --- |
 | App language | System, English, 日本語 |
 | Theme | System, Light, Dark |
-| Live Editing font | Default, or one of the fonts installed on the computer, listed in alphabetical order below a line, with its text size in points at 100% zoom in the box to the right. Used for the sheet in Live Editing. Default is Inter when Texcel is shown in English and Noto Sans JP in Japanese; both come with Texcel. Characters a font lacks, such as Japanese in Inter, are drawn with Noto Sans JP |
+| Live Editing font | Default, or one of the fonts installed on the computer, listed in alphabetical order below a line, with its text size in points at 100% zoom in the box to the right. Used for the sheet in Live Editing. Default is Noto Sans JP, which comes with Texcel, in either language. Characters a chosen font lacks, such as Japanese in a Latin font, are drawn with Noto Sans JP |
 | Source Editing font | Default (Noto Sans Mono CJK JP, which comes with Texcel) or one of the installed monospace fonts, with its text size. Used for the sheet in Source Editing, for inline code, and as the unit of column widths. A monospace font without Japanese characters draws them with Noto, so a full-width character is no longer exactly two half-width ones |
 | Show invisible characters | Show spaces, tabs, and line breaks as marks |
 | Minimap width | Wide, Medium, Narrow |

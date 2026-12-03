@@ -539,7 +539,7 @@ fn settings_lists_the_default_fonts_before_the_installed_families() {
     wait_until(&mut harness, |app| app.font_families.is_some());
     let families = harness.state().font_families.clone().unwrap();
     for (default, offered) in [
-        ("Default (Inter)", &families.all),
+        ("Default (Noto Sans JP)", &families.all),
         ("Default (Noto Sans Mono CJK JP)", &families.monospace),
     ] {
         let labels = open_font_list(&mut harness, default);

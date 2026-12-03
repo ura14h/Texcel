@@ -83,18 +83,13 @@ impl TexcelApp {
     }
 
     /// Installs the UI and sheet fonts once the OS fonts are known, and again when a sheet
-    /// font changes, or the display language while live editing uses the default font. A
-    /// chosen family is first looked for on a worker thread; the fonts installed so far stay
+    /// font changes. A chosen family is first looked for on a worker thread; the fonts installed so far stay
     /// until it answers. Until the startup search answers, egui keeps its own fonts.
     pub(super) fn sync_fonts(&mut self, ctx: &egui::Context) {
         if self.system_fonts.is_none() {
             return;
         }
-        let live_default = if self.language == Language::Japanese {
-            InstalledFace::Noto
-        } else {
-            InstalledFace::Inter
-        };
+        let live_default = InstalledFace::Noto;
         let installed = self.installed_sheet_fonts.clone();
         let live = self.wanted_face(&self.live_font.font.clone(), live_default.clone());
         let source = self.wanted_face(&self.source_font.font.clone(), InstalledFace::NotoMono);
@@ -116,11 +111,9 @@ impl TexcelApp {
             _ => None,
         };
         let (live_faces, source_faces) = (faces_of(&wanted.live), faces_of(&wanted.source));
-        let live = match (&wanted.live, &live_faces) {
-            (_, Some(faces)) => SheetFaces::Os(faces),
-            (InstalledFace::Noto, None) => SheetFaces::Noto,
-            _ => SheetFaces::Inter,
-        };
+        let live = live_faces
+            .as_deref()
+            .map_or(SheetFaces::Noto, SheetFaces::Os);
         let source = source_faces
             .as_deref()
             .map_or(MonoFaces::Noto, MonoFaces::Os);

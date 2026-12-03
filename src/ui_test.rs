@@ -325,7 +325,7 @@ fn both_mode_and_markdown_breaks_expand_automatic_row_height() {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        SheetFaces::Inter,
+        SheetFaces::Noto,
         MonoFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );
@@ -1845,10 +1845,10 @@ fn invisible_markers_and_font_fallback_order_are_display_only() {
 }
 
 #[test]
-// The default live editing font follows the display language: Inter in English, Noto Sans JP
-// in Japanese. Source editing's default is Noto Sans Mono in both. A chosen family stays
-// whatever the language, and a family that is not installed shows the default.
-fn sheet_fonts_follow_the_language_and_the_chosen_families() {
+// The default live editing font is Noto Sans JP in either display language, and source
+// editing's default is Noto Sans Mono. A chosen family stays whatever the language, and a
+// family that is not installed shows the default.
+fn sheet_fonts_use_noto_by_default_and_the_chosen_families() {
     let ctx = egui::Context::default();
     let mut app = new_app(&ctx);
     app.system_fonts = Some(crate::system_fonts::SystemFonts::default());
@@ -1860,7 +1860,7 @@ fn sheet_fonts_follow_the_language_and_the_chosen_families() {
         ),
         (
             crate::settings::LanguageChoice::English,
-            InstalledFace::Inter,
+            InstalledFace::Noto,
         ),
     ] {
         app.apply_app_preferences(
@@ -3509,7 +3509,7 @@ fn wrapped_rows_keep_the_view_anchor_and_selected_row_position() {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        SheetFaces::Inter,
+        SheetFaces::Noto,
         MonoFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );

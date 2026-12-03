@@ -54,7 +54,7 @@ fn long_table_cells_wrap_within_the_available_width() {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        SheetFaces::Inter,
+        SheetFaces::Noto,
         MonoFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );
@@ -105,10 +105,20 @@ fn drawn_text_in(
     width: f32,
     layout: MarkdownLayout,
 ) -> (Vec<(String, Rect)>, Rect) {
+    drawn_text_at(markdown, width, layout, 6.0)
+}
+
+/// Draws Markdown at a body size in one layout; returns the text runs and the first table.
+fn drawn_text_at(
+    markdown: &str,
+    width: f32,
+    layout: MarkdownLayout,
+    body_size: f32,
+) -> (Vec<(String, Rect)>, Rect) {
     let ctx = egui::Context::default();
     install_texcel_fonts(
         &ctx,
-        SheetFaces::Inter,
+        SheetFaces::Noto,
         MonoFaces::Noto,
         &crate::system_fonts::SystemFonts::default(),
     );
@@ -120,7 +130,7 @@ fn drawn_text_in(
             ui,
             &blocks,
             MarkdownViewStyle {
-                body_size: 6.0,
+                body_size,
                 table_placeholders: false,
                 fonts: FontRole::Sheet,
                 layout,
@@ -186,12 +196,12 @@ fn many_columns_stay_within_the_available_width() {
 
 #[test]
 // Spaces wrapped lines 1.5 body sizes apart in the document layout, as GitHub does, and
-// leaves the minimap's compact lines at the font's own height.
+// leaves the minimap's compact lines at the font's own height, which is less.
 fn document_layout_spaces_lines_as_github_does() {
     let paragraph = "word ".repeat(40);
     // The paragraph is one text shape; its height is the row count times the line height.
     let paragraph_size = |layout| {
-        let (texts, _) = drawn_text_in(&paragraph, 120.0, layout);
+        let (texts, _) = drawn_text_at(&paragraph, 240.0, layout, 12.0);
         texts
             .into_iter()
             .find(|(text, _)| text.starts_with("word"))
@@ -200,11 +210,11 @@ fn document_layout_spaces_lines_as_github_does() {
     };
     let document = paragraph_size(MarkdownLayout::Document);
     let compact = paragraph_size(MarkdownLayout::Compact);
-    let rows = (document.height() / 9.0).round();
+    let rows = (document.height() / 18.0).round();
     assert!(rows > 1.0, "the paragraph wraps: {document:?}");
     assert!(
-        (document.height() - rows * 9.0).abs() < 0.5,
-        "each line is 1.5 x 6 points: {document:?}"
+        (document.height() - rows * 18.0).abs() < 0.5,
+        "each line is 1.5 x 12 points: {document:?}"
     );
     assert!(
         compact.height() < document.height(),
