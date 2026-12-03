@@ -41,7 +41,7 @@ impl TexcelApp {
             && !self.app_close_has_active_composition()
             && !self.app_close_has_pending_operations();
         let modal_response = egui::Modal::new(modal_id).show(ctx, |ui| {
-            let width = (ctx.content_rect().width() - 40.0).clamp(300.0, 720.0);
+            let width = (ctx.content_rect().width() - 40.0).clamp(300.0, 520.0);
             ui.set_min_width(width.min(480.0));
             ui.set_max_width(width);
             ui.set_max_height((ctx.content_rect().height() - 40.0).max(240.0));

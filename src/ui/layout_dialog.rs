@@ -26,7 +26,7 @@ impl TexcelApp {
             return;
         };
         egui::Modal::new(modal_id).show(ctx, |ui| {
-            let width = (ctx.content_rect().width() - 40.0).clamp(180.0, 520.0);
+            let width = (ctx.content_rect().width() - 40.0).clamp(180.0, 360.0);
             ui.set_min_width(width.min(320.0));
             ui.set_max_width(width);
             visual::dialog_surface(ui, |ui| {

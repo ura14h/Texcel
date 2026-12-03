@@ -47,7 +47,7 @@ impl TexcelApp {
             DataEditKind::RemoveDuplicates => "dialog-data-remove-duplicates-title",
         };
         egui::Modal::new(modal_id).show(ctx, |ui| {
-            let width = (ctx.content_rect().width() - 40.0).clamp(360.0, 760.0);
+            let width = (ctx.content_rect().width() - 40.0).clamp(360.0, 600.0);
             ui.set_min_width(width.min(520.0));
             ui.set_max_width(width);
             ui.set_max_height((ctx.content_rect().height() - 40.0).max(260.0));

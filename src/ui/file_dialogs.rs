@@ -75,8 +75,8 @@ impl TexcelApp {
             self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Escape, self.edit.composing);
         let original_encoding = settings.selected_encoding;
         egui::Modal::new(modal_id).show(ctx, |ui| {
-            let width = (ctx.content_rect().width() - 40.0).clamp(320.0, 760.0);
-            ui.set_min_width(width.min(520.0));
+            let width = (ctx.content_rect().width() - 40.0).clamp(320.0, 500.0);
+            ui.set_min_width(width.min(480.0));
             ui.set_max_width(width);
             ui.set_max_height((ctx.content_rect().height() - 40.0).max(240.0));
             visual::dialog_surface(ui, |ui| {

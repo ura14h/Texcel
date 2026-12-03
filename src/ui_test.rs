@@ -3675,6 +3675,9 @@ mod appearance_visual_tests;
 #[path = "ui/tests/ui_chrome_layout_test.rs"]
 mod chrome_layout_tests;
 #[cfg(test)]
+#[path = "ui/tests/ui_dialog_width_test.rs"]
+mod dialog_width_tests;
+#[cfg(test)]
 #[path = "ui/tests/ui_export_policy_test.rs"]
 mod export_policy_tests;
 #[cfg(test)]

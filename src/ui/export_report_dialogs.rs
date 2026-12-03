@@ -32,8 +32,8 @@ impl TexcelApp {
         let continue_key =
             self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Enter, self.edit.composing);
         egui::Modal::new(modal_id).show(ctx, |ui| {
-            let width = (ctx.content_rect().width() - 40.0).clamp(400.0, 840.0);
-            ui.set_min_width(width.min(600.0));
+            let width = (ctx.content_rect().width() - 40.0).clamp(400.0, 560.0);
+            ui.set_min_width(width.min(520.0));
             ui.set_max_width(width);
             ui.set_max_height((ctx.content_rect().height() - 40.0).max(300.0));
             visual::dialog_surface(ui, |ui| {
@@ -225,8 +225,8 @@ impl TexcelApp {
             self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Escape, self.edit.composing)
                 || self.dialog_key_pressed_in_modal(ctx, modal_id, Key::Enter, self.edit.composing);
         egui::Modal::new(modal_id).show(ctx, |ui| {
-            let width = (ctx.content_rect().width() - 40.0).clamp(400.0, 840.0);
-            ui.set_min_width(width.min(600.0));
+            let width = (ctx.content_rect().width() - 40.0).clamp(400.0, 560.0);
+            ui.set_min_width(width.min(520.0));
             ui.set_max_width(width);
             ui.set_max_height((ctx.content_rect().height() - 40.0).max(300.0));
             visual::dialog_surface(ui, |ui| {
