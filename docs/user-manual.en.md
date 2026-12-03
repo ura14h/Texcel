@@ -125,7 +125,7 @@ Texcel starts with an empty sheet (Table1). You can type into any cell right awa
 | Table tabs | Switch between the tables in the document. **+** adds a table |
 | List | Picks a table from a list. Each entry shows the table name and the content of the filled cell nearest to A1. For a Markdown file you opened, it shows a minimap of the whole file right of the sheet instead. Each table appears as a box with its name; click it to switch to that table |
 | Zoom | The sheet zoom. Click it to choose another zoom |
-| Status bar | A notice when a save, replace, row insertion, or similar command finishes, problems and warnings you need to act on, a Cancel button while work is in progress, and how many cells are selected |
+| Status bar | A notice when a save, replace, row insertion, or similar command finishes, problems and warnings you need to act on, a Cancel button while work is in progress, and how many cells, rows, and columns are selected |
 
 Each window holds one document. New Document and Open… open a new window. If the file is already open, Texcel brings its window to the front instead. A document with unsaved changes is marked in the window title (on macOS, a dot in the close button).
 

@@ -16,7 +16,7 @@ Texcel is written in Rust with [egui](https://github.com/emilk/egui) and runs on
 - **Safe saving.** Files are written to a temporary file and then swapped in. If another app changed the file since you opened it, Texcel asks before overwriting. Unsaved work is restored after a crash.
 - **One window per document**, light and dark themes, English and Japanese UI, and the operating system's standard UI fonts, with bundled Noto Sans CJK fonts filling in for mixed Japanese and English text.
 
-What Texcel keeps and loses for each format is described in [docs/basic-spec.md](docs/basic-spec.md) (section 9).
+What Texcel keeps and loses for each format is described in [docs/basic-spec.md](docs/basic-spec.md) (section 2.5).
 
 ## Building
 

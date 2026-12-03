@@ -10,7 +10,7 @@ On macOS, read Ctrl as Cmd below, except where Control is written out.
 | --- | --- |
 | Name box | The selected cell's address. Type `C12` or `A1:D20` and press Enter to select it |
 | Buttons left of the formula bar | Cancel the entry, confirm it, or insert a function (fx) |
-| Formula bar | The selected cell's source, with formulas and Markdown marks. Click it to edit from that point |
+| Formula bar | The selected cell's content. Live Editing shows its formatting, such as bold; Source Editing shows the source, including formulas and Markdown marks. Click it to edit from that point |
 | Live Editing / Source Editing | Right of the formula bar. Shows the current display mode; click to switch |
 | Table tabs and List | Switch between the tables in the document. **+** adds a table |
 | Zoom | The sheet zoom. Click it to choose another zoom |
@@ -30,7 +30,7 @@ On macOS, read Ctrl as Cmd below, except where Control is written out.
 - Select a cell and type to replace its contents. Japanese input starts the same way.
 - To change the current contents, press F2 or double-click.
 - Enter confirms and moves down; Tab confirms and moves right. Esc cancels the entry.
-- Alt+Enter starts a new line in the cell. In a Markdown document it types `<br>`.
+- Alt+Enter (Option+Return on macOS) starts a new line in the cell. In Live Editing you get a real line break, saved in Markdown as `<br>`; in Source Editing it types `<br>`.
 - Delete or Backspace clears the selected cells.
 
 ## Formulas
@@ -91,7 +91,7 @@ Ctrl+Z undoes and Ctrl+Shift+Z redoes (Ctrl+Y also redoes on Windows). Each docu
 
 ## Search and data tools
 
-- Edit > Search… (Ctrl+F) opens the Find window and Replace… (Ctrl+H, or Cmd+Shift+H on macOS) the Replace window; the sheet stays usable while they are open. Enter moves to the next matching cell and Shift+Enter to the previous one; click a row of Find All to go to that cell. Replace replaces the current cell and moves on; Replace All shows the changes before applying them.
+- Edit > Search… (Ctrl+F) opens the Find window and Replace… (Ctrl+H, or Cmd+Shift+H on macOS) the Replace window; the sheet stays usable while they are open. Enter moves to the next matching cell and Shift+Enter to the previous one; click a row of Find All to go to that cell. Replace replaces the current cell when it matches and moves on; Replace All shows the changes before applying them.
 - The Data menu sorts, trims spaces, splits and joins columns, transposes, and finds or removes duplicate rows. Each of these can be undone in one step.
 
 ## Functions
