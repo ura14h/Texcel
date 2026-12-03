@@ -5,7 +5,9 @@ impl TexcelApp {
     pub(super) fn choose_file_to_open(&mut self) {
         let selected = rfd::FileDialog::new()
             .set_title(text(self.language, "dialog-open-title"))
-            .add_filter(text(self.language, "file-filter-csv-tsv"), &["csv", "tsv"])
+            // CSV and TSV are separate choices, as the save dialog offers them.
+            .add_filter(text(self.language, "file-filter-csv"), &["csv"])
+            .add_filter(text(self.language, "file-filter-tsv"), &["tsv"])
             .add_filter(
                 text(self.language, "file-filter-markdown"),
                 &["md", "markdown"],
