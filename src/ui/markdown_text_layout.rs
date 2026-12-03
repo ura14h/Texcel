@@ -46,7 +46,7 @@ pub(super) fn append_markdown_layout_text(
         format.background = inline_code_background(color);
     }
     if style.link {
-        format.underline = Stroke::new(1.0, color);
+        format.underline = underline_marker(color);
     }
     append_visible_text(job, text, format, show_invisibles, &[]);
 }
@@ -61,6 +61,78 @@ pub(crate) fn strike_marker(color: Color32) -> Stroke {
 // Reports whether a section stroke is the strikethrough marker.
 fn is_strike_marker(stroke: Stroke) -> bool {
     stroke.width == 0.0 && stroke.color != Color32::TRANSPARENT
+}
+
+/// Marks link text as underlined without letting egui draw the line: egui places it at the
+/// bottom of the line box, which Noto makes tall enough that a cell's clip cuts it off.
+/// [`paint_underlines`] draws it just below the baseline instead.
+pub(crate) fn underline_marker(color: Color32) -> Stroke {
+    Stroke::new(0.0, color)
+}
+
+// Reports whether a format carries the underline marker. Invisible marks also keep their
+// colour in a zero-width underline, but their own text colour is transparent.
+fn is_underline_marker(format: &egui::TextFormat) -> bool {
+    format.underline.width == 0.0
+        && format.underline.color != Color32::TRANSPARENT
+        && format.color != Color32::TRANSPARENT
+}
+
+/// Where the underline sits below the baseline, as a share of the font size (Noto's own
+/// underline position is 0.125 em).
+const UNDERLINE_OFFSET: f32 = 0.125;
+
+/// Draws the underline of marked text just below the baseline of its glyphs.
+pub(crate) fn paint_underlines(painter: &egui::Painter, galley: &egui::Galley, galley_pos: Pos2) {
+    let job = &galley.job;
+    if !job
+        .sections
+        .iter()
+        .any(|section| is_underline_marker(&section.format))
+    {
+        return;
+    }
+    let mut sections = GlyphSections::new(job);
+    for placed in &galley.rows {
+        // One underlined run: left, right, lowest line position, line stroke.
+        let mut run: Option<(f32, f32, f32, Stroke)> = None;
+        let finish = |run: Option<(f32, f32, f32, Stroke)>| {
+            if let Some((left, right, y, stroke)) = run {
+                let origin = galley_pos + placed.pos.to_vec2();
+                painter.line_segment(
+                    [
+                        Pos2::new(origin.x + left, origin.y + y),
+                        Pos2::new(origin.x + right, origin.y + y),
+                    ],
+                    stroke,
+                );
+            }
+        };
+        for glyph in &placed.row.glyphs {
+            let format = &job.sections[sections.section_of(glyph)].format;
+            if !is_underline_marker(format) {
+                finish(run.take());
+                continue;
+            }
+            let size = format.font_id.size;
+            let stroke = Stroke::new((size / GRID_TEXT_SIZE).max(1.0), format.underline.color);
+            let y = glyph.pos.y + size * UNDERLINE_OFFSET;
+            match &mut run {
+                Some((_, right, run_y, run_stroke)) if *run_stroke == stroke => {
+                    *right = glyph.max_x();
+                    *run_y = run_y.max(y);
+                }
+                _ => {
+                    finish(run.take());
+                    run = Some((glyph.pos.x, glyph.max_x(), y, stroke));
+                }
+            }
+        }
+        finish(run.take());
+        if placed.ends_with_newline {
+            sections.skip_newline();
+        }
+    }
 }
 
 /// Finds the layout section of each glyph of a galley, visited in order. Glyphs do not

@@ -116,13 +116,12 @@ pub(super) fn show_cell_edit_widget(
     }
 }
 
-// Draws an editor's strikethrough through its drawn glyphs, inside the editor's text area.
+// Draws an editor's strikethroughs and link underlines along its drawn glyphs, inside the
+// editor's text area.
 fn paint_editor_strikethroughs(ui: &egui::Ui, output: &egui::text_edit::TextEditOutput) {
-    paint_strikethroughs(
-        &ui.painter().with_clip_rect(output.text_clip_rect),
-        &output.galley,
-        output.galley_pos,
-    );
+    let painter = ui.painter().with_clip_rect(output.text_clip_rect);
+    paint_strikethroughs(&painter, &output.galley, output.galley_pos);
+    paint_underlines(&painter, &output.galley, output.galley_pos);
 }
 
 /// Returns the tallest the formula bar editor grows before its text scrolls: whole lines
@@ -295,7 +294,7 @@ fn styled_layout_job(
             format.background = inline_code_background(color);
         }
         if link {
-            format.underline = Stroke::new(1.0, color);
+            format.underline = underline_marker(color);
         }
         let piece = &text[byte_start..byte_end];
         // Marks such as `↲` have no glyph in the fonts; they are drawn as lines in their place.

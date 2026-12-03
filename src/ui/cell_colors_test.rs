@@ -31,6 +31,35 @@ fn painted_format(harness: &AppHarness, label: &str) -> egui::TextFormat {
         .unwrap_or_else(|| panic!("{label} is painted"))
 }
 
+/// Returns the line drawn in `color` under the painted text `label`, if that line lies inside
+/// the area its shape may draw in.
+fn underline_under(harness: &AppHarness, label: &str, color: egui::Color32) -> Option<egui::Rect> {
+    let shapes = &harness.output().shapes;
+    let text = shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.job.text == label => {
+                Some(text.visual_bounding_rect())
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{label} is painted"));
+    shapes.iter().find_map(|clipped| match &clipped.shape {
+        egui::Shape::LineSegment { points, stroke }
+            if stroke.color == color
+                && points[0].y == points[1].y
+                && points[0].x <= text.center().x
+                && points[1].x >= text.center().x
+                && points[0].y > text.center().y
+                && clipped.clip_rect.contains(points[0])
+                && clipped.clip_rect.contains(points[1]) =>
+        {
+            Some(egui::Rect::from_two_pos(points[0], points[1]))
+        }
+        _ => None,
+    })
+}
+
 #[test]
 /// Live Editing shows a formula's value in purple without an underline, an error in red, and
 /// a link in blue with an underline; Source Editing shows the formula in the normal colour.
@@ -57,8 +86,12 @@ fn formulas_and_links_have_their_own_colours() {
     assert_eq!(painted_format(&harness, "#DIV/0!").color, palette.error);
     let link = painted_format(&harness, "site");
     assert_eq!(link.color, palette.link);
-    assert_eq!(link.underline.color, palette.link);
-    assert!(link.underline.width > 0.0);
+    // The underline is drawn just below the text, inside the cell. egui's own underline sat
+    // at the bottom of Noto's tall line box, which the cell's clip cut off.
+    assert!(
+        underline_under(&harness, "site", palette.link).is_some(),
+        "the link is underlined inside its cell"
+    );
 
     let ctx = harness.ctx.clone();
     harness.state_mut().set_display_mode(
