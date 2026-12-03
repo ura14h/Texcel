@@ -15,6 +15,16 @@ impl TexcelApp {
         let range = view.selection;
         let (start, end) = range.normalized();
         let selected_ranges = view.selected_ranges().collect::<Vec<_>>();
+        // The sort columns are those of the saved range, named by their first row once.
+        let last_column = document.extent_end(table.id).unwrap_or_default().column;
+        let sort_column_headers = (0..=last_column)
+            .map(|column| {
+                table
+                    .cell(CellAddress { row: 0, column })
+                    .map(|cell| sort_column_header(&cell.input.source_text()))
+                    .unwrap_or_default()
+            })
+            .collect::<Vec<_>>();
         self.data_edit_dialog = Some(DataEditDialogState {
             document_id: document.id,
             table_id: table.id,
@@ -30,10 +40,11 @@ impl TexcelApp {
             destination_column: column_name(end.column.saturating_add(1)),
             overwrite: false,
             sort_keys: vec![SortKeyEditor {
-                column: column_name(start.column),
+                column: start.column.min(last_column),
                 kind: crate::structure::SortValueKind::Text,
                 descending: false,
             }],
+            sort_column_headers,
             preview: None,
             preview_key: None,
             message: None,
@@ -164,15 +175,7 @@ impl TexcelApp {
                 let mut keys = Vec::new();
                 let mut seen = BTreeSet::new();
                 for editor in &state.sort_keys {
-                    let Some(column) = parse_column_index(&editor.column) else {
-                        if let Some(dialog) = self.data_edit_dialog.as_mut() {
-                            dialog.message = Some(
-                                Message::new("dialog-sort-column-invalid")
-                                    .with_text("column", &editor.column),
-                            );
-                        }
-                        return;
-                    };
+                    let column = editor.column;
                     if !seen.insert(column) {
                         if let Some(dialog) = self.data_edit_dialog.as_mut() {
                             dialog.message = Some(Message::new("dialog-sort-duplicate-column"));
@@ -321,5 +324,16 @@ impl TexcelApp {
                 self.status = Some(message);
             }
         }
+    }
+}
+
+/// Shortens a column's first-row text to one line for the sort column list.
+fn sort_column_header(source: &str) -> String {
+    let line = source.split_whitespace().collect::<Vec<_>>().join(" ");
+    let short = line.chars().take(28).collect::<String>();
+    if line.chars().count() > 28 {
+        format!("{short}…")
+    } else {
+        short
     }
 }

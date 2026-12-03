@@ -117,7 +117,8 @@ pub(in crate::ui) enum DataEditKind {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::ui) struct SortKeyEditor {
-    pub(in crate::ui) column: String,
+    /// The sort column, chosen from the table's saved range.
+    pub(in crate::ui) column: usize,
     pub(in crate::ui) kind: crate::structure::SortValueKind,
     pub(in crate::ui) descending: bool,
 }
@@ -134,6 +135,9 @@ pub(in crate::ui) struct DataEditDialogState {
     pub(in crate::ui) destination_column: String,
     pub(in crate::ui) overwrite: bool,
     pub(in crate::ui) sort_keys: Vec<SortKeyEditor>,
+    /// The first row's text of each column in the saved range, which the sort column list
+    /// names its columns with when that row is the header.
+    pub(in crate::ui) sort_column_headers: Vec<String>,
     pub(in crate::ui) preview: Option<crate::structure::PreparedDataEdit>,
     pub(in crate::ui) preview_key: Option<DataEditJobKey>,
     pub(in crate::ui) message: Option<Message>,
@@ -153,6 +157,7 @@ impl DataEditDialogState {
             destination_column: self.destination_column.clone(),
             overwrite: self.overwrite,
             sort_keys: self.sort_keys.clone(),
+            sort_column_headers: self.sort_column_headers.clone(),
             preview: None,
             preview_key: None,
             message: self.message.clone(),

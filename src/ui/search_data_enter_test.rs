@@ -33,13 +33,16 @@ fn wait_for_preview(harness: &mut Harness<'_, TexcelApp>, ready: impl Fn(&Texcel
 
 // Loads a real Markdown table with room for a split preview destination.
 fn split_dialog_harness() -> (Harness<'static, TexcelApp>, DocumentId, TableId) {
-    let directory = crate::ui::tests::TestDirectory::new();
-    let path = directory.0.join("split-preview.md");
-    fs::write(
-        &path,
+    markdown_dialog_harness(
         "| value | part 1 | part 2 |\n| --- | --- | --- |\n| alpha,beta |  |  |\n",
     )
-    .expect("write split preview source");
+}
+
+// Loads a Markdown table and selects A2.
+fn markdown_dialog_harness(markdown: &str) -> (Harness<'static, TexcelApp>, DocumentId, TableId) {
+    let directory = crate::ui::tests::TestDirectory::new();
+    let path = directory.0.join("data-edit.md");
+    fs::write(&path, markdown).expect("write data edit source");
     let mut harness = Harness::builder()
         .with_size([900.0, 620.0])
         .build_eframe(|creation| TexcelApp::new_with_settings_path(creation, None));
@@ -145,4 +148,58 @@ fn data_edit_enter_previews_then_applies_current_result() {
             .input,
         CellInput::Text("beta".to_owned())
     );
+}
+
+// The sort columns are the saved range's columns, named by the header row; a selection
+// past the range starts at its last column, and the chosen column sorts the rows.
+#[test]
+fn sort_columns_come_from_the_saved_range() {
+    let (mut harness, document_id, table_id) =
+        markdown_dialog_harness("| 品名 | 数量 |\n| --- | --- |\n| b | 1 |\n| a | 2 |\n");
+    harness
+        .state_mut()
+        .workspace
+        .documents
+        .get_mut(&document_id)
+        .unwrap()
+        .view_mut(table_id)
+        .unwrap()
+        .set_selection(CellRange::single(CellAddress { row: 1, column: 4 }));
+    harness
+        .state_mut()
+        .start_data_edit_dialog(DataEditKind::SortRows);
+    let dialog = harness.state().data_edit_dialog.as_ref().unwrap();
+    assert_eq!(dialog.sort_column_headers, ["品名", "数量"]);
+    assert_eq!(dialog.sort_keys[0].column, 1);
+
+    harness
+        .state_mut()
+        .data_edit_dialog
+        .as_mut()
+        .unwrap()
+        .sort_keys[0]
+        .column = 0;
+    harness.step();
+    press_enter(&mut harness);
+    wait_for_preview(&mut harness, |app| {
+        app.data_edit_dialog
+            .as_ref()
+            .and_then(|dialog| dialog.preview.as_ref())
+            .is_some_and(|preview| preview.prepared.is_some())
+    });
+    press_enter(&mut harness);
+    let table = harness.state().workspace.documents[&document_id]
+        .tables
+        .iter()
+        .find(|table| table.id == table_id)
+        .unwrap();
+    let first = |row| {
+        table
+            .cell(CellAddress { row, column: 0 })
+            .unwrap()
+            .input
+            .clone()
+    };
+    assert_eq!(first(1), CellInput::Text("a".to_owned()));
+    assert_eq!(first(2), CellInput::Text("b".to_owned()));
 }

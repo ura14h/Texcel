@@ -204,13 +204,19 @@ impl TexcelApp {
                             DataEditKind::TrimWhitespace => (),
                             DataEditKind::DetectDuplicates | DataEditKind::RemoveDuplicates => (),
                             DataEditKind::SortRows => {
-                                if let Some(id) = sort_keys::draw_sort_keys(
+                                let header_row = self
+                                    .workspace
+                                    .documents
+                                    .get(&dialog.document_id)
+                                    .and_then(|document| document.header_row(dialog.table_id))
+                                    .is_some();
+                                sort_keys::draw_sort_keys(
                                     ui,
                                     self.language,
                                     &mut dialog.sort_keys,
-                                ) {
-                                    modal_text_focus = Some(id);
-                                }
+                                    &dialog.sort_column_headers,
+                                    header_row,
+                                );
                             }
                         }
                         if matches!(
