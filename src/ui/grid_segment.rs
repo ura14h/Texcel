@@ -239,11 +239,15 @@ pub(super) fn draw_grid_cell_segment(
                     text: &text,
                     source_override: previewing_edit.then_some(edit.buffer.as_str()),
                     style: &cell_style,
+                    // Live Editing shows a formula's value in purple, and an error in red.
                     color: if calculation_status == Some(CalcStatus::Error) {
                         palette.error
+                    } else if is_formula && display_mode == CellDisplayMode::View {
+                        palette.formula
                     } else {
                         palette.foreground
                     },
+                    link_color: palette.link,
                     background: cell_background,
                     bold: header_bold,
                     markdown: (is_markdown && !is_formula).then_some(CellMarkdown {

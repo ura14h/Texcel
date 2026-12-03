@@ -113,6 +113,7 @@ fn opening_fit_measures_the_header_row_in_bold() {
         CellTextFormat {
             style: &style,
             color: Color32::BLACK,
+            link_color: Color32::BLACK,
             width: f32::INFINITY,
             show_invisibles: false,
             markdown_source: false,

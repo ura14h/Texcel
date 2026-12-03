@@ -303,6 +303,10 @@ mod save_extent_tests;
 mod header_extent_tests;
 
 #[cfg(test)]
+#[path = "ui/cell_colors_test.rs"]
+mod cell_colors_tests;
+
+#[cfg(test)]
 #[path = "ui/formula_structure_test.rs"]
 mod formula_structure_tests;
 

@@ -28,6 +28,8 @@ pub(super) struct CellTextPaint<'a> {
     pub(super) style: &'a CellTextStyle,
     /// The text colour used when the cell style does not set one.
     pub(super) color: Color32,
+    /// The colour of link text.
+    pub(super) link_color: Color32,
     /// The cell's fill, used to blend the markers for text that runs past the edge.
     pub(super) background: Color32,
     pub(super) bold: bool,
@@ -55,6 +57,7 @@ pub(super) fn paint_cell_text(
         source_override,
         style,
         color: fallback_color,
+        link_color,
         background: cell_background,
         bold,
         markdown,
@@ -98,6 +101,7 @@ pub(super) fn paint_cell_text(
                     CellTextFormat {
                         style,
                         color: fallback_color,
+                        link_color,
                         width: rect.width(),
                         show_invisibles,
                         markdown_source: false,
@@ -111,6 +115,7 @@ pub(super) fn paint_cell_text(
                     CellTextFormat {
                         style,
                         color: fallback_color,
+                        link_color,
                         width: rect.width(),
                         show_invisibles,
                         markdown_source: false,
@@ -127,6 +132,7 @@ pub(super) fn paint_cell_text(
             CellTextFormat {
                 style,
                 color: fallback_color,
+                link_color,
                 width: rect.width(),
                 show_invisibles,
                 markdown_source: is_markdown && display_mode == CellDisplayMode::Source,

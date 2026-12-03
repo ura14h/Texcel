@@ -13,6 +13,10 @@ pub(super) struct GridThemePalette {
     pub(super) selection_fill: Color32,
     pub(super) selection: Color32,
     pub(super) error: Color32,
+    /// Text of a cell that holds a formula, in Live Editing: purple, set apart from links.
+    pub(super) formula: Color32,
+    /// Link text, always underlined.
+    pub(super) link: Color32,
 }
 
 impl GridThemePalette {
@@ -49,7 +53,28 @@ impl GridThemePalette {
             selection_fill: visuals.selection.bg_fill.gamma_multiply(0.22),
             selection: visuals.selection.stroke.color,
             error: visuals.error_fg_color,
+            formula: formula_color(visuals.dark_mode),
+            link: link_color(visuals.dark_mode),
         }
+    }
+}
+
+/// The colour of a formula cell's value in Live Editing: purple (not magenta), lighter on a
+/// dark theme, so a calculated value reads apart from typed values and from links.
+pub(super) fn formula_color(dark_mode: bool) -> Color32 {
+    if dark_mode {
+        Color32::from_rgb(196, 154, 240)
+    } else {
+        Color32::from_rgb(112, 48, 160)
+    }
+}
+
+/// The colour of link text: blue, lighter on a dark theme. Links are always underlined.
+pub(crate) fn link_color(dark_mode: bool) -> Color32 {
+    if dark_mode {
+        Color32::from_rgb(110, 170, 255)
+    } else {
+        Color32::from_rgb(5, 99, 193)
     }
 }
 

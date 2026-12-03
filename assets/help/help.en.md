@@ -16,7 +16,7 @@ On macOS, read Ctrl as Cmd below, except where Control is written out.
 | Zoom | The sheet zoom. Click it to choose another zoom |
 | Status bar | Finished work, warnings, and how many cells, rows, and columns are selected |
 
-**Live Editing** shows formula results and Markdown formatting. **Source Editing** shows every cell's source. Ctrl+/ also switches; the document does not change.
+**Live Editing** shows formula results and Markdown formatting. Formula results are purple (errors red) and links are blue and underlined. **Source Editing** shows every cell's source. Ctrl+/ also switches; the document does not change.
 
 ## Selecting and moving
 

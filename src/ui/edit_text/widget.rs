@@ -263,8 +263,9 @@ fn styled_layout_job(
         let byte_start = characters[start].0;
         let byte_end = characters.get(end).map_or(text.len(), |(index, _)| *index);
         let link = style.link.is_some();
+        // Links are blue and underlined, as in the cells.
         let color = if link {
-            Color32::from_rgb(5, 99, 193)
+            super::super::grid_theme::link_color(ui.visuals().dark_mode)
         } else {
             color
         };

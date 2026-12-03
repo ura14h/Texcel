@@ -17,16 +17,13 @@ pub(super) struct MarkdownInlineStyle {
 pub(super) fn append_markdown_layout_text(
     job: &mut egui::text::LayoutJob,
     text: &str,
-    color: Color32,
+    (color, link_color): (Color32, Color32),
     font_size: f32,
     style: MarkdownInlineStyle,
     show_invisibles: bool,
 ) {
-    let color = if style.link {
-        Color32::from_rgb(5, 99, 193)
-    } else {
-        color
-    };
+    // Links are blue and underlined, whatever the cell's text colour.
+    let color = if style.link { link_color } else { color };
     let mut format = egui::TextFormat {
         font_id: FontId::new(
             font_size,
@@ -348,6 +345,8 @@ pub(crate) struct CellTextFormat<'a> {
     pub(crate) style: &'a CellTextStyle,
     /// The colour used when the cell style does not set one.
     pub(crate) color: Color32,
+    /// The colour of link text in Live Editing.
+    pub(crate) link_color: Color32,
     pub(crate) width: f32,
     pub(crate) show_invisibles: bool,
     /// Whether the text is a Markdown cell's source, whose `<br>` tags and space and tab
@@ -372,6 +371,7 @@ pub(crate) fn cell_layout_job(
         show_invisibles,
         markdown_source,
         scale,
+        ..
     } = format;
     let mut job = egui::text::LayoutJob {
         halign: match style.alignment {

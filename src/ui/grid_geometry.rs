@@ -212,6 +212,7 @@ pub(super) fn measure_display_row_height(
                         CellTextFormat {
                             style: &cell_style,
                             color: Color32::BLACK,
+                            link_color: Color32::BLACK,
                             width,
                             show_invisibles,
                             markdown_source: false,
@@ -226,6 +227,7 @@ pub(super) fn measure_display_row_height(
                         CellTextFormat {
                             style: &cell_style,
                             color: Color32::BLACK,
+                            link_color: Color32::BLACK,
                             width,
                             show_invisibles,
                             markdown_source: false,
@@ -239,6 +241,7 @@ pub(super) fn measure_display_row_height(
                     CellTextFormat {
                         style: &cell_style,
                         color: Color32::BLACK,
+                        link_color: Color32::BLACK,
                         width,
                         show_invisibles,
                         markdown_source: false,

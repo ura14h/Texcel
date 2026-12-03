@@ -10,6 +10,7 @@ pub(crate) fn markdown_cell_layout_job(
     let CellTextFormat {
         style,
         color: fallback_color,
+        link_color,
         width,
         show_invisibles,
         scale,
@@ -44,7 +45,7 @@ pub(crate) fn markdown_cell_layout_job(
         append_markdown_layout_text(
             &mut job,
             preview,
-            base_color,
+            (base_color, link_color),
             font_size,
             MarkdownInlineStyle {
                 bold: run.bold,
@@ -60,7 +61,7 @@ pub(crate) fn markdown_cell_layout_job(
         append_markdown_layout_text(
             &mut job,
             "…",
-            base_color,
+            (base_color, link_color),
             font_size,
             MarkdownInlineStyle::default(),
             show_invisibles,

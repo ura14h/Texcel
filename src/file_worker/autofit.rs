@@ -166,6 +166,7 @@ fn measure_table(
                     crate::ui::CellTextFormat {
                         style: &style,
                         color: eframe::egui::Color32::BLACK,
+                        link_color: eframe::egui::Color32::BLACK,
                         width,
                         show_invisibles: request.show_invisibles,
                         // Colour only; measuring does not depend on it.
@@ -181,6 +182,7 @@ fn measure_table(
                     crate::ui::CellTextFormat {
                         style: &style,
                         color: eframe::egui::Color32::BLACK,
+                        link_color: eframe::egui::Color32::BLACK,
                         width,
                         show_invisibles: request.show_invisibles,
                         // Colour only; measuring does not depend on it.

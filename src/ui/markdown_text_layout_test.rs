@@ -7,7 +7,7 @@ fn inline_code_background_tracks_the_cell_text_color() {
     append_markdown_layout_text(
         &mut dark_job,
         "literal",
-        Color32::WHITE,
+        (Color32::WHITE, Color32::BLUE),
         14.0,
         MarkdownInlineStyle {
             code: true,
@@ -24,7 +24,7 @@ fn inline_code_background_tracks_the_cell_text_color() {
     append_markdown_layout_text(
         &mut light_job,
         "literal",
-        Color32::BLACK,
+        (Color32::BLACK, Color32::BLUE),
         14.0,
         MarkdownInlineStyle {
             code: true,
@@ -74,6 +74,7 @@ fn markdown_source_br_tags_are_drawn_faint() {
     let format = |markdown_source| CellTextFormat {
         style: &style,
         color: Color32::BLACK,
+        link_color: Color32::BLUE,
         width: 200.0,
         show_invisibles: false,
         markdown_source,
@@ -101,6 +102,7 @@ fn space_and_tab_references_show_as_faint_marks_in_source() {
     let format = CellTextFormat {
         style: &style,
         color: Color32::BLACK,
+        link_color: Color32::BLUE,
         width: 200.0,
         show_invisibles: false,
         markdown_source: true,

@@ -48,6 +48,7 @@ fn nowrap_multiline_text_marks_width_overflow_without_dropping_lines() {
         CellTextFormat {
             style: &style,
             color: Color32::BLACK,
+            link_color: Color32::BLACK,
             width: bounds.width(),
             show_invisibles: false,
             markdown_source: false,
@@ -126,6 +127,7 @@ fn markdown_galley_uses_the_single_cell_paint_alignment() {
         CellTextFormat {
             style: &style,
             color: Color32::BLACK,
+            link_color: Color32::BLACK,
             width: 112.0,
             show_invisibles: false,
             markdown_source: false,
