@@ -357,6 +357,15 @@ pub(super) fn draw_virtual_grid(
                 (viewport.height() - header_height - frozen_height).max(0.0),
             );
             outcome.page_extent = Some(body_page);
+            // Ctrl+wheel (Cmd+wheel on macOS) or a pinch over the sheet zooms it; egui turns
+            // the wheel into a smooth zoom factor instead of a scroll while the key is down.
+            let zoom = grid_ui.input(|input| input.zoom_delta());
+            if (zoom - 1.0).abs() > f32::EPSILON
+                && grid_ui.rect_contains_pointer(viewport_rect)
+                && let Some(pointer) = grid_ui.input(|input| input.pointer.hover_pos())
+            {
+                outcome.wheel_zoom = Some((zoom, pointer - viewport_rect.min));
+            }
             update_selection_drag(
                 grid_ui,
                 &mut outcome,

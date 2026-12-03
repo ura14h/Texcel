@@ -268,7 +268,7 @@ Notes:
 
 The View menu has these commands. None of them change the file. Text wrapping, frozen panes, column widths, and the choice of Live or Source Editing last only while the document is open and are gone when it closes. Markdown and CSV cannot store them, so Texcel does not record them outside the file either.
 
-- Zoom: Ctrl/Cmd++ and Ctrl/Cmd+− change the sheet zoom in steps of 10%, and Ctrl/Cmd+0 returns to 100%. Click the percentage at the lower right of the window to choose 200%, 100%, 75%, 50%, 25%, or a custom zoom from 10% to 400%. Each window has its own sheet zoom; menus, the formula bar, and dialogs keep their size.
+- Zoom: Ctrl/Cmd++ and Ctrl/Cmd+− change the sheet zoom in steps of 10%, and Ctrl/Cmd+0 returns to 100%. Turning the mouse wheel with Ctrl held (Cmd on macOS) over the sheet zooms smoothly around the pointer. Click the percentage at the lower right of the window to choose 200%, 100%, 75%, 50%, 25%, or a custom zoom from 10% to 400%. Each window has its own sheet zoom; menus, the formula bar, and dialogs keep their size.
 - Text Wrapping: wrap long content or not.
 - Freeze Panes: keep the rows and columns through the selected cell, the rows through the selected row, or the columns through the selected column in view while scrolling.
 - Column Width…: set a column's width in half-width characters (up to two decimal places). A width of 10 holds ten monospace half-width characters.
@@ -350,6 +350,7 @@ On macOS, use Cmd instead of Ctrl, except where Control is written.
 | Live Editing / Source Editing | Ctrl+/ |
 | Add / duplicate a table | Ctrl+Shift+N / D |
 | Zoom in / out / 100% | Ctrl++ / − / 0 |
+| Zoom smoothly | Ctrl+mouse wheel (Cmd+mouse wheel on macOS) |
 | Settings (macOS) | Cmd+, |
 | Minimize (macOS) | Cmd+M |
 

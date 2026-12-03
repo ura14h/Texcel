@@ -165,3 +165,58 @@ fn a_row_number_stays_centered_while_its_row_scrolls_out() {
         "the number moved from {before} to {after}"
     );
 }
+
+#[test]
+/// Ctrl+wheel (Cmd+wheel on macOS) over the sheet zooms it smoothly: steps far smaller than
+/// one percent add up, and the row under the pointer stays where it was.
+fn wheel_with_the_command_key_zooms_around_the_pointer() {
+    let directory = ScenarioDirectory::new();
+    let path = directory.0.join("zoom.md");
+    fs::write(&path, "| x |\n| --- |\n| x |\n").expect("write the input file");
+    let mut harness = scenario_harness(directory.0.join("settings.json"));
+    queue_open_and_wait(&mut harness, path);
+    settle(&mut harness, 20);
+    let before = label_center_y(&harness, "10");
+    let pointer = egui::Pos2::new(300.0, before);
+    let command = command_modifiers(&harness.ctx);
+    // Each step is about a third of a percent, which whole percents alone would lose.
+    for _ in 0..40 {
+        send_batch(
+            &mut harness,
+            [
+                egui::Event::PointerMoved(pointer),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::Vec2::new(0.0, 0.6),
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Unknown,
+                    modifiers: command,
+                },
+            ],
+        );
+    }
+    settle(&mut harness, 20);
+    let zoom = harness.state().sheet_zoom.0;
+    assert!(zoom > 1.08, "the sheet zoomed in to {zoom}");
+    // Row heights are whole pixels at each zoom, so the row may shift by a few pixels,
+    // but it stays under the pointer.
+    let after = label_center_y(&harness, "10");
+    let row_height = label_center_y(&harness, "11") - after;
+    assert!(
+        (after - before).abs() < row_height / 2.0,
+        "row 10 stayed under the pointer: {before} then {after}"
+    );
+    // The wheel without the key scrolls instead and leaves the zoom alone.
+    send_batch(
+        &mut harness,
+        [egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::Vec2::new(0.0, -40.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    settle(&mut harness, 20);
+    assert_eq!(harness.state().sheet_zoom.0, zoom);
+}

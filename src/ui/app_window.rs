@@ -75,6 +75,13 @@ impl TexcelApp {
 
     /// Changes this window's sheet zoom and keeps the same cells at the top left.
     pub(super) fn set_sheet_zoom(&mut self, zoom: f32) {
+        self.set_sheet_zoom_at(zoom, None);
+    }
+
+    /// Changes this window's sheet zoom. With an anchor, the shown table keeps the cell at
+    /// that offset from the sheet's top-left corner in place; other tables keep their top
+    /// left cells.
+    fn set_sheet_zoom_at(&mut self, zoom: f32, anchor: Option<Vec2>) {
         let next = clamp_sheet_zoom(zoom);
         let previous = self.sheet_zoom.0;
         if (next - previous).abs() < f32::EPSILON {
@@ -87,13 +94,34 @@ impl TexcelApp {
             if multi_window && Some(*document_id) != shown_here {
                 continue;
             }
-            for view in document.views.values_mut() {
-                view.scroll.x *= ratio;
-                view.scroll.y *= ratio;
+            let active_table = document.active_table;
+            for (table_id, view) in &mut document.views {
+                // Headers and frozen panes grow with the zoom too, so the point under the
+                // anchor moves by the anchor's offset times the change.
+                let shift = anchor
+                    .filter(|_| Some(*document_id) == shown_here && *table_id == active_table)
+                    .map_or(Vec2::ZERO, |anchor| anchor * (ratio - 1.0));
+                view.scroll.x = (view.scroll.x * ratio + shift.x).max(0.0);
+                view.scroll.y = (view.scroll.y * ratio + shift.y).max(0.0);
             }
         }
         self.sheet_zoom = SheetZoom(next);
         self.request_scroll_to_selection = false;
+    }
+
+    /// Zooms the sheet by a wheel or pinch factor around the pointer. The zoom shown is
+    /// whole percents, so the exact value is kept between frames: small steps add up
+    /// instead of rounding away.
+    pub(super) fn zoom_sheet_by(&mut self, ctx: &egui::Context, factor: f32, anchor: Vec2) {
+        let key = Id::unique(("texcel_sheet_wheel_zoom", ctx.viewport_id()));
+        let current = self.sheet_zoom.0;
+        let exact = ctx
+            .data(|data| data.get_temp::<f32>(key))
+            .filter(|exact| (clamp_sheet_zoom(*exact) - current).abs() < f32::EPSILON)
+            .unwrap_or(current);
+        let next = (exact * factor).clamp(MIN_SHEET_ZOOM, MAX_SHEET_ZOOM);
+        ctx.data_mut(|data| data.insert_temp(key, next));
+        self.set_sheet_zoom_at(next, Some(anchor));
     }
 
     // Handle keyboard shortcuts that change this window's sheet zoom.
