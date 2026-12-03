@@ -372,6 +372,7 @@ dialog-sort-note = キー順で比較します。既定はUnicode文字列順で
 dialog-sort-moved-formulas = 移動した行の数式は参照を相対コピーします。移動しない式と他表の式は参照座標を保ちます。
 dialog-sort-key-order = { $order }番目
 dialog-sort-date-label = 日付（YYYY-MM-DD）
+dialog-sort-ascending = 昇順
 dialog-sort-descending = 降順
 dialog-sort-first-row-header = 先頭行は見出し（並べ替えない）
 dialog-sort-add-key = 並べ替えキーを追加

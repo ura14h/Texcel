@@ -46,8 +46,15 @@ pub(super) fn draw_sort_keys(
                         text(language, "dialog-sort-date-label"),
                     );
                 });
-            ui.checkbox(
+            // The order is one of two choices side by side, ascending first.
+            ui.radio_value(
                 &mut key.descending,
+                false,
+                text(language, "dialog-sort-ascending"),
+            );
+            ui.radio_value(
+                &mut key.descending,
+                true,
                 text(language, "dialog-sort-descending"),
             );
             if sort_key_count > 1 && ui.small_button("−").clicked() {

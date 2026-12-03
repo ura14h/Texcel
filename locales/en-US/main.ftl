@@ -372,6 +372,7 @@ dialog-sort-note = Sort by keys in order. The default is Unicode text order. Cho
 dialog-sort-moved-formulas = Formulas in moved rows copy relative references. Formulas that do not move, and formulas on other tables, keep their reference coordinates.
 dialog-sort-key-order = Key { $order }
 dialog-sort-date-label = Date (YYYY-MM-DD)
+dialog-sort-ascending = Ascending
 dialog-sort-descending = Descending
 dialog-sort-first-row-header = The first row is a header (do not sort it)
 dialog-sort-add-key = Add Sort Key
