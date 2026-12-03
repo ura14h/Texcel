@@ -4,6 +4,8 @@ use super::*;
 mod canvas;
 #[path = "virtual_grid/cells.rs"]
 mod cells;
+#[path = "virtual_grid/edge_fade.rs"]
+mod edge_fade;
 #[path = "virtual_grid/frame.rs"]
 mod frame;
 #[path = "virtual_grid/header_selection.rs"]
@@ -348,6 +350,7 @@ pub(super) fn draw_virtual_grid(
             frame.draw_column_headers(grid_ui, &painter, &mut outcome);
             frame.draw_row_headers(grid_ui, &painter, &mut outcome);
             frame.draw_visible_cells(grid_ui, &painter, &mut outcome);
+            frame.draw_edge_fades(grid_ui, &painter);
             frame.draw_frozen_guides_and_fill(grid_ui, &painter, &mut outcome);
             let body_page = Vec2::new(
                 (viewport.width() - row_header_width - frozen_width).max(0.0),

@@ -89,6 +89,8 @@ pub(super) fn prepare_grid_scrollbars(ui: &mut egui::Ui) {
     spacing.scroll.bar_width = 6.0;
     spacing.scroll.bar_inner_margin = 1.0;
     spacing.scroll.foreground_color = false;
+    // The grid fades its cells itself, away from the headers; egui's fade would cover them.
+    spacing.scroll.fade.strength = 0.0;
 
     let visuals = ui.visuals_mut();
     visuals.extreme_bg_color = palette.background;
