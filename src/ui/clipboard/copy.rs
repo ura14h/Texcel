@@ -177,7 +177,7 @@ impl TexcelApp {
                 visible_matrix.push(visible_row);
             }
             if internal_matrix.is_empty() {
-                self.status = Some(Message::new("status-filtered-copy-rows-empty"));
+                self.status = Some(Message::new("status-copy-rows-empty"));
                 return false;
             }
             internal_ranges.push(internal_matrix);

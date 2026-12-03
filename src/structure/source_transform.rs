@@ -128,7 +128,7 @@ pub(crate) fn transform_source_after(
                     .tables
                     .iter()
                     .find(|table| table.id == table_id)
-                    .ok_or_else(|| Message::new("status-csv-filtered-table-missing"))?;
+                    .ok_or_else(|| Message::new("status-csv-fill-table-missing"))?;
                 let (start, end) = target.normalized();
                 let (seed_start, seed_end) = fill_source.normalized();
                 let changes = (start.row..=end.row)
@@ -170,7 +170,7 @@ pub(crate) fn transform_source_after(
                     .tables
                     .iter()
                     .find(|table| table.id == table_id)
-                    .ok_or_else(|| Message::new("status-markdown-filtered-table-missing"))?;
+                    .ok_or_else(|| Message::new("status-markdown-fill-table-missing"))?;
                 let (start, end) = target.normalized();
                 let (seed_start, seed_end) = source.normalized();
                 let changes = (start.row..=end.row)
