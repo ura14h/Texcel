@@ -178,8 +178,9 @@ impl FontCell {
     #[cfg(feature = "color_fonts")]
     fn has_color_glyph(&self, glyph_id: GlyphId, size: skrifa::instance::Size) -> bool {
         let font_data = self.borrow_dependent();
-        // Texcel patch: a monochrome `EBDT` mask, as in MS Gothic, is not a color glyph.
-        // The color path would fill its outline white and skip the text color.
+        // Texcel patch: a one-bit or grayscale mask bitmap (`EBDT`, or `CBDT` below 32 bits),
+        // as in MS Gothic, is not a color glyph. The color path would fill its outline white
+        // and skip the text color. See vendor/epaint/PATCHES.md.
         font_data.has_color_glyphs
             && (font_data.skrifa.color_glyphs().get(glyph_id).is_some()
                 || font_data
