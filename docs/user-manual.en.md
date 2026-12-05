@@ -387,7 +387,7 @@ To remove the settings too, delete the folder listed in section 14.
 
 ### Resetting the settings
 
-Quit Texcel, then run the script below. It asks whether to delete the settings file (`settings.json` in section 14) and deletes it when you answer `y`. Texcel starts with its default settings the next time. Work kept in the `recovery` folder is not deleted. If Texcel is running, the script stops without deleting anything.
+Quit Texcel, then run the script below. It asks whether to delete the settings file (`settings.json` in section 14). When you answer `y`, it deletes the settings file and the record of fonts (`system-fonts.json`). Texcel starts with its default settings the next time. Work kept in the `recovery` folder is not deleted. If Texcel is running, the script stops without deleting anything.
 
 - macOS: double-click `reset-settings.command` from the zip. It runs in Terminal.
 - Windows: double-click `reset-settings.cmd` from the zip.
