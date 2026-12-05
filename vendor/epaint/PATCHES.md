@@ -100,7 +100,8 @@ on the bold face of a chosen sheet family that has neither a bold face nor a
 weight axis. Its `a_family_without_bold_gets_a_synthetic_bold` test in
 `src/ui/font_setup_test.rs` checks that bold glyphs cover more of the font
 atlas than regular ones while keeping the same advance width; it fails when
-the stroke is not drawn.
+the stroke is not drawn. Bold MS Gothic and MS Mincho were checked on a real Windows
+machine.
 
 ### Upstream
 
