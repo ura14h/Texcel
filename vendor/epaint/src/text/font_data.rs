@@ -25,6 +25,14 @@ pub struct FontData {
 
     /// Tweaks to how this font face is laid out and rendered.
     pub tweak: FontTweak,
+
+    /// Texcel patch: thickens every outline glyph by this fraction of the font size, a
+    /// synthetic bold for a family without a bold face. Advance widths stay the same.
+    /// Kept here rather than in [`FontTweak`], which egui destructures field by field.
+    ///
+    /// Default: `0.0` (off).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub embolden: f32,
 }
 
 impl FontData {
@@ -42,6 +50,7 @@ impl FontData {
             font,
             index,
             tweak: Default::default(),
+            embolden: 0.0,
         }
     }
 
@@ -53,6 +62,11 @@ impl FontData {
 
     pub fn tweak(self, tweak: FontTweak) -> Self {
         Self { tweak, ..self }
+    }
+
+    /// Texcel patch: see [`Self::embolden`](field@Self::embolden).
+    pub fn embolden(self, embolden: f32) -> Self {
+        Self { embolden, ..self }
     }
 
     /// The variation axes of this font, e.g. `wght` (weight) and `wdth` (width).
@@ -115,20 +129,32 @@ impl AsRef<[u8]> for FontData {
 
 impl PartialEq for FontData {
     fn eq(&self, other: &Self) -> bool {
-        let Self { font, index, tweak } = self;
+        let Self {
+            font,
+            index,
+            tweak,
+            embolden,
+        } = self;
         *index == other.index
             && *tweak == other.tweak
+            && *embolden == other.embolden
             && (Arc::ptr_eq(font, &other.font) || self.bytes() == other.bytes())
     }
 }
 
 impl core::fmt::Debug for FontData {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let Self { font, index, tweak } = self;
+        let Self {
+            font,
+            index,
+            tweak,
+            embolden,
+        } = self;
         f.debug_struct("FontData")
             .field("font", &format_args!("{} bytes", (**font).as_ref().len()))
             .field("index", index)
             .field("tweak", tweak)
+            .field("embolden", embolden)
             .finish()
     }
 }

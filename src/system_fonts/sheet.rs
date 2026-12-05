@@ -13,7 +13,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 mod tests;
 
 /// The regular and bold faces of one installed family. Bold is `None` when the family has
-/// no bold face and no weight axis; the regular face then draws bold text too.
+/// no bold face and no weight axis; the regular face, thickened, then draws bold text.
 #[derive(Clone)]
 pub struct SheetFontFaces {
     pub(crate) regular: SystemFont,

@@ -207,7 +207,6 @@ fn install_sheet_faces(
             return (vec![NOTO_REGULAR.to_owned()], vec![NOTO_BOLD.to_owned()]);
         }
         SheetFaces::Os(faces) => {
-            // A family without a bold face draws bold text with its regular face.
             let bold = faces.bold.as_ref().unwrap_or(&faces.regular);
             (
                 (
@@ -218,7 +217,7 @@ fn install_sheet_faces(
                 ),
                 (
                     SHEET_OS_BOLD,
-                    egui_font_data(bold),
+                    bold_font_data(faces),
                     bold.bytes.as_slice(),
                     bold.index,
                 ),
@@ -250,7 +249,6 @@ fn install_mono_faces(
     let noto_regular =
         include_bytes!("../../assets/fonts/NotoSansMonoCJKjp-Regular.otf").as_slice();
     let noto_bold = include_bytes!("../../assets/fonts/NotoSansMonoCJKjp-Bold.otf").as_slice();
-    // A family without a bold face draws bold text with its regular face.
     let bold = faces.bold.as_ref().unwrap_or(&faces.regular);
     (
         add_with_noto(
@@ -267,13 +265,26 @@ fn install_mono_faces(
             definitions,
             (
                 SHEET_OS_MONO_BOLD,
-                egui_font_data(bold),
+                bold_font_data(faces),
                 bold.bytes.as_slice(),
                 bold.index,
             ),
             (NOTO_MONO_AFTER_SHEET_BOLD, noto_bold),
         ),
     )
+}
+
+/// How much a synthetic bold thickens the strokes, as a fraction of the font size. This is
+/// the strength FreeType uses for its synthetic bold.
+pub(super) const SYNTHETIC_BOLD: f32 = 1.0 / 24.0;
+
+/// The bold face of an installed family. A family without a bold face draws bold text with
+/// its regular face, thickened, as the OS does for such fonts.
+fn bold_font_data(faces: &SheetFontFaces) -> egui::FontData {
+    match &faces.bold {
+        Some(bold) => egui_font_data(bold),
+        None => egui_font_data(&faces.regular).embolden(SYNTHETIC_BOLD),
+    }
 }
 
 /// Adds a primary face and a Noto entry moved onto its baseline; returns their order.

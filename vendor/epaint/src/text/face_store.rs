@@ -69,7 +69,8 @@ impl FaceStore {
             Arc::clone(&font_data.font),
             font_data.index,
             font_data.tweak.clone(),
-        )?;
+        )?
+        .with_embolden(font_data.embolden);
         let key = FontFaceKey::new();
         self.by_key.insert(key, font_face);
         self.by_name.insert(name.to_owned(), key);

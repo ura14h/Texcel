@@ -98,6 +98,7 @@ impl FontCell {
         glyph_id: GlyphId,
         bin: SubpixelBin,
         hinting_target: skrifa::outline::Target,
+        embolden: f32,
     ) -> Option<GlyphBitmap> {
         let location: skrifa::instance::LocationRef<'_> = (&metrics.location).into();
 
@@ -144,7 +145,13 @@ impl FontCell {
             Some(())
         })?;
 
-        let bounds = path.control_box().expand();
+        // Texcel patch: a synthetic bold strokes the outline as well as filling it, which
+        // thickens every stem by the stroke width while the advance width stays the same.
+        let stroke_width = f64::from(embolden.max(0.0) * metrics.scale);
+        let bounds = path
+            .control_box()
+            .inflate(stroke_width / 2.0, stroke_width / 2.0)
+            .expand();
         let width = bounds.width() as u16;
         let height = bounds.height() as u16;
         if width == 0 || height == 0 {
@@ -155,6 +162,10 @@ impl FontCell {
         ctx.set_transform(kurbo::Affine::translate((-bounds.x0, -bounds.y0)));
         ctx.set_paint(color::OpaqueColor::<color::Srgb>::WHITE);
         ctx.fill_path(&path);
+        if stroke_width > 0.0 {
+            ctx.set_stroke(kurbo::Stroke::new(stroke_width));
+            ctx.stroke_path(&path);
+        }
         let mut dest = vello_cpu::Pixmap::new(width, height);
         let mut resources = vello_cpu::Resources::new();
         ctx.flush();
@@ -349,6 +360,9 @@ pub struct FontFace {
     tweak: FontTweak,
     subpixel_binning: bool,
 
+    /// Texcel patch: outline thickening as a fraction of the font size (`FontData::embolden`).
+    embolden: f32,
+
     /// The font as seen by `harfrust`, which caches its parsed GSUB/GPOS tables.
     shaper_font: harfrust::Font,
 
@@ -437,6 +451,7 @@ impl FontFace {
             font,
             tweak,
             subpixel_binning,
+            embolden: 0.0,
             shaper_font,
             glyph_id_cache: Default::default(),
             advance_width_cache: Default::default(),
@@ -652,6 +667,11 @@ impl FontFace {
         &self.tweak
     }
 
+    /// Texcel patch: sets the synthetic bold strength from `FontData::embolden`.
+    pub(crate) fn with_embolden(self, embolden: f32) -> Self {
+        Self { embolden, ..self }
+    }
+
     pub(crate) fn shaper_font(&self) -> &harfrust::Font {
         &self.shaper_font
     }
@@ -687,7 +707,7 @@ impl FontFace {
     ) -> Option<GlyphBitmap> {
         let hinting_target = self.tweak.hinting_target.into();
         self.font
-            .rasterize_glyph(metrics, glyph_id, bin, hinting_target)
+            .rasterize_glyph(metrics, glyph_id, bin, hinting_target, self.embolden)
     }
 }
 

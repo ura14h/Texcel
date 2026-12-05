@@ -217,6 +217,69 @@ fn monochrome_bitmap_glyphs_take_the_text_color() {
     assert!(!glyph.is_color, "the glyph takes the text color");
 }
 
+#[test]
+// A chosen family without a bold face draws bold text with its regular face thickened, as the
+// OS does for MS Gothic and the like: the strokes get wider and the advance stays the same. A
+// family with a bold face uses that face as it is.
+fn a_family_without_bold_gets_a_synthetic_bold() {
+    let without_bold = crate::system_fonts::SheetFontFaces {
+        regular: stand_in_face(),
+        bold: None,
+    };
+    let ctx = egui::Context::default();
+    install_texcel_fonts(
+        &ctx,
+        SheetFaces::Os(&without_bold),
+        MonoFaces::Os(&without_bold),
+        &SystemFonts::default(),
+    );
+    let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+    output.textures_delta.clear();
+    let mut galleys = Vec::new();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        for bold in [false, true] {
+            galleys.push(ui.painter().layout_no_wrap(
+                "H".to_owned(),
+                egui::FontId::new(48.0, grid_font_family(bold)),
+                egui::Color32::BLACK,
+            ));
+        }
+    });
+    output.textures_delta.clear();
+    let [regular, bold] = [&galleys[0], &galleys[1]].map(|galley| galley.rows[0].row.glyphs[0]);
+    assert_eq!(bold.advance_width, regular.advance_width);
+    // The ink is the glyph's total coverage in the font atlas, not its box, which only
+    // makes room for the thickening.
+    let atlas = ctx.fonts(|fonts| fonts.image());
+    let ink = |glyph: egui::epaint::text::Glyph| {
+        let [min_x, min_y] = glyph.uv_rect.min.map(usize::from);
+        let [max_x, max_y] = glyph.uv_rect.max.map(usize::from);
+        (min_y..max_y)
+            .flat_map(|y| (min_x..max_x).map(move |x| (x, y)))
+            .map(|(x, y)| u32::from(atlas[(x, y)].a()))
+            .sum::<u32>()
+    };
+    // 48 points thickened by a 24th of the size is 2 pixels wider in every stem.
+    assert!(ink(bold) > ink(regular) * 11 / 10, "bold strokes are wider");
+    let definitions = ctx.fonts(|fonts| fonts.definitions().clone());
+    assert_eq!(definitions.font_data[SHEET_OS_REGULAR].embolden, 0.0);
+    assert_eq!(
+        definitions.font_data[SHEET_OS_BOLD].embolden,
+        SYNTHETIC_BOLD
+    );
+    assert_eq!(
+        definitions.font_data[SHEET_OS_MONO_BOLD].embolden,
+        SYNTHETIC_BOLD
+    );
+
+    let with_bold = crate::system_fonts::SheetFontFaces {
+        regular: stand_in_face(),
+        bold: Some(stand_in_face()),
+    };
+    let definitions = installed_definitions(SheetFaces::Os(&with_bold), &SystemFonts::default());
+    assert_eq!(definitions.font_data[SHEET_OS_BOLD].embolden, 0.0);
+}
+
 /// Inter with a one-bit `EBLC`/`EBDT` strike for `H`, like the embedded bitmaps of MS Gothic.
 fn inter_with_monochrome_bitmap() -> Vec<u8> {
     use skrifa::MetadataProvider as _;

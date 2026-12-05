@@ -464,9 +464,10 @@ IME compositionはDocumentId、TableId、編集session、TextEdit IDで特定し
 | --- | --- | --- |
 | ライブ編集・Default | ライブ編集のセル・エディター・数式バー | Noto Sans CJK JPを日本語・英数字ともに最優先 |
 | ソース編集・Default | ソース編集のセル・エディター・数式バー、インラインコード、列幅の単位 | Noto Sans Mono CJK JP |
-| Family | それぞれの場所 | 選んだファミリーの400に近い面と700に近い面（太字の面がなく太さの軸を持てばその軸で700、どちらもなければ通常の面で太字も描く）、ないものはNoto Sans CJK JP（ソース編集ではNoto Sans Mono CJK JP。選んだ面のベースラインに合わせる） |
+| Family | それぞれの場所 | 選んだファミリーの400に近い面と700に近い面（太字の面がなく太さの軸を持てばその軸で700、どちらもなければ通常の面を太らせた疑似太字）、ないものはNoto Sans CJK JP（ソース編集ではNoto Sans Mono CJK JP。選んだ面のベースラインに合わせる） |
 
 - ライブ編集の `Default` は表示言語によらず同梱のNoto Sans CJK JPとする。欧文用のフォントを別に同梱しないのは、アプリの大きさを抑えるためで、欧文の字形はOSのフォントから選べる。
+- 疑似太字は、字形の輪郭の内外に文字サイズの1/24の幅の線を重ねて描く（FreeTypeの疑似太字と同じ強さ）。送り幅は通常の面のままとし、太字で列幅や折り返しが変わらないようにする。MSゴシック・MS明朝のように太字の面を持たないフォントでも、OSのほかのアプリと同じく太字が区別できるためである。eguiに疑似太字の機能がないため、`vendor/epaint` に局所修正を加える（§11）。
 - ソース編集の既定をNoto Sans Mono CJK JPにするのは、1つのフォントで全角が半角のちょうど2倍になり、列幅の単位（等幅フォントの半角1文字）との関係が崩れないためである。和文のない等幅フォントを選ぶと、和文はNotoで補うため、この関係は保たれない。列幅は文字数で持ち、単位の幅はソース編集のフォントの `0` の幅を測って求めるので、フォントを替えると列の表示幅も追従する。
 - Notoの日本語版は日本語とBasic Latinを含む [16]。日本語用フォントを末尾に追加するだけでは英数字が別フォントのままなので、既定では各ファミリーの先頭に置く。eguiの `FontDefinitions` の優先順位と `Context::set_fonts` を使う [15]。不足するグリフだけ、登録済みの代替フォントへ固定順でフォールバックする。
 
@@ -950,6 +951,7 @@ Texcel本体のコードはMITライセンスとし、`vendor/` の3ライブラ
 | IronCalc | 行・列削除で範囲参照を残った行・列へ縮める | 固定版は範囲の端点を別々に動かし、端の行を消すと範囲全体が `#REF!` になる。全行または全列を消したときだけ `#REF!` にする |
 | umya-spreadsheet | インライン文字列の複数runと空の `<t/>` を保持 | 後のrunが前のrunを上書きし、空文字と空セルを区別できない |
 | umya-spreadsheet | ペインの `topLeftCell` と行の `ht` 属性の有無を既定値と区別する | 固定枠の位置と行高の指定有無を正しく読み取り、取込報告に使う |
+| epaint | 字形を太らせる疑似太字（`FontData::embolden`） | eguiに太字の面がないフォントで太字を描く手段がない |
 | epaint | 1ビット・グレーの埋め込みビットマップ（`EBDT`、32ビット未満の `CBDT`）を持つ字形をカラーグリフとして扱わない | 固定版はMSゴシック・MS明朝などの字形を絵文字と同じ経路で白く塗り、文字色を付けないため、明るい背景のシートで文字が見えなくなる |
 
 ## 12. 確認の範囲と未確認事項
@@ -960,7 +962,7 @@ Texcel本体のコードはMITライセンスとし、`vendor/` の3ライブラ
 | --- | --- | --- |
 | 自動テスト | egui_kittestによる本番 `TexcelApp` の操作回帰、形式アダプター、数式、保存失敗、Undo、翻訳キーの日英一致、macOSでのGPU描画を伴う画像比較（WGPUの使える環境で `--ignored` を付けて実行） | Windows・LinuxでのGPU描画を伴う画像比較 |
 | macOS | arm64とx86_64のrelease build、`lipo` によるUniversal Binaryの `.app` の作成とアドホック署名、arm64での起動・終了、複数ウィンドウ、最近使ったファイル、x86_64版がRosetta 2上で起動直後に異常終了しないこと、設定を初期化するスクリプト（macOS用とLinux用）が一時的なホームフォルダで設定ファイルとOSフォントの記録だけを削除し退避データを残すこと、OSのフォント（SFとヒラギノ角ゴシックW3・W6）の検出と `system-fonts.json` への記録、それらのフォントでのシートと設定画面の描画と和文のベースライン合わせ（オフスクリーンの描画で確認）、実機の日本語IMEによる連続入力、Dockのアイコンへドロップしたファイルが開くこと、Intel Mac実機での起動・描画・操作、ライブ編集の書式付きセル編集での実機の日本語IME入力と見た目、フォントの探索が0.3秒を超えたときの起動中のウィンドウと文書ウィンドウへの切り替え、OSのフォントでの実ウィンドウの見た目 | VoiceOver |
-| Windows・Linux | パッケージ用スクリプトとWindowsリソースの生成手順、macOS上の `package-windows.sh` による `x86_64-pc-windows-gnu` のrelease buildと `Texcel.exe` の生成、その `Texcel.exe` のWindows実機での起動と、ウィンドウへドロップしたMarkdown・XLSXの読み込みで異常終了しないこと、読み込みで開いた新しいウィンドウでのネイティブメニューとショートカットの操作、Windows実機の日本語IMEによる入力、Windows実機でのDPI、ライブ編集の書式付きセル編集での実機の日本語IME入力と見た目、設定を初期化する `reset-settings.cmd` の実行、WindowsでのOSのフォント（Segoe UI・Yu Gothic UI）の検出と描画・ベースライン合わせ、埋め込みビットマップを持つフォント（MSゴシック・MS明朝）を選んだシートのWindows実機での描画 | Windows実機でメニューバーが適用中のテーマに従うこと、Linuxのビルドとパッケージの実行、Linux実機の日本語IME入力、LinuxでのOSのフォント（fontconfigのsans-serif）の検出と描画・ベースライン合わせ |
+| Windows・Linux | パッケージ用スクリプトとWindowsリソースの生成手順、macOS上の `package-windows.sh` による `x86_64-pc-windows-gnu` のrelease buildと `Texcel.exe` の生成、その `Texcel.exe` のWindows実機での起動と、ウィンドウへドロップしたMarkdown・XLSXの読み込みで異常終了しないこと、読み込みで開いた新しいウィンドウでのネイティブメニューとショートカットの操作、Windows実機の日本語IMEによる入力、Windows実機でのDPI、ライブ編集の書式付きセル編集での実機の日本語IME入力と見た目、設定を初期化する `reset-settings.cmd` の実行、WindowsでのOSのフォント（Segoe UI・Yu Gothic UI）の検出と描画・ベースライン合わせ、埋め込みビットマップを持つフォント（MSゴシック・MS明朝）を選んだシートのWindows実機での描画 | Windows実機でメニューバーが適用中のテーマに従うこと、Windows実機での疑似太字の見た目、Linuxのビルドとパッケージの実行、Linux実機の日本語IME入力、LinuxでのOSのフォント（fontconfigのsans-serif）の検出と描画・ベースライン合わせ |
 | 互換性 | `samples/` の入力によるCSV・Markdownのバイト保持とXLSX・ODS・HTMLの取り込み | Excel実機で作成した多様なブック、LibreOffice・Google Sheetsなどが書き出した多様なODS、XLSXの全仕様、全Excel関数 |
 | クリップボード | Texcel内のコピーと貼り付け（数式の相対参照の移動）、切り取りの移動と他セルの参照の追従、そのUndo、テキストとして・文字列として貼り付け（egui_kittestで本番 `TexcelApp` を操作し、テストごとの代わりのクリップボードを使う）、macOS実機でシステムクリップボードを通したTexcel内のコピーと貼り付け、Excel・Google Sheets・ブラウザとの相互の貼り付け、別に起動したTexcel間の貼り付け、WindowsのCRLFとCF_HTML、点線表示の実画面での見え方 | LinuxのX11・Wayland |
 

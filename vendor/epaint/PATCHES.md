@@ -3,9 +3,9 @@
 This directory holds the `epaint` 0.38.0 source from crates.io, part of
 [egui](https://github.com/emilk/egui). The crate package carries no license
 file; its `Cargo.toml` states `MIT OR Apache-2.0`. Texcel selects this copy
-through `[patch.crates-io]` in the root `Cargo.toml`. The change below is
+through `[patch.crates-io]` in the root `Cargo.toml`. The changes below are
 offered under the same license as this crate (MIT OR Apache-2.0), not under
-Texcel's MIT license, and is marked with a `Texcel patch` comment in the source.
+Texcel's MIT license, and are marked with `Texcel patch` comments in the source.
 
 ## Monochrome embedded bitmaps are not color glyphs
 
@@ -69,3 +69,40 @@ branch, and no egui issue reports it. When updating egui, check whether
 `has_color_glyph` (or its replacement) still accepts `Mask` bitmaps; if it no
 longer does, drop this copy and its `[patch.crates-io]` entry, and keep the
 test.
+
+## Synthetic bold
+
+### Why
+
+A font family with no bold face and no `wght` axis, such as MS Gothic or MS
+Mincho, has no way to draw bold text in egui: epaint has no synthetic bold, so
+Texcel drew bold cells with the regular face and they looked the same as the
+rest. Other Windows apps show such fonts in bold because GDI and DirectWrite
+thicken the glyphs themselves.
+
+### Change
+
+- `FontData` has a new field `embolden: f32` (default `0.0`) and a builder
+  method of the same name. It is the stroke width added around every outline
+  glyph, as a fraction of the font size. It lives in `FontData` rather than in
+  `FontTweak` because egui 0.38.0 destructures `FontTweak` field by field in its
+  font tweak UI (`egui/src/style/text_style.rs`), so a new `FontTweak` field
+  would break egui's build. `PartialEq` and `Debug` for `FontData` include it.
+- `FaceStore::install` (`src/text/face_store.rs`) passes it to the new
+  `FontFace::with_embolden`. `FontFace::new` keeps its public signature.
+- `FontCell::rasterize_glyph` (`src/text/font_face.rs`) strokes the outline
+  with that width after filling it, and widens the glyph bitmap by half the
+  width on each side to make room. Advance widths, metrics, and the color glyph
+  path are unchanged.
+
+Texcel sets `embolden` to 1/24 of the font size (the strength FreeType uses)
+on the bold face of a chosen sheet family that has neither a bold face nor a
+weight axis. Its `a_family_without_bold_gets_a_synthetic_bold` test in
+`src/ui/font_setup_test.rs` checks that bold glyphs cover more of the font
+atlas than regular ones while keeping the same advance width; it fails when
+the stroke is not drawn.
+
+### Upstream
+
+egui has no synthetic bold as of 0.38.0. If a later version adds one, use it
+and drop this change.
