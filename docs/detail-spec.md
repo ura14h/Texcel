@@ -938,9 +938,9 @@ CSVへの部分保存：
 
 ## 11. 依存ライブラリの局所変更
 
-IronCalc 0.9.1とumya-spreadsheet 3.1.1は `vendor/` に固定版のソースを置き、`Cargo.toml` の `[patch.crates-io]` で差し替える。変更は採用ライブラリの公開構造の範囲に限り、独自パーサーや追加エンジンを加えない。各変更の内容は `vendor/*/PATCHES.md` に記す。
+IronCalc 0.9.1、umya-spreadsheet 3.1.1、eguiの描画部分であるepaint 0.38.0は `vendor/` に固定版のソースを置き、`Cargo.toml` の `[patch.crates-io]` で差し替える。変更は採用ライブラリの公開構造の範囲に限り、独自パーサーや追加エンジンを加えない。各変更の内容は `vendor/*/PATCHES.md` に記す。
 
-Texcel本体のコードはMITライセンスとし、`vendor/` の2ライブラリ、同梱フォント、その他の依存クレートは元のライセンスのままとする。`vendor/` への変更は、変更先ライブラリと同じライセンスで提供する。配布用スクリプトは `texcel-licenses` を実行し、その対象OSのリリースに組み込まれる全クレートのライセンス・通知・パッチの各ファイルと、Texcelの `LICENSE`、Notoフォントのライセンスを `licenses` フォルダへ同梱する。パッケージにライセンスファイルがないクレートには、`Cargo.toml` のライセンス表記と作者を記した注記を作り、MITとApache-2.0の標準文を共通フォルダに置く。対象OSのリリースに組み込まれるクレートがBoost Software License 1.0の標準文を同梱している場合は、その本文（題名から後）も共通フォルダに置き、BSL-1.0だけを示すクレート（Windowsの`clipboard-win`など）をこれで補う。共通フォルダの標準文のどれも選べないのにライセンスファイルがないクレートがあれば、同梱を失敗とする。一覧は [README](../README.md#license) に記す。
+Texcel本体のコードはMITライセンスとし、`vendor/` の3ライブラリ、同梱フォント、その他の依存クレートは元のライセンスのままとする。`vendor/` への変更は、変更先ライブラリと同じライセンスで提供する。配布用スクリプトは `texcel-licenses` を実行し、その対象OSのリリースに組み込まれる全クレートのライセンス・通知・パッチの各ファイルと、Texcelの `LICENSE`、Notoフォントのライセンスを `licenses` フォルダへ同梱する。パッケージにライセンスファイルがないクレート（`vendor/` のクレートで `PATCHES.md` しかないものを含む）には、`Cargo.toml` のライセンス表記と作者を記した注記を作り、MITとApache-2.0の標準文を共通フォルダに置く。対象OSのリリースに組み込まれるクレートがBoost Software License 1.0の標準文を同梱している場合は、その本文（題名から後）も共通フォルダに置き、BSL-1.0だけを示すクレート（Windowsの`clipboard-win`など）をこれで補う。共通フォルダの標準文のどれも選べないのにライセンスファイルがないクレートがあれば、同梱を失敗とする。一覧は [README](../README.md#license) に記す。
 
 | ライブラリ | 変更 | 理由 |
 | --- | --- | --- |
@@ -949,6 +949,7 @@ Texcel本体のコードはMITライセンスとし、`vendor/` の2ライブラ
 | IronCalc | 行・列削除で範囲参照を残った行・列へ縮める | 固定版は範囲の端点を別々に動かし、端の行を消すと範囲全体が `#REF!` になる。全行または全列を消したときだけ `#REF!` にする |
 | umya-spreadsheet | インライン文字列の複数runと空の `<t/>` を保持 | 後のrunが前のrunを上書きし、空文字と空セルを区別できない |
 | umya-spreadsheet | ペインの `topLeftCell` と行の `ht` 属性の有無を既定値と区別する | 固定枠の位置と行高の指定有無を正しく読み取り、取込報告に使う |
+| epaint | 1ビット・グレーの埋め込みビットマップ（`EBDT`）を持つ字形をカラーグリフとして扱わない | 固定版はMSゴシック・MS明朝などの字形を絵文字と同じ経路で白く塗り、文字色を付けないため、明るい背景のシートで文字が見えなくなる |
 
 ## 12. 確認の範囲と未確認事項
 
@@ -958,7 +959,7 @@ Texcel本体のコードはMITライセンスとし、`vendor/` の2ライブラ
 | --- | --- | --- |
 | 自動テスト | egui_kittestによる本番 `TexcelApp` の操作回帰、形式アダプター、数式、保存失敗、Undo、翻訳キーの日英一致、macOSでのGPU描画を伴う画像比較（WGPUの使える環境で `--ignored` を付けて実行） | Windows・LinuxでのGPU描画を伴う画像比較 |
 | macOS | arm64とx86_64のrelease build、`lipo` によるUniversal Binaryの `.app` の作成とアドホック署名、arm64での起動・終了、複数ウィンドウ、最近使ったファイル、x86_64版がRosetta 2上で起動直後に異常終了しないこと、設定を初期化するスクリプト（macOS用とLinux用）が一時的なホームフォルダで設定ファイルとOSフォントの記録だけを削除し退避データを残すこと、OSのフォント（SFとヒラギノ角ゴシックW3・W6）の検出と `system-fonts.json` への記録、それらのフォントでのシートと設定画面の描画と和文のベースライン合わせ（オフスクリーンの描画で確認）、実機の日本語IMEによる連続入力、Dockのアイコンへドロップしたファイルが開くこと、Intel Mac実機での起動・描画・操作、ライブ編集の書式付きセル編集での実機の日本語IME入力と見た目、フォントの探索が0.3秒を超えたときの起動中のウィンドウと文書ウィンドウへの切り替え、OSのフォントでの実ウィンドウの見た目 | VoiceOver |
-| Windows・Linux | パッケージ用スクリプトとWindowsリソースの生成手順、macOS上の `package-windows.sh` による `x86_64-pc-windows-gnu` のrelease buildと `Texcel.exe` の生成、その `Texcel.exe` のWindows実機での起動と、ウィンドウへドロップしたMarkdown・XLSXの読み込みで異常終了しないこと、読み込みで開いた新しいウィンドウでのネイティブメニューとショートカットの操作、Windows実機の日本語IMEによる入力、Windows実機でのDPI、ライブ編集の書式付きセル編集での実機の日本語IME入力と見た目、設定を初期化する `reset-settings.cmd` の実行、WindowsでのOSのフォント（Segoe UI・Yu Gothic UI）の検出と描画・ベースライン合わせ | Linuxのビルドとパッケージの実行、Linux実機の日本語IME入力、LinuxでのOSのフォント（fontconfigのsans-serif）の検出と描画・ベースライン合わせ |
+| Windows・Linux | パッケージ用スクリプトとWindowsリソースの生成手順、macOS上の `package-windows.sh` による `x86_64-pc-windows-gnu` のrelease buildと `Texcel.exe` の生成、その `Texcel.exe` のWindows実機での起動と、ウィンドウへドロップしたMarkdown・XLSXの読み込みで異常終了しないこと、読み込みで開いた新しいウィンドウでのネイティブメニューとショートカットの操作、Windows実機の日本語IMEによる入力、Windows実機でのDPI、ライブ編集の書式付きセル編集での実機の日本語IME入力と見た目、設定を初期化する `reset-settings.cmd` の実行、WindowsでのOSのフォント（Segoe UI・Yu Gothic UI）の検出と描画・ベースライン合わせ | 埋め込みビットマップを持つフォント（MSゴシック・MS明朝など）を選んだシートのWindows実機での描画、Linuxのビルドとパッケージの実行、Linux実機の日本語IME入力、LinuxでのOSのフォント（fontconfigのsans-serif）の検出と描画・ベースライン合わせ |
 | 互換性 | `samples/` の入力によるCSV・Markdownのバイト保持とXLSX・ODS・HTMLの取り込み | Excel実機で作成した多様なブック、LibreOffice・Google Sheetsなどが書き出した多様なODS、XLSXの全仕様、全Excel関数 |
 | クリップボード | Texcel内のコピーと貼り付け（数式の相対参照の移動）、切り取りの移動と他セルの参照の追従、そのUndo、テキストとして・文字列として貼り付け（egui_kittestで本番 `TexcelApp` を操作し、テストごとの代わりのクリップボードを使う）、macOS実機でシステムクリップボードを通したTexcel内のコピーと貼り付け、Excel・Google Sheets・ブラウザとの相互の貼り付け、別に起動したTexcel間の貼り付け、WindowsのCRLFとCF_HTML、点線表示の実画面での見え方 | LinuxのX11・Wayland |
 

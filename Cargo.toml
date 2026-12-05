@@ -65,5 +65,6 @@ egui_kittest = { version = "=0.38.0", features = ["eframe", "wgpu"] }
 fluent-syntax = "=0.12.0"
 
 [patch.crates-io]
+epaint = { path = "vendor/epaint" }
 ironcalc_base = { path = "vendor/ironcalc_base" }
 umya-spreadsheet = { path = "vendor/umya-spreadsheet" }

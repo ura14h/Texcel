@@ -51,6 +51,18 @@ fn license_names_match_common_spellings_only() {
     }
 }
 
+// Checks that a vendored crate whose only file is Texcel's patch notes still counts as having
+// no license file, so its bundle gets the note that points to the standard texts.
+#[test]
+fn patch_notes_alone_are_not_license_text() {
+    assert!(!has_license_text(&[]));
+    assert!(!has_license_text(&[PathBuf::from("/v/epaint/PATCHES.md")]));
+    assert!(has_license_text(&[
+        PathBuf::from("/v/ironcalc_base/LICENSE-MIT"),
+        PathBuf::from("/v/ironcalc_base/PATCHES.md"),
+    ]));
+}
+
 // Checks that files from a license sub-folder keep that folder in their bundled name.
 #[test]
 fn bundled_names_keep_license_subfolders_apart() {

@@ -192,6 +192,18 @@ fn matching_files(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// Tells whether a crate's files hold license text. Texcel's own patch notes in a vendored
+/// copy do not, so a crate published without a license file still gets its note.
+fn has_license_text(files: &[PathBuf]) -> bool {
+    files.iter().any(|file| {
+        !file.file_name().is_some_and(|name| {
+            name.to_string_lossy()
+                .to_ascii_uppercase()
+                .starts_with("PATCHES")
+        })
+    })
+}
+
 /// Matches names such as LICENSE-MIT, COPYING.txt, NOTICE, or OFL.txt.
 fn is_license_name(path: &Path) -> bool {
     let name = path
@@ -226,7 +238,7 @@ fn write_bundle(root: &Path, output: &Path, crates: &[CrateLicense]) -> Result<(
         for file in &item.files {
             copy(file, &folder.join(bundled_name(file)))?;
         }
-        if item.files.is_empty() {
+        if !has_license_text(&item.files) {
             write_text(&folder.join("LICENSE-NOTE.txt"), &missing_note(item))?;
             missing.push(item);
         }

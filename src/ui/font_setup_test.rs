@@ -170,3 +170,139 @@ fn a_chosen_source_font_becomes_the_sheet_monospace_font() {
     );
     assert_eq!(families[&grid_font_family(false)][0], NOTO_REGULAR);
 }
+
+#[test]
+// A sheet font with one-bit embedded bitmaps, as MS Gothic and MS Mincho have, is drawn from
+// its outlines in the text color. epaint took such glyphs for color emoji and drew them white.
+fn monochrome_bitmap_glyphs_take_the_text_color() {
+    use skrifa::MetadataProvider as _;
+    let bytes = inter_with_monochrome_bitmap();
+    let font = skrifa::FontRef::new(&bytes).expect("the font parses");
+    let glyph_id = font.charmap().map('H').expect("H is mapped");
+    let bitmap = font
+        .bitmap_strikes()
+        .glyph_for_size(skrifa::instance::Size::new(16.0), glyph_id)
+        .expect("H has an embedded bitmap");
+    assert!(matches!(bitmap.data, skrifa::bitmap::BitmapData::Mask(_)));
+
+    let faces = crate::system_fonts::SheetFontFaces {
+        regular: SystemFont {
+            bytes: std::sync::Arc::new(bytes),
+            index: 0,
+            variation_weight: None,
+        },
+        bold: None,
+    };
+    let ctx = egui::Context::default();
+    install_texcel_fonts(
+        &ctx,
+        SheetFaces::Os(&faces),
+        MonoFaces::Noto,
+        &SystemFonts::default(),
+    );
+    let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+    output.textures_delta.clear();
+    let mut galley = None;
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        galley = Some(ui.painter().layout_no_wrap(
+            "H".to_owned(),
+            egui::FontId::new(16.0, grid_font_family(false)),
+            egui::Color32::RED,
+        ));
+    });
+    output.textures_delta.clear();
+    let galley = galley.expect("the text was laid out");
+    let glyph = &galley.rows[0].row.glyphs[0];
+    assert!(!glyph.uv_rect.is_nothing(), "the glyph is drawn");
+    assert!(!glyph.is_color, "the glyph takes the text color");
+}
+
+/// Inter with a one-bit `EBLC`/`EBDT` strike for `H`, like the embedded bitmaps of MS Gothic.
+fn inter_with_monochrome_bitmap() -> Vec<u8> {
+    use skrifa::MetadataProvider as _;
+    let inter = include_bytes!("../../tests/fonts/Inter-Variable.ttf");
+    let glyph = skrifa::FontRef::new(inter)
+        .expect("Inter parses")
+        .charmap()
+        .map('H')
+        .expect("H is mapped")
+        .to_u32();
+    let glyph = u16::try_from(glyph).expect("a 16-bit glyph id");
+
+    // EBDT: the header, then one format 1 glyph: small metrics and an 8x8 byte-aligned bitmap.
+    let mut ebdt = vec![0, 2, 0, 0];
+    ebdt.extend([8, 8, 0, 8, 8]);
+    ebdt.extend([0xFF; 8]);
+    let image_length = u32::try_from(ebdt.len() - 4).expect("small");
+
+    // EBLC: the header, one 16 ppem strike, its subtable record, and a format 1 subtable whose
+    // two offsets bound the glyph's image after the EBDT header.
+    let mut eblc = vec![0, 2, 0, 0];
+    eblc.extend(1u32.to_be_bytes());
+    eblc.extend(56u32.to_be_bytes()); // Subtable list offset: after the header and the strike.
+    eblc.extend(24u32.to_be_bytes()); // Subtable list size.
+    eblc.extend(1u32.to_be_bytes()); // Number of subtables.
+    eblc.extend(0u32.to_be_bytes()); // Color reference.
+    let line_metrics = [8, 0, 8, 1, 0, 0, 0, 0, 8, 0, 0, 0];
+    eblc.extend(line_metrics);
+    eblc.extend(line_metrics);
+    eblc.extend(glyph.to_be_bytes());
+    eblc.extend(glyph.to_be_bytes());
+    eblc.extend([16, 16, 1, 1]); // ppem x and y, bit depth, horizontal metrics.
+    eblc.extend(glyph.to_be_bytes());
+    eblc.extend(glyph.to_be_bytes());
+    eblc.extend(8u32.to_be_bytes()); // Subtable offset from the list.
+    eblc.extend(1u16.to_be_bytes()); // Index format.
+    eblc.extend(1u16.to_be_bytes()); // Image format.
+    eblc.extend(4u32.to_be_bytes()); // Image data offset in EBDT.
+    eblc.extend(0u32.to_be_bytes());
+    eblc.extend(image_length.to_be_bytes());
+
+    with_tables(inter, vec![(*b"EBDT", ebdt), (*b"EBLC", eblc)])
+}
+
+/// Rebuilds an sfnt file with extra tables, keeping the table records sorted by tag.
+/// Checksums are left zero, since the font readers do not check them.
+fn with_tables(font: &[u8], extra: Vec<([u8; 4], Vec<u8>)>) -> Vec<u8> {
+    let read = |at: usize, length: usize| -> usize {
+        font[at..at + length]
+            .iter()
+            .fold(0, |value, byte| (value << 8) | usize::from(*byte))
+    };
+    let mut tables = (0..read(4, 2))
+        .map(|index| {
+            let record = 12 + 16 * index;
+            let (offset, length) = (read(record + 8, 4), read(record + 12, 4));
+            let tag: [u8; 4] = font[record..record + 4].try_into().expect("4 bytes");
+            (tag, font[offset..offset + length].to_vec())
+        })
+        .collect::<Vec<_>>();
+    tables.extend(extra);
+    tables.sort_by_key(|(tag, _)| *tag);
+
+    let count = u16::try_from(tables.len()).expect("few tables");
+    let power = 1u16 << (15 - count.leading_zeros());
+    let mut file = font[0..4].to_vec();
+    for value in [
+        count,
+        power * 16,
+        power.trailing_zeros() as u16,
+        (count - power) * 16,
+    ] {
+        file.extend(value.to_be_bytes());
+    }
+    let header_length = 12 + 16 * tables.len();
+    let mut data = Vec::new();
+    for (tag, bytes) in &tables {
+        let offset = u32::try_from(header_length + data.len()).expect("small font");
+        let length = u32::try_from(bytes.len()).expect("small table");
+        file.extend(tag);
+        file.extend(0u32.to_be_bytes());
+        file.extend(offset.to_be_bytes());
+        file.extend(length.to_be_bytes());
+        data.extend(bytes);
+        data.resize(data.len().next_multiple_of(4), 0);
+    }
+    file.extend(data);
+    file
+}
