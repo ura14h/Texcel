@@ -34,7 +34,8 @@ pub(crate) fn shortcut_text(ctx: &egui::Context, shortcut: MenuShortcut) -> Stri
         MenuShortcut::None => return String::new(),
         MenuShortcut::Settings => (Key::Comma, false),
         MenuShortcut::Replace => (Key::H, ctx.os().is_mac()),
-        MenuShortcut::Redo if !ctx.os().is_mac() => (Key::Y, false),
+        // Every OS redoes with Ctrl/Cmd+Shift+Z; Ctrl+Y works only on Windows, whose native
+        // menu shows it, so this in-window menu never offers it.
         MenuShortcut::Redo => (Key::Z, true),
         MenuShortcut::ZoomIn => {
             return key_symbols(ctx.format_shortcut(&egui::gui_zoom::kb_shortcuts::ZOOM_IN));

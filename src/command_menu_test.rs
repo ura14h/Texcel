@@ -148,6 +148,19 @@ fn punctuation_shortcuts_use_symbols() {
     }
 }
 
+/// The Linux in-window menu shows Ctrl+Shift+Z for Redo, the key the grid handles there;
+/// Ctrl+Y redoes only on Windows.
+#[test]
+fn linux_menu_shows_the_redo_key_the_grid_handles() {
+    let ctx = egui::Context::default();
+    ctx.set_os(egui::os::OperatingSystem::Nix);
+    ctx.run_ui(egui::RawInput::default(), |_| ())
+        .textures_delta
+        .clear();
+    let text = shortcut_text(&ctx, MenuShortcut::Redo);
+    assert!(text.contains("Shift") && text.ends_with('Z'), "{text}");
+}
+
 #[test]
 // Insert starts with Insert Line Break and its Alt+Enter shortcut, set apart by a separator.
 fn insert_menu_starts_with_the_line_break() {
