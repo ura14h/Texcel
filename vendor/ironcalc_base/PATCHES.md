@@ -30,13 +30,6 @@ columns that remain (for example, deleting row 1 turns `SUM(A1:A3)` into
 `SUM(A1:A2)`). It becomes `#REF!` only when every row or every column of the
 range is deleted.
 
-## Function name list
-
-`src/lib.rs`: `function_names` returns the localized names of every function the
-engine implements. The `functions` module is private in the release, so Texcel
-cannot otherwise list the built-in functions for its function picker. The
-function is marked with a `Texcel patch` comment.
-
 ## References that follow a cut range
 
 `src/model.rs`: `Model::displace_references_to_area` rewrites a formula that

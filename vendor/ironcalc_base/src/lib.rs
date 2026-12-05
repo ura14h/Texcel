@@ -72,13 +72,6 @@ mod test;
 pub mod mock_time;
 
 pub use locale::get_supported_locales;
-
-/// Texcel patch: names of every implemented function in the given language.
-pub fn function_names(language: &language::Language) -> Vec<String> {
-    functions::Function::into_iter()
-        .map(|function| function.to_localized_name(language))
-        .collect()
-}
 pub use merged_cells::MergeStructure;
 pub use model::get_milliseconds_since_epoch;
 pub use model::FmtSettings;
