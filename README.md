@@ -2,6 +2,8 @@
 
 Texcel is a desktop app for editing the tables in Markdown files the way you would edit a spreadsheet. It also opens CSV/TSV files and imports tables from XLSX, ODS, and HTML files into Markdown.
 
+<img src="README.assets/screenshot.png" width="800" alt="Texcel editing a Markdown table in Japanese with formulas, multi-line cells, formatted text, a selected range, sheet tabs, and the minimap">
+
 Texcel is written in Rust with [egui](https://github.com/emilk/egui) and runs on macOS, Windows, and Linux. Version: 0.5.0.
 
 [日本語での概要](#日本語での概要)
