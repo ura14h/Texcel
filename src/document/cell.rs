@@ -135,7 +135,7 @@ pub struct CellHyperlink {
     pub location: bool,
 }
 
-/// Formatting read from an imported XLSX or HTML file, or from pasted HTML.
+/// Formatting read from an imported XLSX, ODS, or HTML file, or from pasted HTML.
 /// Only import conversion and paste-to-Markdown read it; editing cells never carry it.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct CellFormat {
@@ -158,7 +158,8 @@ pub struct CellBorder {
     pub color: Option<String>,
 }
 
-/// Explicit XLSX cell formatting retained in the document and in Undo history.
+/// One cell's style from an imported file or pasted HTML, kept only in a `CellFormat` or
+/// in clipboard data. Editing cells never carry it.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct CellStyle {
     pub bold: bool,
