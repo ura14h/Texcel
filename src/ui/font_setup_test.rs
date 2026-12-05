@@ -102,44 +102,73 @@ fn formula_bar_uses_the_sheet_font_and_size() {
     }
 }
 
-#[test]
-// Verify that the OS Japanese face is moved onto the Latin face's baseline, and left alone when
-// no Latin face comes before it.
-fn os_japanese_face_shares_the_latin_baseline() {
-    let face = |bytes: &'static [u8]| SystemFont {
-        bytes: std::sync::Arc::new(bytes.to_vec()),
+/// Inter, a Latin face without Japanese glyphs whose metrics differ from Noto's.
+fn inter_face() -> SystemFont {
+    SystemFont {
+        bytes: std::sync::Arc::new(include_bytes!("../../tests/fonts/Inter-Variable.ttf").to_vec()),
         index: 0,
         variation_weight: None,
+    }
+}
+
+/// Lays out each text in its family and returns, for the last glyph of each, how far the top
+/// of its drawn image lies below the first glyph's baseline.
+fn last_glyph_tops(
+    sheet: SheetFaces<'_>,
+    system: &SystemFonts,
+    texts: &[(&str, FontFamily)],
+) -> Vec<f32> {
+    let ctx = egui::Context::default();
+    install_texcel_fonts(&ctx, sheet, MonoFaces::Noto, system);
+    let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+    output.textures_delta.clear();
+    let mut tops = Vec::new();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        for (text, family) in texts {
+            let galley = ui.painter().layout_no_wrap(
+                (*text).to_owned(),
+                egui::FontId::new(48.0, family.clone()),
+                egui::Color32::BLACK,
+            );
+            let glyphs = &galley.rows[0].row.glyphs;
+            let last = glyphs.last().expect("a glyph");
+            tops.push(last.pos.y + last.uv_rect.offset.y - glyphs[0].pos.y);
+        }
+    });
+    output.textures_delta.clear();
+    tops
+}
+
+#[test]
+// Japanese drawn by the Noto fallback behind a Latin face sits on that face's baseline exactly
+// as Noto alone draws it, in the UI and in a sheet font chosen in Settings. egui already
+// shares one baseline across faces, so a further shift put the kanji below the Latin text.
+fn japanese_after_a_latin_face_sits_on_its_baseline() {
+    let alone = last_glyph_tops(
+        SheetFaces::Noto,
+        &SystemFonts::default(),
+        &[("日", grid_font_family(false))],
+    )[0];
+    let chosen = crate::system_fonts::SheetFontFaces {
+        regular: inter_face(),
+        bold: None,
     };
-    let latin = face(include_bytes!(
-        "../../assets/fonts/NotoSansCJKjp-Regular.otf"
-    ));
-    let japanese = face(include_bytes!(
-        "../../assets/fonts/NotoSansMonoCJKjp-Regular.otf"
-    ));
-    let expected = crate::system_fonts::baseline_shift(&latin, &japanese).expect("metrics");
-    let offset = |system: &SystemFonts| {
-        let ctx = egui::Context::default();
-        install_texcel_fonts(&ctx, SheetFaces::Noto, MonoFaces::Noto, system);
-        let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
-        output.textures_delta.clear();
-        ctx.fonts(|fonts| {
-            fonts.definitions().font_data["texcel-system-japanese"]
-                .tweak
-                .y_offset_factor
-        })
-    };
-    let with_latin = SystemFonts {
-        latin: Some(latin),
-        japanese: Some(japanese.clone()),
+    let system = SystemFonts {
+        latin: Some(inter_face()),
+        japanese: Some(stand_in_face()),
         ..SystemFonts::default()
     };
-    assert_eq!(offset(&with_latin), expected);
-    let alone = SystemFonts {
-        japanese: Some(japanese),
-        ..SystemFonts::default()
-    };
-    assert_eq!(offset(&alone), 0.0);
+    let mixed = last_glyph_tops(
+        SheetFaces::Os(&chosen),
+        &system,
+        &[
+            ("H日", ui_font_family(false)),
+            ("H日", grid_font_family(false)),
+        ],
+    );
+    for top in mixed {
+        assert!((top - alone).abs() < 0.5, "{top} vs {alone}");
+    }
 }
 
 #[test]

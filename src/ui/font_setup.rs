@@ -3,9 +3,7 @@
 //! fonts fill any glyph the first choices lack.
 
 use super::*;
-use crate::system_fonts::{
-    SheetFontFaces, SystemFont, SystemFonts, baseline_shift, baseline_shift_between, egui_font_data,
-};
+use crate::system_fonts::{SheetFontFaces, SystemFonts, egui_font_data};
 
 #[cfg(test)]
 #[path = "font_setup_test.rs"]
@@ -96,7 +94,7 @@ const SHEET_OS_REGULAR: &str = "texcel-sheet-os-regular";
 const SHEET_OS_BOLD: &str = "texcel-sheet-os-bold";
 const SHEET_OS_MONO_REGULAR: &str = "texcel-sheet-os-mono-regular";
 const SHEET_OS_MONO_BOLD: &str = "texcel-sheet-os-mono-bold";
-/// Noto entries that follow another face, moved onto that face's baseline.
+/// Noto entries that follow another face, for the glyphs that face lacks.
 const NOTO_AFTER_SHEET_REGULAR: &str = "texcel-noto-after-sheet-regular";
 const NOTO_AFTER_SHEET_BOLD: &str = "texcel-noto-after-sheet-bold";
 const NOTO_MONO_AFTER_SHEET_REGULAR: &str = "texcel-noto-mono-after-sheet-regular";
@@ -131,35 +129,21 @@ pub(super) fn install_texcel_fonts(
         );
     }
 
-    // OS fonts found at startup, Latin before Japanese as the OS itself orders them.
+    // OS fonts found at startup, Latin before Japanese as the OS itself orders them. egui
+    // puts a fallback face's glyphs on the first face's baseline, so no face is moved.
     let mut system_regular = Vec::new();
     let mut system_bold = Vec::new();
-    // Each Japanese face follows the Latin face of its weight, whose baseline it must share.
-    let slots: [(&str, &Option<SystemFont>, Option<&SystemFont>, bool); 4] = [
-        ("texcel-system-latin", &system.latin, None, false),
-        ("texcel-system-latin-bold", &system.latin_bold, None, true),
-        (
-            "texcel-system-japanese",
-            &system.japanese,
-            system.latin.as_ref(),
-            false,
-        ),
-        (
-            "texcel-system-japanese-bold",
-            &system.japanese_bold,
-            system.latin_bold.as_ref(),
-            true,
-        ),
+    let slots = [
+        ("texcel-system-latin", &system.latin, false),
+        ("texcel-system-latin-bold", &system.latin_bold, true),
+        ("texcel-system-japanese", &system.japanese, false),
+        ("texcel-system-japanese-bold", &system.japanese_bold, true),
     ];
-    for (name, font, primary, bold) in slots {
+    for (name, font, bold) in slots {
         let Some(font) = font else { continue };
-        let mut data = egui_font_data(font);
-        if let Some(shift) = primary.and_then(|primary| baseline_shift(primary, font)) {
-            data.tweak.y_offset_factor = shift;
-        }
         definitions
             .font_data
-            .insert(name.to_owned(), Arc::new(data));
+            .insert(name.to_owned(), Arc::new(egui_font_data(font)));
         if bold {
             system_bold.push(name.to_owned());
         } else {
@@ -194,48 +178,32 @@ pub(super) fn install_texcel_fonts(
 }
 
 /// Adds the sheet's text faces and returns its regular and bold font orders. Noto follows a
-/// face that is not Noto, moved onto that face's baseline, for the glyphs the face lacks.
+/// face that is not Noto for the glyphs the face lacks.
 fn install_sheet_faces(
     definitions: &mut egui::FontDefinitions,
     sheet: SheetFaces<'_>,
 ) -> (Vec<String>, Vec<String>) {
     let noto_regular = include_bytes!("../../assets/fonts/NotoSansCJKjp-Regular.otf").as_slice();
     let noto_bold = include_bytes!("../../assets/fonts/NotoSansCJKjp-Bold.otf").as_slice();
-    // Each primary face: its egui data, the bytes and face index its baseline is read from.
-    let (regular, bold) = match sheet {
-        SheetFaces::Noto => {
-            return (vec![NOTO_REGULAR.to_owned()], vec![NOTO_BOLD.to_owned()]);
-        }
-        SheetFaces::Os(faces) => {
-            let bold = faces.bold.as_ref().unwrap_or(&faces.regular);
-            (
-                (
-                    SHEET_OS_REGULAR,
-                    egui_font_data(&faces.regular),
-                    faces.regular.bytes.as_slice(),
-                    faces.regular.index,
-                ),
-                (
-                    SHEET_OS_BOLD,
-                    bold_font_data(faces),
-                    bold.bytes.as_slice(),
-                    bold.index,
-                ),
-            )
-        }
+    let SheetFaces::Os(faces) = sheet else {
+        return (vec![NOTO_REGULAR.to_owned()], vec![NOTO_BOLD.to_owned()]);
     };
     (
         add_with_noto(
             definitions,
-            regular,
+            (SHEET_OS_REGULAR, egui_font_data(&faces.regular)),
             (NOTO_AFTER_SHEET_REGULAR, noto_regular),
         ),
-        add_with_noto(definitions, bold, (NOTO_AFTER_SHEET_BOLD, noto_bold)),
+        add_with_noto(
+            definitions,
+            (SHEET_OS_BOLD, bold_font_data(faces)),
+            (NOTO_AFTER_SHEET_BOLD, noto_bold),
+        ),
     )
 }
 
 /// Adds the sheet's monospace faces and returns their regular and bold font orders. Noto
-/// Sans Mono follows an installed family, moved onto its baseline, for the glyphs it lacks.
+/// Sans Mono follows an installed family for the glyphs it lacks.
 fn install_mono_faces(
     definitions: &mut egui::FontDefinitions,
     mono: MonoFaces<'_>,
@@ -249,26 +217,15 @@ fn install_mono_faces(
     let noto_regular =
         include_bytes!("../../assets/fonts/NotoSansMonoCJKjp-Regular.otf").as_slice();
     let noto_bold = include_bytes!("../../assets/fonts/NotoSansMonoCJKjp-Bold.otf").as_slice();
-    let bold = faces.bold.as_ref().unwrap_or(&faces.regular);
     (
         add_with_noto(
             definitions,
-            (
-                SHEET_OS_MONO_REGULAR,
-                egui_font_data(&faces.regular),
-                faces.regular.bytes.as_slice(),
-                faces.regular.index,
-            ),
+            (SHEET_OS_MONO_REGULAR, egui_font_data(&faces.regular)),
             (NOTO_MONO_AFTER_SHEET_REGULAR, noto_regular),
         ),
         add_with_noto(
             definitions,
-            (
-                SHEET_OS_MONO_BOLD,
-                bold_font_data(faces),
-                bold.bytes.as_slice(),
-                bold.index,
-            ),
+            (SHEET_OS_MONO_BOLD, bold_font_data(faces)),
             (NOTO_MONO_AFTER_SHEET_BOLD, noto_bold),
         ),
     )
@@ -287,16 +244,13 @@ fn bold_font_data(faces: &SheetFontFaces) -> egui::FontData {
     }
 }
 
-/// Adds a primary face and a Noto entry moved onto its baseline; returns their order.
+/// Adds a primary face and a Noto entry behind it; returns their order.
 fn add_with_noto(
     definitions: &mut egui::FontDefinitions,
-    (name, data, bytes, index): (&str, egui::FontData, &[u8], u32),
+    (name, data): (&str, egui::FontData),
     (noto_name, noto_bytes): (&str, &'static [u8]),
 ) -> Vec<String> {
-    let mut noto = egui::FontData::from_static(noto_bytes);
-    if let Some(shift) = baseline_shift_between((bytes, index), (noto_bytes, 0)) {
-        noto.tweak.y_offset_factor = shift;
-    }
+    let noto = egui::FontData::from_static(noto_bytes);
     definitions
         .font_data
         .insert(name.to_owned(), Arc::new(data));

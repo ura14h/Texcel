@@ -51,8 +51,8 @@ pub(super) fn append_markdown_layout_text(
     append_visible_text(job, text, format, show_invisibles, &[]);
 }
 
-/// Marks struck-through text without letting egui draw the line: egui places it from the
-/// first font's metrics, which misses Japanese glyphs that the baseline tweak moves.
+/// Marks struck-through text without letting egui draw the line: egui places it at the
+/// middle of the first font's line box, which Noto's tall ascent puts above Latin lowercase.
 /// [`paint_strikethroughs`] draws it through the glyphs as they are drawn.
 pub(crate) fn strike_marker(color: Color32) -> Stroke {
     Stroke::new(0.0, color)

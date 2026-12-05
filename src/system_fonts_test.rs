@@ -124,14 +124,3 @@ fn loader_waits_then_falls_back_when_the_search_stops() {
     let fonts = loader.poll().expect("a stopped search gives no OS fonts");
     assert!(fonts.latin.is_none() && fonts.japanese.is_none());
 }
-
-#[test]
-// Verify the baseline shift with the measured metrics of SF and Hiragino Sans W3: Hiragino's
-// half-em line gap would put it a quarter of the size too high beside SF.
-fn baseline_shift_lowers_a_face_with_a_large_line_gap() {
-    let sf = (1980.0 / 2048.0, (1980.0 + 432.0) / 2048.0);
-    let hiragino = (0.88, 0.88 + 0.12 + 0.5);
-    let shift = baseline_shift_from(sf, hiragino);
-    assert!((shift - 0.248).abs() < 0.001, "{shift}");
-    assert_eq!(baseline_shift_from(hiragino, hiragino), 0.0);
-}
