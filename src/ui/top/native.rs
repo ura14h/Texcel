@@ -200,22 +200,10 @@ impl TexcelApp {
                     && !state.structure_busy
             }
             id if id.starts_with("format.") => {
-                state.can_markdown_modifiers
-                    && !state.source_draft_active
-                    && !state.document_edit_locked
-                    && !blocked
-            }
-            "data.sort" => {
-                state.has_table
-                    && !blocked
-                    && !state.source_draft_active
-                    && !state.document_edit_locked
+                state.can_markdown_modifiers && !state.document_edit_locked && !blocked
             }
             id if id.starts_with("data.") => {
-                state.has_table
-                    && !blocked
-                    && !state.source_draft_active
-                    && !state.document_edit_locked
+                state.has_table && !blocked && !state.document_edit_locked
             }
             _ => false,
         }

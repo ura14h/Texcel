@@ -4,7 +4,6 @@ use super::commands::{AppCommand, InputOwner};
 pub(super) struct TopActionState {
     has_table: bool,
     table_count: usize,
-    source_draft_active: bool,
     can_markdown_modifiers: bool,
     has_source: bool,
     display_state: Option<(DocumentId, crate::document::DocumentDisplayMode)>,
@@ -147,7 +146,6 @@ impl TexcelApp {
             .workspace
             .active_document()
             .map_or(0, |document| document.tables.len());
-        let source_draft_active = false;
         let can_markdown_modifiers = self.workspace.active_document().is_some_and(|document| {
             matches!(
                 document.source.as_deref(),
@@ -181,7 +179,6 @@ impl TexcelApp {
             )
         });
         state.has_table = has_table;
-        state.source_draft_active = source_draft_active;
         state.can_markdown_modifiers = can_markdown_modifiers;
         state.has_source = has_source;
         state.display_state = display_state;
