@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::PathBuf;
 #[cfg(target_os = "windows")]
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU8, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use eframe::egui::Context;
@@ -110,7 +110,7 @@ impl NativeMenu {
             };
             // SAFETY: eframe owns this live Win32 window for the app lifetime.
             let hwnd = handle.hwnd.get();
-            unsafe { menu.init_for_hwnd(hwnd) }
+            unsafe { menu.init_for_hwnd_with_theme(hwnd, windows_attach::menu_theme()) }
                 .map_err(|error| format!("could not attach the native menu: {error}"))?;
             keep_shared_menu_on_destroy(hwnd);
             WINDOW_ACCELERATOR.store(menu.haccel(), Ordering::Release);
@@ -437,4 +437,6 @@ mod windows_attach;
 #[cfg(target_os = "windows")]
 use windows_attach::keep_shared_menu_on_destroy;
 #[cfg(target_os = "windows")]
-pub(crate) use windows_attach::{attach_windows_hwnd, translate_windows_message};
+pub(crate) use windows_attach::{
+    attach_windows_hwnd, set_windows_menu_theme, translate_windows_message,
+};

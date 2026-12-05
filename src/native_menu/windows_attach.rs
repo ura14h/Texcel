@@ -35,7 +35,7 @@ pub(crate) fn attach_windows_hwnd(menu: &Menu, hwnd: isize) -> Option<isize> {
     // SAFETY: the message hook verifies this is a live Winit HWND on the UI thread.
     if !unsafe { menu.is_visible_on_hwnd(hwnd) } {
         // SAFETY: the message hook verifies this is a live Winit HWND on the UI thread.
-        match unsafe { menu.init_for_hwnd(hwnd) } {
+        match unsafe { menu.init_for_hwnd_with_theme(hwnd, menu_theme()) } {
             Ok(()) => (),
             // muda keeps a record for every window it was attached to, also after the
             // window closed. Windows reuses window handles, so a new window can match a
@@ -44,13 +44,70 @@ pub(crate) fn attach_windows_hwnd(menu: &Menu, hwnd: isize) -> Option<isize> {
                 // SAFETY: as above; removing only clears muda's record and menu bar.
                 let _ = unsafe { menu.remove_for_hwnd(hwnd) };
                 // SAFETY: as above.
-                unsafe { menu.init_for_hwnd(hwnd) }.ok()?;
+                unsafe { menu.init_for_hwnd_with_theme(hwnd, menu_theme()) }.ok()?;
             }
             Err(_) => return None,
         }
         keep_shared_menu_on_destroy(hwnd);
     }
     Some(menu.haccel())
+}
+
+/// The theme last given to the menu bars: 0 before the app applied one, 1 light, 2 dark.
+static MENU_THEME: AtomicU8 = AtomicU8::new(0);
+
+/// The menu bar theme for a newly attached window; light until the app applies one.
+pub(super) fn menu_theme() -> muda::MenuTheme {
+    if MENU_THEME.load(Ordering::Acquire) == 2 {
+        muda::MenuTheme::Dark
+    } else {
+        muda::MenuTheme::Light
+    }
+}
+
+/// Gives every menu bar the app's applied theme when it changes. muda's automatic theme
+/// waits for a Windows dark-mode opt-in that neither winit nor Texcel makes, so it stayed
+/// light. Only the bar follows; Windows draws the opened menus itself.
+pub(crate) fn set_windows_menu_theme(menu: &Menu, dark: bool) {
+    let value = if dark { 2 } else { 1 };
+    if MENU_THEME.swap(value, Ordering::AcqRel) == value {
+        return;
+    }
+    let theme = menu_theme();
+    for hwnd in thread_windows() {
+        // SAFETY: the window belongs to this thread and was listed just now. muda only
+        // records the theme and posts the redraw, so the app is not entered again here.
+        unsafe {
+            if menu.is_visible_on_hwnd(hwnd) {
+                let _ = menu.set_theme_for_hwnd(hwnd, theme);
+            }
+        }
+    }
+}
+
+/// Lists the live top-level windows of the UI thread.
+fn thread_windows() -> Vec<isize> {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::EnumThreadWindows;
+
+    /// Adds one listed window to the vector that `lparam` points to.
+    unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> i32 {
+        // SAFETY: `lparam` is the vector below, alive for the whole enumeration.
+        unsafe { (*(lparam as *mut Vec<isize>)).push(hwnd as isize) };
+        1
+    }
+
+    let mut windows = Vec::new();
+    // SAFETY: the callback only pushes into `windows`, which outlives the call.
+    unsafe {
+        EnumThreadWindows(
+            GetCurrentThreadId(),
+            Some(collect),
+            &mut windows as *mut Vec<isize> as LPARAM,
+        )
+    };
+    windows
 }
 
 /// Subclass ID of the hook below, unique among the subclasses on Texcel's windows.

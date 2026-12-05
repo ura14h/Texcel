@@ -175,6 +175,12 @@ impl eframe::App for TexcelAppHost {
                 host.request_close_all_windows(ctx);
             }
         });
+        // The menu bars follow the applied theme. Done after the registry is released, like
+        // attaching the menu, so a window message cannot find it borrowed.
+        #[cfg(target_os = "windows")]
+        if let Some(menu) = shared_windows_menu() {
+            crate::native_menu::set_windows_menu_theme(&menu, ctx.theme() == egui::Theme::Dark);
+        }
     }
 
     /// Routes pointer, keyboard, and IME input into the owning window state. Only document
@@ -440,13 +446,19 @@ fn with_host<R>(id: u64, run: impl FnOnce(&mut HostRuntime) -> R) -> R {
 pub(crate) fn attach_native_menu_to_window(hwnd: isize) -> Option<isize> {
     // Release the registry before attaching: the synchronous repaint from `SetMenu`
     // re-enters `with_host`, which would otherwise panic on a second borrow.
-    let menu = HOSTS.with(|hosts| {
+    let menu = shared_windows_menu()?;
+    crate::native_menu::attach_windows_hwnd(&menu, hwnd)
+}
+
+/// A handle to the shared menu, taken without keeping the registry borrowed.
+#[cfg(target_os = "windows")]
+fn shared_windows_menu() -> Option<muda::Menu> {
+    HOSTS.with(|hosts| {
         hosts.try_borrow().ok()?.values().find_map(|host| {
             host.app
                 .native_menu
                 .as_ref()
                 .map(crate::native_menu::NativeMenu::windows_menu)
         })
-    })?;
-    crate::native_menu::attach_windows_hwnd(&menu, hwnd)
+    })
 }
