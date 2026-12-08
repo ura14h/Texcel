@@ -1513,6 +1513,8 @@ fn accesskit_focus_requests_select_and_reveal_visible_and_virtual_cells() {
 
     // Lay out the loaded sheet before moving away from its first row.
     harness.step();
+    // Scroll offsets are screen points, which the platform's sheet scale enlarges.
+    let row_height = ROW_HEIGHT * harness.state().grid_scale();
     harness
         .state_mut()
         .workspace
@@ -1522,7 +1524,7 @@ fn accesskit_focus_requests_select_and_reveal_visible_and_virtual_cells() {
         .view_mut(table_id)
         .unwrap()
         .scroll
-        .y = 199.0 * ROW_HEIGHT;
+        .y = 199.0 * row_height;
     harness.step();
 
     let target_address = CellAddress {

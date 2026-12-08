@@ -207,9 +207,17 @@ fn dialogs_stay_narrow_in_a_wide_window() {
                         .map(|node| node.rect().right())
                         .fold(f32::NEG_INFINITY, f32::max)
                 };
-                let apply = crate::i18n::text(language, "action-apply-diff");
+                // The platform orders the actions, so the rightmost one differs by OS.
+                let actions_right = [
+                    "action-apply-diff",
+                    "dialog-data-create-preview",
+                    "action-close",
+                ]
+                .map(|key| button_right(&crate::i18n::text(language, key)))
+                .into_iter()
+                .fold(f32::NEG_INFINITY, f32::max);
                 assert!(
-                    button_right("−") <= button_right(&apply),
+                    button_right("−") <= actions_right,
                     "a sort key row fits the dialog in {language:?}"
                 );
             }

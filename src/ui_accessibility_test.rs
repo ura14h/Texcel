@@ -68,6 +68,8 @@ fn accesskit_scroll_preserves_selection_and_focus_waits_for_ime() {
         app.workspace.documents.insert(document_id, document);
         (document_id, table_id)
     };
+    // Scroll offsets are screen points, which the platform's sheet scale enlarges.
+    let row_height = ROW_HEIGHT * harness.state().grid_scale();
     harness
         .state_mut()
         .workspace
@@ -77,7 +79,7 @@ fn accesskit_scroll_preserves_selection_and_focus_waits_for_ime() {
         .view_mut(table_id)
         .unwrap()
         .scroll
-        .y = 199.0 * ROW_HEIGHT;
+        .y = 199.0 * row_height;
     harness.step();
     {
         let target = harness
