@@ -11,6 +11,7 @@ pub(crate) fn disconnected_for_test() -> SettingsWorker {
     SettingsWorker {
         requests,
         results,
+        waited: None,
         _thread: worker,
     }
 }
@@ -203,4 +204,24 @@ fn removed_ui_text_size_is_not_read_as_the_sheet_size() {
     let preferences: AppPreferences =
         serde_json::from_str(r#"{"ui_font_points": 20.0}"#).expect("old settings still parse");
     assert_eq!(preferences.live_font.points, default_sheet_font_points());
+}
+
+#[test]
+// Waiting for the settings at startup keeps the loaded file for the next receive, so the
+// app applies the chosen language and the result is not lost.
+fn waiting_for_the_load_keeps_the_settings_for_the_next_receive() {
+    let directory = TestDirectory::new();
+    let path = directory.0.join("settings.json");
+    let mut settings = SettingsFile::default();
+    settings.app.language = LanguageChoice::English;
+    save_settings(&path, settings).expect("save settings");
+    let mut worker = SettingsWorker::new(path).expect("start the settings worker");
+    worker.wait_for_load(std::time::Duration::from_secs(5));
+    match worker.try_recv() {
+        Ok(SettingsEvent::Loaded(Ok(loaded))) => {
+            assert_eq!(loaded.app.language, LanguageChoice::English);
+        }
+        _ => panic!("the waited-for settings are received"),
+    }
+    assert!(matches!(worker.try_recv(), Err(TryRecvError::Empty)));
 }

@@ -1,5 +1,8 @@
 use super::*;
 
+/// How long startup waits for the settings file before building the menu.
+const STARTUP_SETTINGS_WAIT: Duration = Duration::from_millis(100);
+
 impl TexcelApp {
     // Builds the screen state with the OS theme and an empty Markdown document. `fonts` are
     // the OS fonts, or the search still running for them.
@@ -10,6 +13,13 @@ impl TexcelApp {
         #[cfg(target_os = "macos")]
         crate::macos_app::register(creation.egui_ctx.clone());
         let mut app = Self::new_with_settings_and_fonts(creation, app_settings_path(), fonts);
+        // Read the settings before the menu is built, so it starts in the chosen language
+        // instead of switching to it in front of the user. The window is not shown yet; a
+        // slow read is applied by the frames as usual.
+        if let Some(worker) = app.settings_worker.as_mut() {
+            worker.wait_for_load(STARTUP_SETTINGS_WAIT);
+        }
+        app.process_settings(&creation.egui_ctx);
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         match crate::native_menu::NativeMenu::new(creation, app.language) {
             Ok(menu) => app.native_menu = Some(menu),

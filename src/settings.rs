@@ -6,7 +6,7 @@ use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::thread::{self, JoinHandle};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -229,6 +229,8 @@ enum SettingsRequest {
 pub struct SettingsWorker {
     requests: SyncSender<SettingsRequest>,
     results: Receiver<SettingsEvent>,
+    /// The load result taken early by `wait_for_load`, handed out by the next `try_recv`.
+    waited: Option<SettingsEvent>,
     _thread: JoinHandle<()>,
 }
 
@@ -255,6 +257,7 @@ impl SettingsWorker {
         Ok(Self {
             requests: request_tx,
             results: result_rx,
+            waited: None,
             _thread: worker,
         })
     }
@@ -275,8 +278,19 @@ impl SettingsWorker {
         }
     }
 
+    /// Waits up to `timeout` for the settings file to be read, keeping the result for
+    /// `try_recv`. At startup this lets the menu be built in the chosen language.
+    pub fn wait_for_load(&mut self, timeout: Duration) {
+        if self.waited.is_none() {
+            self.waited = self.results.recv_timeout(timeout).ok();
+        }
+    }
+
     /// Returns a settings event already received by the UI.
-    pub fn try_recv(&self) -> Result<SettingsEvent, TryRecvError> {
+    pub fn try_recv(&mut self) -> Result<SettingsEvent, TryRecvError> {
+        if let Some(event) = self.waited.take() {
+            return Ok(event);
+        }
         self.results.try_recv()
     }
 }

@@ -226,7 +226,7 @@ impl TexcelApp {
         }
         let mut loaded_preferences = None;
         let mut loaded_recent_files = None;
-        if let Some(worker) = self.settings_worker.as_ref() {
+        if let Some(worker) = self.settings_worker.as_mut() {
             loop {
                 match worker.try_recv() {
                     Ok(event) => {
