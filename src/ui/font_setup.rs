@@ -292,5 +292,6 @@ pub(crate) fn formula_bar_height(ui: &egui::Ui, font: &FontId) -> f32 {
         .max(CHROME_CONTROL_HEIGHT)
 }
 
-/// Space above and below the formula bar's text line.
-const FORMULA_BAR_VERTICAL_PADDING: f32 = 5.0;
+/// Space above and below the formula bar's text line, small enough that the default size
+/// fits the standard height on Windows, where the sheet text is largest beside the UI.
+const FORMULA_BAR_VERTICAL_PADDING: f32 = 4.0;
