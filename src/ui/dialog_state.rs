@@ -278,6 +278,8 @@ pub(super) struct LoadPreviewState {
     pub(super) stage: LoadStage,
     pub(super) selected_table: usize,
     pub(super) tables: BTreeMap<usize, LoadPreviewTable>,
+    /// When the file began opening; the preview waits as long as the opening progress does.
+    pub(super) started: Instant,
 }
 
 /// Indexes chunks by row start so only visible cells need to be inspected.

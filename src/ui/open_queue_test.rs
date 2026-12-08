@@ -382,6 +382,7 @@ fn stopped_open_clears_preview_so_next_queued_file_starts() {
             stage: LoadStage::ReadingSource,
             selected_table: 0,
             tables: BTreeMap::new(),
+            started: Instant::now(),
         },
     );
     app.active_queued_open = Some(failed_id);

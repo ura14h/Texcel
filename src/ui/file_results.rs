@@ -235,6 +235,12 @@ impl TexcelApp {
             if !self.load_progress_is_active(message.token, message.operation) {
                 continue;
             }
+            // The preview counts from when the opening began, as the progress window does.
+            let started = self
+                .opening_since
+                .get(&message.token.document_id)
+                .copied()
+                .unwrap_or_else(Instant::now);
             let state = self
                 .pending_load_previews
                 .entry(message.token.document_id)
@@ -244,6 +250,7 @@ impl TexcelApp {
                     stage: LoadStage::ReadingSource,
                     selected_table: 0,
                     tables: BTreeMap::new(),
+                    started,
                 });
             if state.token != message.token {
                 continue;

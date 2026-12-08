@@ -8,12 +8,7 @@ const PREVIEW_COLUMN_WIDTH: f32 = 180.0;
 impl TexcelApp {
     /// Shows one active load without inserting its partial data into the workspace.
     pub(super) fn draw_load_preview(&mut self, ctx: &egui::Context) {
-        let Some(document_id) = self
-            .pending_load_previews
-            .keys()
-            .copied()
-            .find(|document_id| self.load_request_belongs_to_current_viewport(*document_id))
-        else {
+        let Some(document_id) = self.shown_load_preview() else {
             return;
         };
         let Some(state) = self.pending_load_previews.get_mut(&document_id) else {
@@ -73,6 +68,18 @@ impl TexcelApp {
         if cancel {
             self.cancel_load_preview(document_id, token);
         }
+    }
+
+    /// Returns the load this window shows a preview for. A file that opens within the
+    /// opening progress delay shows none, so a quick open never flashes it.
+    pub(super) fn shown_load_preview(&self) -> Option<DocumentId> {
+        self.pending_load_previews
+            .iter()
+            .find(|(document_id, state)| {
+                self.load_request_belongs_to_current_viewport(**document_id)
+                    && state.started.elapsed() >= super::opening_progress::OPENING_PROGRESS_DELAY
+            })
+            .map(|(document_id, _)| *document_id)
     }
 
     /// Cancels one load and restores any external-change prompt it was serving.

@@ -49,6 +49,10 @@ fn preview_state(document_id: DocumentId, rows: usize, columns: usize) -> LoadPr
                 chunks: BTreeMap::from([(0, chunk)]),
             },
         )]),
+        // Opened long enough ago that the preview is shown.
+        started: Instant::now()
+            .checked_sub(crate::ui::opening_progress::OPENING_PROGRESS_DELAY)
+            .expect("the clock is past the delay"),
     }
 }
 
@@ -148,6 +152,44 @@ fn load_preview_is_read_only_and_renders_in_english_and_japanese() {
             &render_directory.join(format!("csv-settings-{suffix}.png")),
         );
     }
+}
+
+#[test]
+// A file that opens quickly never flashes the preview: it waits as long as the opening
+// progress window does, then shows the confirmed rows.
+fn load_preview_waits_for_the_opening_progress_delay() {
+    let mut harness = Harness::builder()
+        .with_size([900.0, 620.0])
+        .build_eframe(|creation| TexcelApp::new_with_settings_path(creation, None));
+    let document_id = harness.state().workspace.active_document.unwrap();
+    let mut state = preview_state(document_id, 4, 2);
+    state.started = Instant::now();
+    harness
+        .state_mut()
+        .pending_load_previews
+        .insert(document_id, state);
+    // A window is laid out unseen in its first pass, so look after the second.
+    harness.step();
+    harness.step();
+    let preview_cell = || By::new().label("r0c0");
+    assert!(
+        harness.query_all(preview_cell()).next().is_none(),
+        "a load that just began shows no preview"
+    );
+    harness
+        .state_mut()
+        .pending_load_previews
+        .get_mut(&document_id)
+        .expect("the load is still pending")
+        .started = Instant::now()
+        .checked_sub(crate::ui::opening_progress::OPENING_PROGRESS_DELAY)
+        .expect("the clock is past the delay");
+    harness.step();
+    harness.step();
+    assert!(
+        harness.query_all(preview_cell()).next().is_some(),
+        "the preview appears once the delay has passed"
+    );
 }
 
 #[test]

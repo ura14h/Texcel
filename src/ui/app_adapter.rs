@@ -277,10 +277,7 @@ impl TexcelApp {
                 pending.prompt.is_some()
                     && self.load_request_belongs_to_current_viewport(*document_id)
             })
-            || self
-                .pending_load_previews
-                .keys()
-                .any(|document_id| self.load_request_belongs_to_current_viewport(*document_id));
+            || self.shown_load_preview().is_some();
         let focused_id = ctx.memory(|memory| memory.focused());
         let closed_dialog_still_owns_focus = self
             .last_modal_text_input_focus
