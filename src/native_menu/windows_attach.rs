@@ -53,10 +53,10 @@ pub(crate) fn attach_windows_hwnd(menu: &Menu, hwnd: isize) -> Option<isize> {
     Some(menu.haccel())
 }
 
-/// The theme last given to the menu bars: 0 before the app applied one, 1 light, 2 dark.
-static MENU_THEME: AtomicU8 = AtomicU8::new(0);
+/// The theme last given to the menu bars: 1 light, 2 dark. Bars start light.
+static MENU_THEME: AtomicU8 = AtomicU8::new(1);
 
-/// The menu bar theme for a newly attached window; light until the app applies one.
+/// The menu bar theme for a newly attached window.
 pub(super) fn menu_theme() -> muda::MenuTheme {
     if MENU_THEME.load(Ordering::Acquire) == 2 {
         muda::MenuTheme::Dark
@@ -70,19 +70,36 @@ pub(super) fn menu_theme() -> muda::MenuTheme {
 /// light. Only the bar follows; Windows draws the opened menus itself.
 pub(crate) fn set_windows_menu_theme(menu: &Menu, dark: bool) {
     let value = if dark { 2 } else { 1 };
-    if MENU_THEME.swap(value, Ordering::AcqRel) == value {
+    if MENU_THEME.load(Ordering::Acquire) == value {
         return;
     }
-    let theme = menu_theme();
-    for hwnd in thread_windows() {
-        // SAFETY: the window belongs to this thread and was listed just now. muda only
-        // records the theme and posts the redraw, so the app is not entered again here.
-        unsafe {
-            if menu.is_visible_on_hwnd(hwnd) {
-                let _ = menu.set_theme_for_hwnd(hwnd, theme);
-            }
-        }
+    // SAFETY: the windows belong to this thread and were listed just now.
+    let windows = thread_windows()
+        .into_iter()
+        .filter(|hwnd| unsafe { menu.is_visible_on_hwnd(*hwnd) })
+        .collect::<Vec<_>>();
+    // muda redraws a bar by posting a pretend loss and regain of activation, ordered by
+    // whether the window is active now. A window not yet shown is shown and activated before
+    // the posts arrive, so the last one would deactivate it: the bar turned grey and winit
+    // reported the window unfocused, which left the menu and shortcuts stale. Wait until
+    // every window with the menu is shown; the app runs again once one is.
+    if !windows.iter().all(|hwnd| is_window_shown(*hwnd)) {
+        return;
     }
+    MENU_THEME.store(value, Ordering::Release);
+    let theme = menu_theme();
+    for hwnd in windows {
+        // SAFETY: as above. muda only records the theme and posts the redraw, so the app is
+        // not entered again here.
+        let _ = unsafe { menu.set_theme_for_hwnd(hwnd, theme) };
+    }
+}
+
+/// Tells whether a window of this thread is shown.
+fn is_window_shown(hwnd: isize) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+    // SAFETY: `hwnd` was just listed among this thread's live windows.
+    unsafe { IsWindowVisible(hwnd as _) != 0 }
 }
 
 /// Lists the live top-level windows of the UI thread.
@@ -202,3 +219,7 @@ fn is_winit_window(hwnd: windows_sys::Win32::Foundation::HWND) -> bool {
     unsafe { GetWindowThreadProcessId(hwnd, &mut process_id) };
     process_id == unsafe { GetCurrentProcessId() }
 }
+
+#[cfg(test)]
+#[path = "windows_attach_test.rs"]
+mod tests;
