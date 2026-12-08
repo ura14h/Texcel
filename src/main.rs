@@ -42,7 +42,7 @@ fn main() -> eframe::Result {
             .with_resizable(false)
     } else {
         viewport
-            .with_inner_size(texcel::ui::DOCUMENT_WINDOW_SIZE)
+            .with_inner_size(texcel::ui::document_window_size())
             .with_min_inner_size(texcel::ui::DOCUMENT_WINDOW_MIN_SIZE)
     };
     viewport = viewport

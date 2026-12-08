@@ -156,9 +156,11 @@ mod markdown_format;
 mod markdown_text_layout;
 mod startup_window;
 mod text_marks;
+mod window_size;
 pub use startup_window::{
     DOCUMENT_WINDOW_MIN_SIZE, DOCUMENT_WINDOW_SIZE, STARTUP_MESSAGE, STARTUP_WINDOW_SIZE,
 };
+pub use window_size::document_window_size;
 mod markdown_view;
 mod minimap;
 mod open_queue;

@@ -52,10 +52,11 @@ pub(super) fn draw_startup_message(ui: &mut egui::Ui) {
     });
 }
 
-/// Turns the small startup window into a document window of the usual size, about the same
-/// centre, so the document appears where the message was.
+/// Turns the small startup window into a document window of the first window's size (the
+/// usual size, fitted to the screen), about the same centre, so the document appears where
+/// the message was.
 fn grow_startup_window(ctx: &egui::Context) {
-    let size = Vec2::from(DOCUMENT_WINDOW_SIZE);
+    let size = Vec2::from(super::document_window_size());
     if let Some(outer) = ctx.input(|input| input.viewport().outer_rect) {
         let position = (outer.center() - size / 2.0).max(Pos2::ZERO);
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(position));
