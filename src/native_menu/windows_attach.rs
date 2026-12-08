@@ -34,6 +34,7 @@ pub(crate) fn translate_windows_message(message: *const std::ffi::c_void) -> boo
 pub(crate) fn attach_windows_hwnd(menu: &Menu, hwnd: isize) -> Option<isize> {
     // SAFETY: the message hook verifies this is a live Winit HWND on the UI thread.
     if !unsafe { menu.is_visible_on_hwnd(hwnd) } {
+        let client_height = client_height(hwnd);
         // SAFETY: the message hook verifies this is a live Winit HWND on the UI thread.
         match unsafe { menu.init_for_hwnd_with_theme(hwnd, menu_theme()) } {
             Ok(()) => (),
@@ -48,9 +49,104 @@ pub(crate) fn attach_windows_hwnd(menu: &Menu, hwnd: isize) -> Option<isize> {
             }
             Err(_) => return None,
         }
+        keep_client_height(hwnd, client_height);
         keep_shared_menu_on_destroy(hwnd);
     }
     Some(menu.haccel())
+}
+
+/// Returns the height of a window's client area, where the app draws.
+pub(super) fn client_height(hwnd: isize) -> Option<i32> {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
+    let mut rect = RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    // SAFETY: `hwnd` is a live window of this thread and `rect` is a valid output buffer.
+    (unsafe { GetClientRect(hwnd as _, &mut rect) } != 0).then_some(rect.bottom - rect.top)
+}
+
+/// Grows a window by the height its new menu bar took from the client area. eframe sized its
+/// drawing surface and laid the window out for the client area it created; a shorter one
+/// showed the first frames squeezed above a black band, and each window opened after it
+/// would have been a menu bar shorter than the one it follows. The window stays inside its
+/// screen's work area: it moves up first, and grows less only when the screen is too short.
+pub(super) fn keep_client_height(hwnd: isize, before: Option<i32>) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, IsZoomed, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+    };
+    let (Some(before), Some(after)) = (before, client_height(hwnd)) else {
+        return;
+    };
+    let lost = before - after;
+    // A maximized window keeps filling the screen.
+    // SAFETY: `hwnd` is a live window of this thread.
+    if lost <= 0 || unsafe { IsZoomed(hwnd as _) } != 0 {
+        return;
+    }
+    let mut rect = RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    // SAFETY: as above; `rect` is a valid output buffer.
+    if unsafe { GetWindowRect(hwnd as _, &mut rect) } == 0 {
+        return;
+    }
+    let (top, height) = grown_span(rect.top, rect.bottom - rect.top, lost, work_area(hwnd));
+    // SAFETY: as above; the window keeps its left edge and width.
+    unsafe {
+        SetWindowPos(
+            hwnd as _,
+            std::ptr::null_mut(),
+            rect.left,
+            top,
+            rect.right - rect.left,
+            height,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+    };
+}
+
+/// Returns the top and height of a window grown by `extra`, kept inside the work area's
+/// `(top, bottom)` when one is known: it moves up as far as needed, then grows less.
+pub(super) fn grown_span(
+    top: i32,
+    height: i32,
+    extra: i32,
+    work: Option<(i32, i32)>,
+) -> (i32, i32) {
+    let wanted = height + extra;
+    let Some((work_top, work_bottom)) = work else {
+        return (top, wanted);
+    };
+    if top + wanted <= work_bottom {
+        return (top, wanted);
+    }
+    // Never above the work area, and never smaller than the window already was.
+    let moved = (work_bottom - wanted).max(work_top).min(top);
+    (moved, wanted.min(work_bottom - moved).max(height))
+}
+
+/// Returns the top and bottom of the work area (the screen without the taskbar) of the
+/// monitor a window is on.
+fn work_area(hwnd: isize) -> Option<(i32, i32)> {
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    };
+    // SAFETY: `hwnd` is a live window of this thread.
+    let monitor = unsafe { MonitorFromWindow(hwnd as _, MONITOR_DEFAULTTONEAREST) };
+    // SAFETY: a zeroed MONITORINFO with its size set is a valid output buffer.
+    let mut info: MONITORINFO = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+    // SAFETY: `monitor` came from Windows just now and `info` is a valid output buffer.
+    (unsafe { GetMonitorInfoW(monitor, &mut info) } != 0)
+        .then_some((info.rcWork.top, info.rcWork.bottom))
 }
 
 /// The theme last given to the menu bars: 1 light, 2 dark. Bars start light.

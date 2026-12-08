@@ -110,8 +110,10 @@ impl NativeMenu {
             };
             // SAFETY: eframe owns this live Win32 window for the app lifetime.
             let hwnd = handle.hwnd.get();
+            let client_height = windows_attach::client_height(hwnd);
             unsafe { menu.init_for_hwnd_with_theme(hwnd, windows_attach::menu_theme()) }
                 .map_err(|error| format!("could not attach the native menu: {error}"))?;
+            windows_attach::keep_client_height(hwnd, client_height);
             keep_shared_menu_on_destroy(hwnd);
             WINDOW_ACCELERATOR.store(menu.haccel(), Ordering::Release);
         }

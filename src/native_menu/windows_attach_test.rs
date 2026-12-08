@@ -52,28 +52,7 @@ fn take_activations() -> Vec<bool> {
 // redraw ended on a pretend deactivation that arrived after the window was shown and
 // activated, which left the bar grey and winit reporting the window unfocused.
 fn a_hidden_window_gets_the_menu_theme_once_shown() {
-    let class = "STATIC"
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-    // SAFETY: creates a hidden top-level window of the predefined static class on this thread.
-    let hwnd = unsafe {
-        CreateWindowExW(
-            0,
-            class.as_ptr(),
-            std::ptr::null(),
-            WS_OVERLAPPEDWINDOW,
-            0,
-            0,
-            320,
-            200,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            std::ptr::null(),
-        )
-    };
-    assert!(!hwnd.is_null(), "the test window is created");
+    let hwnd = hidden_test_window();
     let menu = Menu::new();
     menu.append(&Submenu::new("File", true))
         .expect("the menu gets a submenu");
@@ -110,4 +89,66 @@ fn a_hidden_window_gets_the_menu_theme_once_shown() {
         DestroyWindow(hwnd);
     }
     pump_messages();
+}
+
+/// Creates a hidden top-level window of the predefined static class on this thread.
+fn hidden_test_window() -> HWND {
+    let class = "STATIC"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect::<Vec<_>>();
+    // SAFETY: the class name is a live, NUL-terminated string; no parent, menu or data.
+    let hwnd = unsafe {
+        CreateWindowExW(
+            0,
+            class.as_ptr(),
+            std::ptr::null(),
+            WS_OVERLAPPEDWINDOW,
+            0,
+            0,
+            320,
+            200,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null(),
+        )
+    };
+    assert!(!hwnd.is_null(), "the test window is created");
+    hwnd
+}
+
+#[test]
+// Attaching the menu bar keeps the client area's height: the window grows by the bar. A
+// shorter client area than eframe's surface showed the first frames above a black band.
+fn attaching_the_menu_bar_keeps_the_client_height() {
+    let hwnd = hidden_test_window();
+    let before = client_height(hwnd as isize).expect("the client area is measured");
+    let menu = Menu::new();
+    menu.append(&Submenu::new("File", true))
+        .expect("the menu gets a submenu");
+    attach_windows_hwnd(&menu, hwnd as isize).expect("the menu is attached");
+    assert_eq!(client_height(hwnd as isize), Some(before));
+    // SAFETY: takes the menu off and destroys the window this test created.
+    unsafe {
+        let _ = menu.remove_for_hwnd(hwnd as isize);
+        DestroyWindow(hwnd);
+    }
+    pump_messages();
+}
+
+#[test]
+// A window grown by its menu bar stays inside the work area: it moves up, and grows less
+// only when the screen is too short for the whole bar.
+fn a_grown_window_stays_inside_the_work_area() {
+    // Room below: only the height changes.
+    assert_eq!(grown_span(50, 800, 20, Some((0, 1000))), (50, 820));
+    // The bottom would pass the taskbar: the window moves up by the difference.
+    assert_eq!(grown_span(78, 819, 20, Some((0, 852))), (13, 839));
+    // Too short a screen: the window goes to the top and grows only as far as fits.
+    assert_eq!(grown_span(10, 840, 20, Some((0, 852))), (0, 852));
+    // A window already taller than the screen moves to the top and does not shrink.
+    assert_eq!(grown_span(30, 900, 20, Some((0, 852))), (0, 900));
+    // Without a known work area the window just grows.
+    assert_eq!(grown_span(78, 819, 20, None), (78, 839));
 }
