@@ -314,7 +314,7 @@ fn application_submenu(
         name: Some("Texcel".to_owned()),
         version: Some(env!("CARGO_PKG_VERSION").to_owned()),
         // AppKit puts this build number in parentheses after the version, and falls back to
-        // CFBundleVersion when it is missing; an empty one shows "Version 0.6.0" alone.
+        // CFBundleVersion when it is missing; an empty one shows "Version 0.7.0" alone.
         short_version: Some(String::new()),
         copyright: Some(crate::ui::APP_COPYRIGHT.to_owned()),
         ..Default::default()
