@@ -228,3 +228,43 @@ fn formula_bar_preview_shows_space_references_as_marks() {
     assert_eq!(preview.source_char(1), 5);
     assert_eq!(preview.source_char(7), "&#32;a<br>b".chars().count());
 }
+
+#[test]
+// A window without a document has no formula bar. When a document arrives, the header grows
+// in the same frame; egui clips a panel to its height from the last pass, so the formula bar
+// was cut off and its place left unpainted (black) for one frame. That frame is laid out again.
+fn formula_bar_is_painted_in_the_first_frame_with_a_document() {
+    let directory = scenario::ScenarioDirectory::new();
+    let mut harness = scenario::scenario_harness(directory.0.join("settings.json"));
+    harness.run_steps(3);
+    let startup = harness
+        .state()
+        .workspace
+        .active_document
+        .expect("the startup document");
+    harness.state_mut().close_document_now(startup);
+    harness.run_steps(3);
+    assert!(painted_galleys(harness.output(), "A1").is_empty());
+
+    harness
+        .state_mut()
+        .create_new_document("next".to_owned())
+        .expect("a new document");
+    harness.step();
+    let name_box = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Text(text) if text.galley.job.text == "A1" => Some((
+                clipped.clip_rect,
+                text.galley.rect.translate(text.pos.to_vec2()),
+            )),
+            _ => None,
+        })
+        .expect("the name box shows A1");
+    assert!(
+        name_box.0.contains_rect(name_box.1),
+        "the name box is inside its clip: {name_box:?}"
+    );
+}

@@ -198,9 +198,10 @@ impl TexcelApp {
         // The bars reach both window edges; only the Linux menu row keeps an inset.
         let header_frame =
             egui::Frame::side_top_panel(root.style()).inner_margin(egui::Margin::symmetric(0, 2));
-        egui::Panel::top("texcel_header")
+        let header = egui::Panel::top("texcel_header")
             .frame(header_frame)
             .show(root, |ui| {
+                let clip_bottom = ui.clip_rect().bottom();
                 ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
                 ui.spacing_mut().button_padding = Vec2::new(8.0, 2.0);
                 egui::Frame::new()
@@ -252,7 +253,15 @@ impl TexcelApp {
                         ),
                     );
                 }
+                clip_bottom
             });
+        // egui sizes and clips a panel to its height in the last pass, while what follows
+        // starts below its new height. A header that grew, as when a window gets a document
+        // and with it the formula bar, would leave its new rows unpainted (black) for a frame,
+        // so the pass runs again at the new height before it is painted.
+        if header.response.rect.bottom() > header.inner + 0.5 {
+            ctx.request_discard("the header grew");
+        }
 
         self.restore_modal_menu_focus_this_frame = false;
         if navigation_blocked && state.preserve_text_focus {
