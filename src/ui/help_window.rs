@@ -52,9 +52,14 @@ impl TexcelApp {
 
     /// Draws the guide in the current language and closes the window on request.
     pub(super) fn draw_help_window_contents(&mut self, ui: &mut egui::Ui) {
-        if ui.input(|input| input.viewport().close_requested()) {
+        // The window lives until the root's next pass stops registering it. A pass that drew
+        // nothing would show eframe's dark clear color there for a moment, so the closing pass
+        // still draws the guide and then hides the window.
+        if ui.input(|input| input.viewport().close_requested()) && self.help_viewport_open {
             self.help_viewport_open = false;
-            return;
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
         }
         let language = self.language;
         let blocks = match &self.help_blocks {

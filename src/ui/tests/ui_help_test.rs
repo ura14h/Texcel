@@ -222,3 +222,51 @@ fn help_appendix_lists_every_calculated_function() {
         );
     }
 }
+
+/// Closing Help draws the guide once more and hides the window. The window lives until the
+/// root's next pass stops registering it; a closing pass that drew nothing showed eframe's
+/// dark clear color there for a moment.
+#[test]
+fn closing_help_draws_the_guide_and_hides_the_window() {
+    let mut harness = Harness::builder()
+        .with_size([980.0, 680.0])
+        .build_eframe(|creation| TexcelApp::new_with_settings_path(creation, None));
+    harness.state_mut().language = crate::i18n::Language::English;
+    crate::i18n::set_context_language(&harness.ctx, crate::i18n::Language::English);
+    harness.step();
+    harness.state_mut().help_viewport_open = true;
+
+    // Run only the Help window's pass that receives the native close.
+    let help = crate::ui::help_window::help_viewport_id();
+    let ctx = harness.ctx.clone();
+    let mut raw = harness.input().clone();
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(920.0, 680.0));
+    raw.viewport_id = help;
+    raw.screen_rect = Some(rect);
+    raw.events.clear();
+    let info = raw.viewports.entry(help).or_default();
+    info.parent = Some(egui::ViewportId::ROOT);
+    info.inner_rect = Some(rect);
+    info.outer_rect = Some(rect);
+    info.events.push(egui::ViewportEvent::Close);
+    let app = harness.state_mut();
+    let mut output = ctx.run_ui(raw, |ui| app.draw_help_window_contents(ui));
+    output.textures_delta.clear();
+
+    assert!(!app.help_viewport_open, "Help is closed");
+    let update = output
+        .platform_output
+        .accesskit_update
+        .expect("the closing pass publishes its accessibility tree");
+    assert!(
+        update.nodes.iter().any(|(_, node)| node
+            .label()
+            .is_some_and(|label| label.contains("Selecting and moving"))),
+        "the closing pass still draws the guide"
+    );
+    let commands = &output.viewport_output[&help].commands;
+    assert!(
+        commands.contains(&egui::ViewportCommand::Visible(false)),
+        "the closing pass hides the window: {commands:?}"
+    );
+}
