@@ -24,7 +24,7 @@ impl TexcelApp {
                 {
                     set_document_name(&mut document, &user_path, true);
                     self.pending_csv_opens.remove(&document_id);
-                    self.close_startup_placeholder_for_load();
+                    self.close_startup_placeholder_for_load(document_id);
                     self.initialize_calculation(token, calculation);
                     document.set_source(Some(Arc::new(SourceDocument::Csv(Arc::clone(&source)))));
                     self.workspace.insert_loaded_document(document);
@@ -56,7 +56,7 @@ impl TexcelApp {
                 }
                 set_document_name(&mut document, &user_path, true);
                 self.pending_markdown_loads.remove(&document_id);
-                self.close_startup_placeholder_for_load();
+                self.close_startup_placeholder_for_load(document_id);
                 self.initialize_calculation(token, calculation);
                 document.set_source(Some(Arc::new(SourceDocument::Markdown(Arc::clone(
                     &source,
@@ -103,7 +103,7 @@ impl TexcelApp {
                 }
                 set_document_name(&mut document, &user_path, false);
                 pending.remove(&document_id);
-                self.close_startup_placeholder_for_load();
+                self.close_startup_placeholder_for_load(document_id);
                 self.initialize_calculation(token, calculation);
                 document.set_source(Some(Arc::new(SourceDocument::Markdown(Arc::clone(
                     &source,

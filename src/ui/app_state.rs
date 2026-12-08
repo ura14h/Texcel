@@ -34,6 +34,8 @@ pub struct TexcelApp {
     /// The window whose raw input is being prepared, before egui starts its pass.
     pub(super) raw_input_viewport: Option<egui::ViewportId>,
     pub(super) startup_placeholder: Option<(DocumentId, u64)>,
+    /// The loaded document that takes the startup document's place once it is ready to show.
+    pub(super) startup_placeholder_successor: Option<DocumentId>,
     pub(super) formula_references: FormulaReferenceState,
     pub(super) pending_edit_input: Option<ordered_edit_input::PendingEditInput>,
     pub(super) theme: ThemeChoice,

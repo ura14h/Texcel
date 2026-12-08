@@ -12,6 +12,22 @@ impl HostRuntime {
     /// Brings the window assignment up to date and, when the root has lost its document while
     /// others are open, moves one of them into the root window.
     pub(super) fn settle_root_window(&mut self, ctx: &egui::Context) {
+        // The startup document gives way only when the document replacing it is ready, so
+        // the root moves straight from one to the other in this pass.
+        if self.app.startup_placeholder_successor.is_some()
+            && let Some((placeholder, _)) = self.app.startup_placeholder
+        {
+            let viewport = self
+                .document_viewports
+                .get(&placeholder)
+                .copied()
+                .unwrap_or(self.root_viewport);
+            self.app.with_window_state(
+                viewport,
+                Some(placeholder),
+                TexcelApp::settle_startup_placeholder,
+            );
+        }
         self.sync_document_viewports();
         if !self.retired_viewports.is_empty() {
             // Child windows are registered and dropped in the root's pass, so a window whose

@@ -138,6 +138,7 @@ impl TexcelApp {
         // The window host moves openings forward itself; without a host this pass does it.
         if !self.host_result_dispatch {
             self.advance_opening_fits(&ctx);
+            self.settle_startup_placeholder();
             self.refresh_opening_progress();
             if self.has_opening_documents() {
                 ctx.request_repaint_after(Duration::from_millis(50));

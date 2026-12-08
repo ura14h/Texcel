@@ -116,8 +116,39 @@ impl TexcelApp {
         self.close_document_now_with_recovery(document_id, false);
     }
 
-    /// Replaces only the untouched document created for an empty application start.
-    pub(super) fn close_startup_placeholder_for_load(&mut self) {
+    /// Marks a loaded document to replace the startup document. The startup document stays
+    /// until the loaded one is ready to show, so its window never goes blank between them.
+    pub(super) fn close_startup_placeholder_for_load(&mut self, loaded: DocumentId) {
+        // A load into the startup document's own id replaces it outright.
+        if self
+            .startup_placeholder
+            .is_some_and(|(placeholder, _)| placeholder == loaded)
+        {
+            self.startup_placeholder = None;
+            return;
+        }
+        if self.startup_placeholder.is_some() && self.startup_placeholder_successor.is_none() {
+            self.startup_placeholder_successor = Some(loaded);
+        }
+    }
+
+    /// Closes the startup document once the document replacing it has fitted its columns,
+    /// in the same pass that moves that document into the window.
+    pub(super) fn settle_startup_placeholder(&mut self) {
+        let Some(successor) = self.startup_placeholder_successor else {
+            return;
+        };
+        if self.opening_fits.contains_key(&successor) {
+            return;
+        }
+        self.startup_placeholder_successor = None;
+        if self.workspace.documents.contains_key(&successor) {
+            self.close_untouched_startup_placeholder();
+        }
+    }
+
+    /// Closes the document created for an empty application start if nobody has touched it.
+    fn close_untouched_startup_placeholder(&mut self) {
         let Some((document_id, initial_revision)) = self.startup_placeholder else {
             return;
         };

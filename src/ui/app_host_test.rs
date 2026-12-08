@@ -607,3 +607,129 @@ fn startup_waits_for_system_fonts_before_opening_documents() {
         assert!(!host.app.startup_window_shown);
     });
 }
+
+#[test]
+// A file given at startup replaces the untitled document only once its columns are fitted,
+// so the root window goes straight from one to the other and never draws an empty frame.
+fn startup_file_replaces_the_untitled_document_without_an_empty_window() {
+    let directory = crate::ui::tests::TestDirectory::new();
+    let path = directory.0.join("startup.md");
+    fs::write(&path, "| Name | Value |\n| --- | --- |\n| North | 1 |\n")
+        .expect("write a Markdown fixture");
+    let path = fs::canonicalize(path).expect("canonicalize fixture");
+    let settings_path = directory.0.join("settings.json");
+    let mut harness = Harness::builder()
+        .with_size([1000.0, 700.0])
+        .allow_missing_glyphs()
+        .build_eframe(move |creation| {
+            creation.egui_ctx.set_embed_viewports(false);
+            let app = TexcelApp::new_with_settings_path(creation, Some(settings_path));
+            TexcelAppHost::new(app, creation.egui_ctx.viewport_id())
+        });
+    // Queued once the harness runs, the file takes the same path as one given at startup:
+    // the untitled document is still untouched.
+    let placeholder = with_host(harness.state().id, |host| {
+        host.app.queue_open_paths(vec![path.clone()]);
+        host.app
+            .startup_placeholder
+            .expect("an untitled document")
+            .0
+    });
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        harness.step();
+        let (root_document, loaded) = with_host(harness.state().id, |host| {
+            let loaded = host
+                .app
+                .file_backings
+                .iter()
+                .find_map(|(id, backing)| (backing.path == path).then_some(*id));
+            (host.root_document, loaded)
+        });
+        assert!(root_document.is_some(), "the root always shows a document");
+        if loaded.is_some() && root_document == loaded {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the startup file opens");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    with_host(harness.state().id, |host| {
+        assert!(!host.app.workspace.documents.contains_key(&placeholder));
+        assert_eq!(host.app.workspace.documents.len(), 1);
+    });
+}
+
+#[test]
+// Typing in the untitled document keeps it: the file opened meanwhile takes a window of its
+// own, and the draft stays in the untitled window.
+fn startup_file_keeps_an_untitled_document_being_typed_in() {
+    let directory = crate::ui::tests::TestDirectory::new();
+    let path = directory.0.join("startup.md");
+    fs::write(&path, "| Name | Value |\n| --- | --- |\n| North | 1 |\n")
+        .expect("write a Markdown fixture");
+    let path = fs::canonicalize(path).expect("canonicalize fixture");
+    let settings_path = directory.0.join("settings.json");
+    let mut harness = Harness::builder()
+        .with_size([1000.0, 700.0])
+        .allow_missing_glyphs()
+        .build_eframe(move |creation| {
+            creation.egui_ctx.set_embed_viewports(false);
+            let app = TexcelApp::new_with_settings_path(creation, Some(settings_path));
+            TexcelAppHost::new(app, creation.egui_ctx.viewport_id())
+        });
+    harness.step();
+    harness.event(egui::Event::Text("x".to_owned()));
+    harness.step();
+    let root_draft = |harness: &Harness<'_, TexcelAppHost>| {
+        with_host(harness.state().id, |host| {
+            let (viewport, document) = (host.root_viewport, host.root_document);
+            host.app.with_window_state(viewport, document, |app| {
+                app.edit.is_editing().then(|| app.edit.buffer.clone())
+            })
+        })
+    };
+    assert_eq!(
+        root_draft(&harness).as_deref(),
+        Some("x"),
+        "typing starts an edit"
+    );
+    let placeholder = with_host(harness.state().id, |host| {
+        host.app.queue_open_paths(vec![path.clone()]);
+        host.app
+            .startup_placeholder
+            .expect("an untitled document")
+            .0
+    });
+    let loaded = open_in_host_queue(&mut harness, &path);
+    with_host(harness.state().id, |host| {
+        assert!(host.app.workspace.documents.contains_key(&placeholder));
+        assert_eq!(host.root_document, Some(placeholder));
+        assert_ne!(host.document_viewports[&loaded], host.root_viewport);
+    });
+    assert_eq!(
+        root_draft(&harness).as_deref(),
+        Some("x"),
+        "the draft is kept"
+    );
+}
+
+/// Waits until a queued file is loaded and its columns are fitted.
+fn open_in_host_queue(harness: &mut Harness<'_, TexcelAppHost>, path: &Path) -> DocumentId {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        harness.step();
+        let loaded = with_host(harness.state().id, |host| {
+            host.app
+                .file_backings
+                .iter()
+                .find_map(|(id, backing)| (backing.path == path).then_some(*id))
+                .filter(|id| !host.app.opening_fits.contains_key(id))
+        });
+        if let Some(id) = loaded {
+            harness.run_steps(2);
+            return id;
+        }
+        assert!(Instant::now() < deadline, "{} opens", path.display());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}

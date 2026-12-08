@@ -105,7 +105,16 @@ fn repeated_startup_path_is_loaded_into_one_document() {
     app.queue_open_paths([path]);
     app.advance_queued_open(&ctx);
 
-    assert_eq!(app.workspace.order, [loaded_id]);
+    // The untitled startup document gives way only after the opening fit, not run here.
+    let placeholder = app.startup_placeholder.map(|(id, _)| id);
+    let opened = app
+        .workspace
+        .order
+        .iter()
+        .copied()
+        .filter(|id| Some(*id) != placeholder)
+        .collect::<Vec<_>>();
+    assert_eq!(opened, [loaded_id]);
     assert!(app.queued_open_paths.is_empty());
 }
 

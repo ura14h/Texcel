@@ -97,6 +97,7 @@ impl TexcelApp {
             late_ime_editor: None,
             raw_input_viewport: None,
             startup_placeholder: None,
+            startup_placeholder_successor: None,
             formula_references: FormulaReferenceState::default(),
             pending_edit_input: None,
             theme: ThemeChoice::System,
