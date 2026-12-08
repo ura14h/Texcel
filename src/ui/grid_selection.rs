@@ -23,9 +23,9 @@ pub(super) struct GridOutcome {
     pub(super) focused: bool,
     pub(super) scroll: Option<crate::document::ScrollPosition>,
     pub(super) page_extent: Option<Vec2>,
-    /// This frame's zoom factor from Ctrl/Cmd+wheel or a pinch over the sheet, with the
-    /// pointer's offset from the sheet's top-left corner, which the zoom keeps in place.
-    pub(super) wheel_zoom: Option<(f32, Vec2)>,
+    /// This frame's Ctrl/Cmd+wheel or pinch over the sheet, with the pointer's offset from
+    /// the sheet's top-left corner, which the zoom keeps in place.
+    pub(super) wheel_zoom: Option<(SheetZoomInput, Vec2)>,
     pub(super) selection_drag_started: Option<GridSelectionDrag>,
     pub(super) selection_drag_update: Option<CellAddress>,
     pub(super) selection_drag_finished: bool,

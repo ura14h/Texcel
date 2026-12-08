@@ -167,9 +167,10 @@ fn a_row_number_stays_centered_while_its_row_scrolls_out() {
 }
 
 #[test]
-/// Ctrl+wheel (Cmd+wheel on macOS) over the sheet zooms it smoothly: steps far smaller than
-/// one percent add up, and the row under the pointer stays where it was.
-fn wheel_with_the_command_key_zooms_around_the_pointer() {
+/// Ctrl+wheel (Cmd+wheel on macOS) over the sheet zooms it 10% per notch, like the zoom
+/// keys: halves of a notch from a fine wheel add up, and the row under the pointer stays
+/// where it was.
+fn wheel_with_the_command_key_zooms_ten_percent_a_notch_around_the_pointer() {
     let directory = ScenarioDirectory::new();
     let path = directory.0.join("zoom.md");
     fs::write(&path, "| x |\n| --- |\n| x |\n").expect("write the input file");
@@ -179,25 +180,26 @@ fn wheel_with_the_command_key_zooms_around_the_pointer() {
     let before = label_center_y(&harness, "10");
     let pointer = egui::Pos2::new(300.0, before);
     let command = command_modifiers(&harness.ctx);
-    // Each step is about a third of a percent, which whole percents alone would lose.
-    for _ in 0..40 {
-        send_batch(
-            &mut harness,
-            [
-                egui::Event::PointerMoved(pointer),
-                egui::Event::MouseWheel {
-                    unit: egui::MouseWheelUnit::Point,
-                    delta: egui::Vec2::new(0.0, 0.6),
-                    phase: egui::TouchPhase::Move,
-                    source: egui::MouseWheelSource::Unknown,
-                    modifiers: command,
-                },
-            ],
-        );
-    }
+    let notch = |lines: f32| egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Line,
+        delta: egui::Vec2::new(0.0, lines),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: command,
+    };
+    send_batch(
+        &mut harness,
+        [egui::Event::PointerMoved(pointer), notch(1.0)],
+    );
+    settle(&mut harness, 20);
+    assert_eq!(harness.state().sheet_zoom.0, 1.1, "one notch zooms in 10%");
+    send_batch(&mut harness, [notch(0.5)]);
+    settle(&mut harness, 5);
+    assert_eq!(harness.state().sheet_zoom.0, 1.1, "half a notch waits");
+    send_batch(&mut harness, [notch(0.5)]);
     settle(&mut harness, 20);
     let zoom = harness.state().sheet_zoom.0;
-    assert!(zoom > 1.08, "the sheet zoomed in to {zoom}");
+    assert_eq!(zoom, 1.2, "two halves make one notch");
     // Row heights are whole pixels at each zoom, so the row may shift by a few pixels,
     // but it stays under the pointer.
     let after = label_center_y(&harness, "10");

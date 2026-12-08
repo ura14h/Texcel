@@ -96,10 +96,10 @@ impl TexcelApp {
             self.grid_page_extent = extent;
         }
         // The zoom buttons are off while typing, and so is the wheel zoom.
-        if let Some((factor, anchor)) = outcome.wheel_zoom
+        if let Some((input, anchor)) = outcome.wheel_zoom
             && !self.edit.is_editing()
         {
-            self.zoom_sheet_by(ctx, factor, anchor);
+            self.zoom_sheet_by(ctx, input, anchor);
         }
         if !navigation_blocked
             && let Some((document_id, table_id, target, value)) = outcome.resized_layout.take()

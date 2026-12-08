@@ -31,6 +31,24 @@ fn sheet_zoom_steps_by_ten_percent() {
     assert_eq!(step_sheet_zoom(MAX_SHEET_ZOOM, true), MAX_SHEET_ZOOM);
 }
 
+// A wheel notch steps 10% like the zoom keys; parts of a notch add up in one direction only.
+#[test]
+fn wheel_notches_step_the_zoom_by_ten_percent() {
+    assert_eq!(step_sheet_zoom_by_notches(1.0, 0.0, 1.0), (1.1, 0.0));
+    assert_eq!(step_sheet_zoom_by_notches(1.0, 0.0, -2.0), (0.8, 0.0));
+    assert_eq!(step_sheet_zoom_by_notches(1.0, 0.0, 0.5), (1.0, 0.5));
+    assert_eq!(step_sheet_zoom_by_notches(1.0, 0.5, 0.5), (1.1, 0.0));
+    // A full notch the other way is not swallowed by what was left of the last turn.
+    assert_eq!(step_sheet_zoom_by_notches(1.0, 0.5, -1.0), (0.9, 0.0));
+    // A pinched zoom off the 10% grid moves to the next multiple, as the keys do.
+    assert_eq!(step_sheet_zoom_by_notches(1.05, 0.0, 1.0).0, 1.1);
+    assert_eq!(
+        step_sheet_zoom_by_notches(1.0, 0.0, 1000.0).0,
+        MAX_SHEET_ZOOM
+    );
+    assert_eq!(step_sheet_zoom_by_notches(1.0, 0.0, f32::NAN), (1.0, 0.0));
+}
+
 // Keeps chosen zooms to whole percents between 10% and 400%.
 #[test]
 fn sheet_zoom_is_clamped_to_whole_percents() {

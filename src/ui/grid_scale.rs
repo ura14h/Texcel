@@ -93,6 +93,71 @@ pub(super) fn step_sheet_zoom(zoom: f32, zoom_in: bool) -> f32 {
     clamp_sheet_zoom(tens / 10.0)
 }
 
+/// This frame's zoom input over the sheet: Ctrl/Cmd+wheel turns and pinches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct SheetZoomInput {
+    /// Wheel notches turned with the zoom key held, positive away from the user. Scrolling
+    /// that reports points, as trackpads do, counts one notch per line of scrolling.
+    pub(super) notches: f32,
+    /// The zoom factor of a pinch, 1.0 for none.
+    pub(super) pinch: f32,
+}
+
+impl SheetZoomInput {
+    /// Reads the zoom wheel notches and pinch factor from this frame's input. egui folds the
+    /// zoom wheel into a smooth factor, so the notches are counted from the raw wheel events.
+    pub(super) fn from_input(input: &egui::InputState, line_points: f32) -> Self {
+        let zoom_key = egui::Modifiers::COMMAND;
+        let mut notches = 0.0;
+        let mut pinch = 1.0;
+        for event in &input.events {
+            match event {
+                egui::Event::MouseWheel {
+                    unit,
+                    delta,
+                    modifiers,
+                    ..
+                } if modifiers.matches_any(zoom_key) => {
+                    let turned = delta.x + delta.y;
+                    notches += match unit {
+                        egui::MouseWheelUnit::Point if line_points > 0.0 => turned / line_points,
+                        egui::MouseWheelUnit::Point => 0.0,
+                        egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => turned,
+                    };
+                }
+                egui::Event::Zoom(factor) => pinch *= factor,
+                _ => {}
+            }
+        }
+        // A touch screen pinch arrives as touches, which egui measures itself.
+        if let Some(touch) = input.multi_touch() {
+            pinch = touch.zoom_delta;
+        }
+        Self { notches, pinch }
+    }
+
+    /// Tells whether the input asks for any zoom change.
+    pub(super) fn is_empty(&self) -> bool {
+        self.notches == 0.0 && (self.pinch - 1.0).abs() <= f32::EPSILON
+    }
+}
+
+/// Steps a sheet zoom 10% per whole wheel notch, as the zoom keys do. Part of a notch, from
+/// a high-resolution wheel or a trackpad, is carried to the next turn in the same direction;
+/// a turn the other way starts afresh. Returns the new zoom and the part carried on.
+pub(super) fn step_sheet_zoom_by_notches(zoom: f32, carried: f32, turned: f32) -> (f32, f32) {
+    let carried = if carried * turned < 0.0 { 0.0 } else { carried };
+    let notches = carried + turned;
+    if !notches.is_finite() {
+        return (zoom, 0.0);
+    }
+    let whole = notches.trunc();
+    // 39 steps cross the whole range, so more would only stop at a limit.
+    let steps = whole.abs().min(40.0) as usize;
+    let zoom = (0..steps).fold(zoom, |zoom, _| step_sheet_zoom(zoom, whole > 0.0));
+    (zoom, notches - whole)
+}
+
 /// Height of the column-letter band at a grid scale.
 pub(super) fn grid_header_height(scale: f32) -> f32 {
     HEADER_HEIGHT * scale

@@ -109,18 +109,31 @@ impl TexcelApp {
         self.request_scroll_to_selection = false;
     }
 
-    /// Zooms the sheet by a wheel or pinch factor around the pointer. The zoom shown is
-    /// whole percents, so the exact value is kept between frames: small steps add up
-    /// instead of rounding away.
-    pub(super) fn zoom_sheet_by(&mut self, ctx: &egui::Context, factor: f32, anchor: Vec2) {
-        let key = Id::unique(("texcel_sheet_wheel_zoom", ctx.viewport_id()));
+    /// Zooms the sheet around the pointer: 10% per wheel notch, and smoothly by a pinch. The
+    /// zoom shown is whole percents, so the exact pinched value is kept between frames: small
+    /// steps add up instead of rounding away. So is the part of a wheel notch not yet turned.
+    pub(super) fn zoom_sheet_by(
+        &mut self,
+        ctx: &egui::Context,
+        input: SheetZoomInput,
+        anchor: Vec2,
+    ) {
+        let exact_key = Id::unique(("texcel_sheet_pinch_zoom", ctx.viewport_id()));
+        let notch_key = Id::unique(("texcel_sheet_wheel_notches", ctx.viewport_id()));
         let current = self.sheet_zoom.0;
         let exact = ctx
-            .data(|data| data.get_temp::<f32>(key))
+            .data(|data| data.get_temp::<f32>(exact_key))
             .filter(|exact| (clamp_sheet_zoom(*exact) - current).abs() < f32::EPSILON)
             .unwrap_or(current);
-        let next = (exact * factor).clamp(MIN_SHEET_ZOOM, MAX_SHEET_ZOOM);
-        ctx.data_mut(|data| data.insert_temp(key, next));
+        let pinched = (exact * input.pinch).clamp(MIN_SHEET_ZOOM, MAX_SHEET_ZOOM);
+        let carried = ctx
+            .data(|data| data.get_temp::<f32>(notch_key))
+            .unwrap_or(0.0);
+        let (next, carried) = step_sheet_zoom_by_notches(pinched, carried, input.notches);
+        ctx.data_mut(|data| {
+            data.insert_temp(exact_key, next);
+            data.insert_temp(notch_key, carried);
+        });
         self.set_sheet_zoom_at(next, Some(anchor));
     }
 
